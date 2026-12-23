@@ -49,6 +49,17 @@
 <style>
   #know { background: #c22b1d; border: 2px solid #ffb4a8; color: #fff; font-weight: 700; }
   #know:disabled { background: #555; border-color: #777; color: #aaa; cursor: default; }
+  #know { min-width: 112px; }
+  .ico { display: inline-flex; gap: 4px; align-items: center; justify-content: center; height: 1em; vertical-align: middle; }
+  .ico b { width: 6px; height: 6px; border-radius: 3px; background: #fff; }
+  .ico.think b:last-child { display: none; }
+  .ico.think b { animation: think .9s ease-in-out infinite; }
+  .ico.talk b { width: 4px; animation: talk .5s ease-in-out infinite alternate; }
+  .ico b:nth-child(2) { animation-delay: .15s; }
+  .ico b:nth-child(3) { animation-delay: .3s; }
+  .ico b:nth-child(4) { animation-delay: .08s; }
+  @keyframes think { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-6px); opacity: 1; } }
+  @keyframes talk { from { height: 5px; } to { height: 20px; } }
   #know.listening { animation: listen 1s ease-in-out infinite; }
   @keyframes listen { 50% { box-shadow: 0 0 16px 6px #ff6a55; } }
 </style>
@@ -627,11 +638,11 @@ function burst() {   // זיקוק קטן במקום אקראי
     sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color });
   }
 }
-function party(dancers) {
+function party(dancers, wrong, after) {   // wrong: אותיות של תשובה שגויה. אותו ריקוד, והאדום רק בסוף
   const all = cubes, run = dancers, alive = () => all === cubes;
   run.forEach(c => { c.guess = false; c.hint = false; });
   const pool = shuffle([...new Set(run.map(c => c.target))].concat([..."אלמשתר"])).slice(0, 3);
-  pool.forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
+  [...pool, ...(wrong || [])].forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
   // סרטים קצרים מוכנים מראש: לכל כיוון ולכל צבע. ברזולוציה נמוכה יותר, כדי שיהיה מהר
   const DIRS = ["up", "down", "left", "right"], films = {};
   DIRS.forEach(dir => [true, false].forEach(locked => films[dir + locked] = pool.flatMap((from, i) => [0, 30, 60].map(a => {
@@ -664,19 +675,29 @@ function party(dancers) {
       if (!s.stop) { s.stop = now; s.from = pool[i % pool.length]; c.locked = s.last; }
       const k = Math.min(1, (now - s.stop) / 220), e = 1 - (1 - k) * (1 - k);   // מאט ונעצר, בלי קפיצה
       if (k < 1) { if (!c.own) c.own = document.createElement("canvas");
-        const tmp = { sprite: c.own, locked: c.locked, seed: c.seed, hint: false }; frameOf(tmp, s.from, c.target, 90 * e, s.dir); c.film = c.own; turn(90 * e); return; }
-      s.done = true; turn(0); c.film = null; c.drawn = ""; c.glow = 1;
+        const tmp = { sprite: c.own, locked: c.locked, seed: c.seed, hint: false }; frameOf(tmp, s.from, wrong ? wrong[i] : c.target, 90 * e, s.dir); c.film = c.own; turn(90 * e); return; }
+      s.done = true; turn(0); c.film = null; if (wrong) c.letters.fill(wrong[i]); c.drawn = ""; c.glow = 1;
       tone(392 * Math.pow(2, i / 10), 0, .22, .09); tak(0); noise(0, .012, .16, 3600); buzz(10);
     });
     sparks.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .05; p.life -= .022; });
     sparks = sparks.filter(p => p.life > 0);
     if (!finale && state.every(s => s.done)) {   // הסוף: כולן נדלקות יחד עם מנגינה
       finale = now;
-      run.forEach(c => { c.locked = true; c.drawn = ""; });
-      latch(0);
-      all.forEach(c => c.glow = 1.2);
-      [523, 659, 784, 1047, 1319, 1568].forEach((f, k) => tone(f, k * .09, .8, .09));
-      say("כל הכבוד!");
+      if (wrong) {   // הכול מאדים בבת אחת, וצליל של דעיכה
+        run.forEach(c => { c.locked = false; c.wrong = true; c.glow = 0; c.drawn = ""; });
+        [392, 330, 277, 220].forEach((f, k) => tone(f, k * .22, .3, .1, "sawtooth"));
+        tone(147, .88, 1.3, .13, "sawtooth"); tone(139, .9, 1.3, .08, "sawtooth");
+        buzz([60, 40, 160]);
+        stage.animate([0, -12, 12, -9, 9, -4, 0].map(x => ({ transform: "translateX(" + x + "px)" })), { duration: 500 });
+        say("לא זה. ממשיכים עם הקוביות");
+        later(after, 2200);
+      } else {
+        run.forEach(c => { c.locked = true; c.drawn = ""; });
+        latch(0);
+        all.forEach(c => c.glow = 1.2);
+        [523, 659, 784, 1047, 1319, 1568].forEach((f, k) => tone(f, k * .09, .8, .09));
+        say("כל הכבוד!");
+      }
     }
     draw();
     if (finale) all.forEach(c => { if (!run.includes(c)) c.glow = Math.max(0, c.glow - .03); });
@@ -821,18 +842,18 @@ function answer(typed) {
   const chars = [...typed.replace(/[^א-ת]/g, "")], before = cubes.map(c => ({ locked: c.locked, guess: c.guess }));
   cubes.forEach(c => { c.guess = false; c.hint = false; });
   say("");
-  spinTo(cubes, cubes.map((c, i) => chars[i] || " "), true, 300, () => {
-    tone(220, 0, .35, .12, "sawtooth"); tone(155, .3, .6, .14, "sawtooth"); buzz([60, 40, 120]);
-    stage.animate([0, -12, 12, -9, 9, -4, 0].map(x => ({ transform: "translateX(" + x + "px)" })), { duration: 500 });
-    say("לא זה. ממשיכים עם הקוביות");
-    later(() => spinTo(cubes, cubes.map(c => c.ring[c.at]), false, 200, () => {
+  party(cubes, cubes.map((c, i) => chars[i] || " "), () => {
+    cubes.forEach(c => c.wrong = false);
+    spinTo(cubes, cubes.map(c => c.ring[c.at]), false, 200, () => {
       cubes.forEach((c, i) => { c.locked = before[i].locked; c.guess = before[i].guess; c.drawn = ""; });
       won = false; draw();
-    }), 1500);
+    });
   });
 }
+
 // תשובה בקול. עובד באתר רגיל עם אישור למיקרופון; בתוך קישור של claude.ai המיקרופון חסום
 let listener = null;
+const icon = kind => '<i class="ico ' + kind + '"><b></b><b></b><b></b><b></b></i>';
 function stopListening() {
   if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
   $("know").classList.remove("listening");
@@ -847,6 +868,12 @@ $("know").onclick = () => {
   const l = listener = new Speech();
   l.lang = "he-IL";
   l.maxAlternatives = 5;
+  // המיקרופון נפתח אחרי רגע. רק אז מצפצפים ומבקשים לדבר
+  l.onaudiostart = () => {
+    $("know").classList.add("listening");
+    $("know").innerHTML = icon("talk");
+    tone(1320, 0, .12, .1); buzz(40);
+  };
   l.onresult = e => {
     const heard = [...e.results[0]].map(a => a.transcript);
     stopListening();
@@ -858,10 +885,9 @@ $("know").onclick = () => {
     say(e.error === "not-allowed" || e.error === "service-not-allowed" ? "המיקרופון חסום כאן" : "לא שמעתי, נסו שוב");
   };
   l.onend = () => { stopListening(); say("לא שמעתי, נסו שוב"); };
+  $("know").innerHTML = icon("think");
   try { l.start(); } catch (e) { stopListening(); return say("המיקרופון חסום כאן"); }
-  $("know").classList.add("listening");
-  $("know").textContent = "מקשיב...";
-  say("אמרו את כל הביטוי");
+  say("");
 };
 
 $("reset").onclick = build;
