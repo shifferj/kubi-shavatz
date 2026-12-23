@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>קובי-שבץ ביטויים (אב־טיפוס)</title>
+<meta name="claude:search" content="משחק מילים בעברית עם קוביות: מגלגלים אותיות כדי להרכיב ביטוי לפי הגדרה. אפשר לנחש, לקבל רמז, ולשחק במגע, בעכבר או במקלדת. אב־טיפוס.">
+<style>
+  :root { --ink: #1d1a14; --ivory: #f4ecd8; --gold: #d8b36a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Frank Ruhl Libre", "David", "Times New Roman", serif; color: var(--ivory);
+    background: radial-gradient(ellipse at 50% 45%, #23584a 0%, #10302a 55%, #07170f 100%);
+    display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  header { text-align: center; padding: max(14px, env(safe-area-inset-top)) 16px 0; }
+  h1 { font-size: 15px; font-weight: 400; color: var(--gold); letter-spacing: .12em; }
+  #stage { flex: 1; position: relative; min-height: 0; cursor: pointer; overflow: hidden; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+  footer { text-align: center; padding: 0 12px max(16px, env(safe-area-inset-bottom)); }
+  #msg { min-height: 30px; font-size: 19px; margin-bottom: 8px; }
+  .row { display: flex; gap: 10px; justify-content: center; }
+  button { font: inherit; font-size: 17px; color: var(--ivory); background: rgba(255,255,255,.07);
+           border: 1px solid rgba(216,179,106,.55); border-radius: 999px; padding: 10px 18px; cursor: pointer; }
+  #help { font-size: 14px; opacity: .7; margin-top: 10px; }
+  #sign { position: absolute; left: 0; top: 0; pointer-events: none; text-align: center; }
+  #signText { pointer-events: auto; cursor: pointer; }
+  #signText::after { content: " ?"; font-weight: 700; color: #ffd36a; }
+  #signText.blink { animation: blink .7s ease-in-out; }
+  @keyframes blink { 25%, 75% { border-color: #ffd36a; box-shadow: 0 0 14px #ffd36a; } 50% { border-color: transparent; box-shadow: none; } }
+  #sign span { display: inline-block; color: var(--gold); font-size: clamp(16px, 3.4vw, 26px); letter-spacing: .02em;
+               border: 1.5px solid rgba(216,179,106,.6); border-radius: 999px; padding: 4px 18px; }
+  @media (max-height: 500px) { header h1, #help { display: none; } #msg { min-height: 22px; font-size: 16px; margin-bottom: 2px; } button { padding: 4px 16px; font-size: 14px; } }
+  @supports (height: 100dvh) { body { height: 100dvh; } }
+  body { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<header><h1>קובי־שבץ · ביטויים</h1></header>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="sign"><span id="signText"></span></div>
+</div>
+<footer>
+  <div id="msg" aria-live="polite"></div>
+  <div class="row"><button id="know">אני יודע!</button><button id="reset">ביטוי חדש</button></div>
+</footer>
+<style>
+  #know { background: #c22b1d; border: 2px solid #ffb4a8; color: #fff; font-weight: 700; }
+  #know:disabled { background: #555; border-color: #777; color: #aaa; cursor: default; }
+  #know.listening { animation: listen 1s ease-in-out infinite; }
+  @keyframes listen { 50% { box-shadow: 0 0 16px 6px #ff6a55; } }
+</style>
+<script>
+"use strict";
+/* אב־טיפוס, שלבים 1 ו-2: גלגול, לוח ביטוי, בלאגן, עוגן ונעילה, זיהוי ניצחון.
+   עדיין אין: ניחוש בלחיצה כפולה, רמז, שעון, "סיימתי", ניקוד. */
+// מאגר זמני. כל מילה בשורה משלה. סופיות כתובות כסופיות
+const PHRASES = [
+  ["חבל על הזמן", "ביטוי", "כשמשהו נהדר במיוחד, או אבוד מראש"], ["יום הולדת שמח", "ברכה", "שרים את זה מול העוגה"], ["בלי עין הרע", "ביטוי", "אומרים כדי שהמזל לא ייפגע מקנאה"], ["תודה רבה", "נימוס", "אומרים למי שעזר מאוד"],
+  ["כל הכבוד", "מחמאה", "מחמאה למי שהצליח"], ["בדיוק בזמן", "ביטוי", "לא מוקדם ולא מאוחר"], ["סוף טוב הכל טוב", "פתגם", "אחרי כל הצרות זה נגמר יפה"], ["שבת שלום", "ברכה", "ברכה של יום שישי"],
+  ["מה פתאום", "ביטוי", "תשובה של מי שממש לא מסכים"], ["אין מצב", "ביטוי", "בסלנג: זה לא יקרה בחיים"], ["על הפנים", "ביטוי", "בסלנג: ממש גרוע"], ["קפה הפוך", "משקה", "הרבה חלב, קצף ומעט אספרסו"],
+  ["עין תחת עין", "פתגם", "עונש בגודל הפגיעה"], ["בוקר טוב", "ברכה", "ברכה כשקמים"], ["לילה טוב", "ברכה", "ברכה לפני השינה"], ["בהצלחה רבה", "ברכה", "מאחלים לפני מבחן"]
+];
+const ORDER = "אבגדהוזחטיכלמנסעפצקרשת", REGULAR = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
+const BASE_LETTERS = "אהוי";
+const rank = ch =>ORDER.indexOf(REGULAR[ch] || ch);
+const MIN_U = 22;   // לא מוסיפים מילה אם הקוביות יצאו קטנות מדי במסך הזה
+
+// סדר הפאות: קדמית, עליונה, אחורית, תחתונה, שמאלית, ימנית (ציר y כלפי מעלה)
+const FACES = [
+  { n: [0,0,1],  u: [1,0,0],  v: [0,1,0],  letter: 0 },
+  { n: [0,1,0],  u: [1,0,0],  v: [0,0,-1], letter: 1 },
+  { n: [0,0,-1], u: [-1,0,0], v: [0,1,0],  letter: 3 },
+  { n: [0,-1,0], u: [1,0,0],  v: [0,0,1],  letter: 4 },
+  { n: [-1,0,0], u: [0,0,1],  v: [0,1,0],  letter: 2 },
+  { n: [1,0,0],  u: [0,0,-1], v: [0,1,0],  letter: 5 }
+];
+const MOVES = { down: ["X",90], up: ["X",-90], right: ["Y",90], left: ["Y",-90] };
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), canvas = $("view"), sign = $("sign"), tip = $("tip");
+let cubes = [], words = [], used = new Set(), selected = null, active = null, timers = [];
+const view = { u: 40, cx: 0, y0: 0 };
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- מתמטיקה של הסיבוב ---------- */
+const IDENTITY = [[1,0,0],[0,1,0],[0,0,1]];
+function rotation(axis, deg) {
+  const r = deg * Math.PI / 180;
+  let c = Math.cos(r), s = Math.sin(r);
+  if (deg % 90 === 0) { c = Math.round(c); s = Math.round(s); }
+  return axis === "X" ? [[1,0,0],[0,c,-s],[0,s,c]] : [[c,0,s],[0,1,0],[-s,0,c]];
+}
+const mul = (a, b) => a.map(row => [0,1,2].map(j => row[0]*b[0][j] + row[1]*b[1][j] + row[2]*b[2][j]));
+const apply = (m, p) => m.map(row => row[0]*p[0] + row[1]*p[1] + row[2]*p[2]);
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+
+// הזווית שבה האות צריכה לשבת על הפאה כדי להיראות ישרה
+function uprightAngle(face, m) {
+  const n = apply(m, face.n);
+  const up = n[1] === 1 ? [0,0,-1] : n[1] === -1 ? [0,0,1] : [0,1,0];
+  return Math.atan2(dot(up, apply(m, face.u)), dot(up, apply(m, face.v))) * 180 / Math.PI;
+}
+const frontFace = m => FACES.findIndex(f => apply(m, f.n)[2] === 1);
+const frontLetter = c => c.letters[FACES[frontFace(c.m)].letter];
+
+const context = canvas.getContext("2d");
+const RADIUS = .17, GAP = 2.14, DISTANCE = 18;
+// מבט חזיתי ישר, בלי זווית ובלי פרספקטיבה
+const VIEW = rotation("X", 0);
+// משטח סגור אחד: קוביה שקצוותיה מעוגלים, מחולקת לשש פאות
+function roundedFace(face) {
+  const inner = 1 - RADIUS, steps = [];
+  for (let i = 0; i <= 5; i++) steps.push(-1 + RADIUS * i / 5);
+  for (let i = 0; i <= 5; i++) steps.push(inner + RADIUS * i / 5);
+  const point = (a, b) => {
+    const p = [0,1,2].map(k => face.n[k] + face.u[k] * a + face.v[k] * b);
+    const core = p.map(x => Math.max(-inner, Math.min(inner, x)));
+    const d = p.map((x, k) => x - core[k]), len = Math.hypot(...d);
+    const n = d.map(x => x / len);
+    return { p: core.map((x, k) => x + n[k] * RADIUS), n };
+  };
+  const triangles = [];
+  for (let i = 0; i < steps.length - 1; i++) for (let j = 0; j < steps.length - 1; j++) {
+    const a = steps[i], b = steps[i+1], c = steps[j], d = steps[j+1];
+    triangles.push([point(a,c), point(b,c), point(b,d)], [point(a,c), point(b,d), point(a,d)]);
+  }
+  return triangles;
+}
+const MESH = FACES.map(roundedFace);
+
+// אדום: צורת האות. ירוק: אותה אות מטושטשת, לעומק החקיקה
+const TEXELS = 256;
+const textures = {};
+function letterTexture(char) {
+  const c = document.createElement("canvas");
+  c.width = c.height = TEXELS;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, TEXELS, TEXELS);
+  x.font = '700 165px "Frank Ruhl Libre", "David", "Times New Roman", serif';
+  x.textAlign = "center";
+  const m = x.measureText(char);
+  const y = TEXELS / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  x.globalCompositeOperation = "lighter";
+  x.fillStyle = "#f00";
+  x.fillText(char, TEXELS / 2, y);
+  x.shadowColor = "#0f0";
+  x.shadowBlur = 7;
+  x.shadowOffsetX = 512;
+  x.fillText(char, TEXELS / 2 - 512, y);
+  return x.getImageData(0, 0, TEXELS, TEXELS).data;
+}
+function sample(data, u, v, channel) {
+  const x = Math.max(0, Math.min(TEXELS - 1.001, u * TEXELS - .5));
+  const y = Math.max(0, Math.min(TEXELS - 1.001, v * TEXELS - .5));
+  const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, i = (iy * TEXELS + ix) * 4 + channel, row = TEXELS * 4;
+  return ((data[i] * (1 - fx) + data[i + 4] * fx) * (1 - fy) + (data[i + row] * (1 - fx) + data[i + row + 4] * fx) * fy) / 255;
+}
+
+// רעש מוכן מראש לכתמי הזיגוג
+const NOISE = (() => {
+  const size = 256, grid = [];
+  let seed = 7;
+  for (let i = 0; i < size * size; i++) { seed = (seed * 16807) % 2147483647; grid.push(seed / 2147483647); }
+  return (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const at = (a, b) => grid[((b & 255) << 8) | (a & 255)];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy;
+  };
+})();
+
+const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+const LIGHT = unit([-.45, .65, .62]), FILL = unit([.7, -.1, .5]);
+const WINDOW = unit([-.55, .60, .60]), STRIP = unit([.75, .25, .60]);
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// צביעת נקודה אחת על פני הקוביה
+function shade(out, o, f, m, px, py, pz, lx, ly, lz) {
+  const solved = f.locked || f.wrong;
+  const U = f.u, V = f.v;
+  const qu = px * U[0] + py * U[1] + pz * U[2], qv = px * V[0] + py * V[1] + pz * V[2];
+  const gu = f.cos * qu - f.sin * qv, gv = f.sin * qu + f.cos * qv;
+  const tu = .5 + gu * .5, tv = .5 - gv * .5;
+  const ink = sample(f.texture, tu, tv, 0);
+  const len = Math.hypot(lx, ly, lz);
+  lx /= len; ly /= len; lz /= len;
+  let nx = m[0][0] * lx + m[0][1] * ly + m[0][2] * lz;
+  let ny = m[1][0] * lx + m[1][1] * ly + m[1][2] * lz;
+  let nz = m[2][0] * lx + m[2][1] * ly + m[2][2] * lz;
+  const flat = smooth(.9, 1, lx * f.n[0] + ly * f.n[1] + lz * f.n[2]);
+  if (flat > 0) {
+    const E = .014;
+    const sx = (sample(f.texture, tu + E, tv, 1) - sample(f.texture, tu - E, tv, 1)) * .9 * flat;
+    const sy = (sample(f.texture, tu, tv - E, 1) - sample(f.texture, tu, tv + E, 1)) * .9 * flat;
+    nx += f.gx[0] * sx + f.gy[0] * sy; ny += f.gx[1] * sx + f.gy[1] * sy; nz += f.gx[2] * sx + f.gy[2] * sy;
+    const l = Math.hypot(nx, ny, nz);
+    nx /= l; ny /= l; nz /= l;
+  }
+  const cloud = NOISE(qu * 2.5 + f.seed, qv * 2.5) * .7 + NOISE(qu * 8, qv * 8 + f.seed) * .3;
+  const speck = smooth(.82, .95, NOISE(qu * 34, qv * 34 + f.seed)) * .06;
+  const rim = smooth(.62, 1, Math.max(Math.abs(qu), Math.abs(qv))) * .6;
+  let r, g, b;
+  if (f.wrong) {
+    r = .68 + .16 * cloud; g = .10 + .08 * cloud; b = .08 + .07 * cloud;
+    r += (.99 - r) * ink; g += (.94 - g) * ink; b += (.86 - b) * ink;
+  } else if (solved) {
+    r = .10 + .16 * cloud; g = .30 + .20 * cloud; b = .66 + .20 * cloud;
+    r += (.98 - r) * ink; g += (.95 - g) * ink; b += (.84 - b) * ink;
+  } else {
+    r = .94 + .04 * cloud - speck; g = .87 + .06 * cloud - speck; b = .66 + .10 * cloud - speck;
+    r += (1 - r) * rim; g += (.97 - g) * rim; b += (.85 - b) * rim;
+    r += (.10 - r) * ink; g += (.08 - g) * ink; b += (.07 - b) * ink;
+  }
+  const lambert = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
+  const wrap = Math.max(0, Math.min(1, (lambert + .45) / 1.45));
+  const fill = Math.max(0, nx * FILL[0] + ny * FILL[1] + nz * FILL[2]);
+  const warm = (1 - wrap) * (1 - ink) * (solved ? 0 : 1);
+  r = r * (.40 + .62 * wrap + .10 * fill) + .16 * warm;
+  g = g * (.38 + .59 * wrap + .12 * fill) + .08 * warm;
+  b = b * (.36 + .52 * wrap + .13 * fill) + .02 * warm;
+  // השתקפות אולפן על הזיגוג (המצלמה מלפנים)
+  const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
+  const studio = smooth(.80, .96, rx * WINDOW[0] + ry * WINDOW[1] + rz * WINDOW[2]) * .75
+    + smooth(.93, .99, rx * STRIP[0] + ry * STRIP[1] + rz * STRIP[2]) * .35 + smooth(-.2, 1, ry) * .22;
+  const edge = 1 - Math.max(0, nz), fresnel = .05 + .95 * edge * edge * edge * edge * edge;
+  const gloss = studio * (.34 + fresnel * .8);
+  const spot = Math.pow(Math.max(0, rx * LIGHT[0] + ry * LIGHT[1] + rz * LIGHT[2]), 140) * .8;
+  r += gloss + spot; g += gloss * .97 + spot * .96; b += gloss * .91 + spot * .86;
+  // הקוביה הנבחרת: מסגרת זהב דקה
+  if (f.chosen) {
+    const d = Math.max(Math.abs(qu), Math.abs(qv));
+    const ring = smooth(.715, .73, d) * (1 - smooth(.75, .765, d)) * flat * .8;
+    r += (.72 - r) * ring; g += (.53 - g) * ring; b += (.18 - b) * ring;
+  }
+  out[o] = r * 255; out[o + 1] = g * 255; out[o + 2] = b * 255; out[o + 3] = 255;
+}
+
+// מצייר קוביה אחת לתוך תמונה משלה
+function renderCube(c, size, scale, u) {
+  const sprite = c.sprite;
+  if (sprite.width !== size) sprite.width = sprite.height = size;
+  const pen = sprite.getContext("2d"), image = pen.createImageData(size, size), out = image.data;
+  const depth = new Float32Array(size * size).fill(-1e9);
+  const m = mul(VIEW, c.shown);
+  const focal = u * (DISTANCE - 1) * scale;
+  FACES.forEach((face, k) => {
+    const a = (c.angles[k] + c.turn[k]) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const f = {
+      n: face.n, u: face.u, v: face.v, cos, sin, seed: k * 37 + c.seed, locked: c.locked, wrong: c.wrong, chosen: c.hint || (c === selected && !c.locked),
+      texture: textures[c.letters[face.letter]],
+      gx: apply(m, face.u.map((x, j) => cos * x - sin * face.v[j])),
+      gy: apply(m, face.u.map((x, j) => sin * x + cos * face.v[j]))
+    };
+    for (const triangle of MESH[k]) {
+      const [A, B, C] = triangle.map(v => {
+        const w = apply(m, v.p), k2 = focal / (DISTANCE - 1);
+        return { x: size / 2 + w[0] * k2, y: size / 2 - w[1] * k2, z: w[2], p: v.p, n: v.n };
+      });
+      const area = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y);
+      if (area >= 0) continue;  // פאה שפונה אחורה
+      const x0 = Math.max(0, Math.floor(Math.min(A.x, B.x, C.x))), x1 = Math.min(size - 1, Math.ceil(Math.max(A.x, B.x, C.x)));
+      const y0 = Math.max(0, Math.floor(Math.min(A.y, B.y, C.y))), y1 = Math.min(size - 1, Math.ceil(Math.max(A.y, B.y, C.y)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const cx = x + .5, cy = y + .5;
+        const wa = ((B.x - cx) * (C.y - cy) - (C.x - cx) * (B.y - cy)) / area;
+        const wb = ((C.x - cx) * (A.y - cy) - (A.x - cx) * (C.y - cy)) / area;
+        const wc = 1 - wa - wb;
+        if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
+        const at = y * size + x, z = wa * A.z + wb * B.z + wc * C.z;
+        if (z <= depth[at]) continue;
+        depth[at] = z;
+        shade(out, at * 4, f, m,
+          wa * A.p[0] + wb * B.p[0] + wc * C.p[0], wa * A.p[1] + wb * B.p[1] + wc * C.p[1], wa * A.p[2] + wb * B.p[2] + wc * C.p[2],
+          wa * A.n[0] + wb * B.n[0] + wc * C.n[0], wa * A.n[1] + wb * B.n[1] + wc * C.n[1], wa * A.n[2] + wb * B.n[2] + wc * C.n[2]);
+      }
+    }
+  });
+  pen.putImageData(image, 0, 0);
+}
+
+
+/* ---------- תצוגה: הקוביות במרכז המסך ---------- */
+const SIGN_SPACE = 100;
+function targetView(extra) {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const top = (sign.offsetHeight || SIGN_SPACE) + 50;   // המקום ששמור להגדרה מעל הקוביות
+  const all = extra ? cubes.concat(extra) : cubes;
+  const cols = all.map(c => c.col), rowsAll = all.map(c => c.row);
+  const minC = Math.min(...cols), maxC = Math.max(...cols), rows = Math.max(...rowsAll);
+  const u = clamp(Math.min(w * .98 / ((maxC - minC) * GAP + 2.15), (h - top - 12) / (rows * GAP + 2.3)), 12, 120);
+  return { u, cx: w / 2 - (minC + maxC) / 2 * GAP * u, y0: Math.max((h - rows * GAP * u) / 2, top + 1.1 * u) };
+}
+// המצלמה מחליקה בעדינות כשנוספות קוביות
+function glide() {
+  const t = targetView();
+  let moving = false;
+  for (const k of ["u", "cx", "y0"]) {
+    const d = t[k] - view[k];
+    if (Math.abs(d) > .3) { view[k] += d * .14; moving = true; } else view[k] = t[k];
+  }
+  draw();
+  if (moving) requestAnimationFrame(glide);
+}
+const screenX = c => view.cx + c.col * GAP * view.u;
+const screenY = c => view.y0 + c.row * GAP * view.u;
+
+function cubeAt(px, py) {
+  const box = stage.getBoundingClientRect(), x = px - box.left, y = py - box.top;
+  let best = null, bestD = 1e9;
+  for (const c of cubes) {
+    if (c.appear < .5) continue;
+    const dx = Math.abs(x - screenX(c)), dy = Math.abs(y - screenY(c)), reach = view.u * 1.1;
+    if (dx <= reach && dy <= reach * 2 && dx + dy < bestD) { best = c; bestD = dx + dy; }
+  }
+  return best;
+}
+
+const sharpness = () => Math.max(1.5, Math.min(2, window.devicePixelRatio || 1));
+function resize() {
+  const ratio = sharpness();
+  canvas.width = Math.round(stage.clientWidth * ratio);
+  canvas.height = Math.round(stage.clientHeight * ratio);
+  Object.assign(view, targetView());
+  cubes.forEach(c => c.drawn = "");
+  draw();
+}
+
+function draw() {
+  if (!cubes.length || !canvas.width) return;
+  const w = stage.clientWidth, h = stage.clientHeight, ratio = sharpness();
+  const best = targetView(), span = best.u * 2 * 1.8, u = view.u;
+  let budget = 2, moreToRefine = false;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, w, h);
+  for (const c of cubes) {
+    if (c.appear <= 0) continue;
+    const x = screenX(c), y = screenY(c);
+    context.globalAlpha = c.appear;
+    context.save();
+    context.translate(x, y + u * .98);
+    context.scale(1, .3);
+    const shadow = context.createRadialGradient(0, 0, 0, 0, 0, u * 1.7);
+    shadow.addColorStop(0, "rgba(0,0,0,.6)");
+    shadow.addColorStop(1, "rgba(0,0,0,0)");
+    context.fillStyle = shadow;
+    context.fillRect(-u * 2, -u * 2, u * 4, u * 4);
+    context.restore();
+    // בזמן סיבוב מציירים ברזולוציה נמוכה יותר כדי שהתנועה תהיה חלקה
+    const sc = (c.turn.some(t => t) || c.shown !== c.m) ? 1 : ratio;
+    const key = JSON.stringify([c.letters, c.shown, c.angles, c.turn, c.locked, c.wrong, c.hint, c === selected, sc]);
+    const stale = Math.abs((c.ru || 0) - best.u) > best.u * .06;
+    if (!c.film && (key !== c.drawn || (stale && budget-- > 0))) { renderCube(c, Math.ceil(span * sc), sc, best.u); c.drawn = key; c.ru = best.u; }
+    if (stale) moreToRefine = true;
+    const pop = c.pop || 0, size = u * 3.6 * (.65 + .35 * c.appear) * (1 + pop * .06);
+    const a = Math.abs(c.roll || 0) * Math.PI / 180, tall = size / (1 + (Math.cos(a) + Math.sin(a) - 1) * .92);
+    const b = Math.abs(c.rollY || 0) * Math.PI / 180, wide = size / (1 + (Math.cos(b) + Math.sin(b) - 1) * .92);
+    context.drawImage(c.film || c.sprite, x - wide / 2, y - tall / 2, wide, tall);
+    if (c.glow > 0 || (c.guess && !c.locked)) {   // הארת רמז: מסגרת זהב שהולכת ומתחזקת
+      const h = u * .74, r = u * .17;
+      context.save();
+      const glow = c.guess ? 1 : c.glow;
+      context.globalAlpha = c.appear * Math.min(1, .25 + glow);
+      context.strokeStyle = c.guess ? "#e07b12" : "#ffd36a";
+      context.lineWidth = u * (.04 + .05 * glow);
+      context.shadowColor = "#ffcf5a";
+      context.shadowBlur = u * 1.1 * glow;
+      context.beginPath();
+      context.moveTo(x - h + r, y - h);
+      context.arcTo(x + h, y - h, x + h, y + h, r);
+      context.arcTo(x + h, y + h, x - h, y + h, r);
+      context.arcTo(x - h, y + h, x - h, y - h, r);
+      context.arcTo(x - h, y - h, x + h, y - h, r);
+      context.closePath();
+      context.stroke();
+      context.restore();
+    }
+    context.globalAlpha = 1;
+  }
+  for (const p of sparks) {
+    context.globalAlpha = Math.max(0, p.life); context.fillStyle = p.color;
+    context.beginPath(); context.arc(p.x, p.y, 2 + 2 * p.life, 0, 7); context.fill();
+  }
+  context.globalAlpha = 1;
+  placeOverlays();
+  if (moreToRefine && !refining) { refining = true; requestAnimationFrame(() => { refining = false; draw(); }); }
+}
+let refining = false;
+
+
+/* ---------- צליל ורטט ---------- */
+let audio;
+function wake() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+  } catch (e) { audio = null; }
+}
+function tone(freq, when, length, volume, type, out) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + when;
+  o.type = type || "sine";
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(.001, t);
+  g.gain.linearRampToValueAtTime(volume, t + .002);
+  g.gain.exponentialRampToValueAtTime(.001, t + length);
+  o.connect(g).connect(out || audio.destination);
+  o.start(t);
+  o.stop(t + length);
+}
+function noise(when, length, volume, freq, out) {
+  if (!audio) return;
+  const n = Math.ceil(audio.sampleRate * length), buffer = audio.createBuffer(1, n, audio.sampleRate), d = buffer.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = buffer;
+  f.type = "bandpass";
+  f.frequency.value = freq;
+  g.gain.value = volume;
+  s.connect(f).connect(g).connect(out || audio.destination);
+  s.start(audio.currentTime + when);
+}
+function click() {            // גלגול: נקישת חרסינה עדינה
+  tone(2900, 0, .028, .028);
+  tone(1750, .003, .045, .018);
+  buzz(4);
+}
+function tak(when) {          // נחיתה של קוביה חדשה
+  tone(2300, when, .03, .05);
+  tone(1250, when + .003, .05, .045);
+}
+function latch(when) {        // נעילה: קליק של מנעול, שני שלבים
+  noise(when, .014, .26, 3800);
+  tone(150, when, .09, .16);
+  noise(when + .06, .01, .18, 5200);
+  tone(300, when + .06, .05, .08);
+}
+function buzz(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+/* ---------- ביטוי חדש ---------- */
+const VOWELS = "אהוי", FINALS = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
+const colOf = (i, n) => (n - 1) / 2 - i;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function makeCube(ring, col, row, locked, dir) {
+  [...ring].forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
+  return { ring, at: 0, letters: Array(6).fill(ring[0]), col, row, dir, m: IDENTITY, shown: IDENTITY, queue: [], busy: false, locked,
+           appear: 1, hint: false, drawn: "", pop: 0,
+           sprite: document.createElement("canvas"), seed: cubes.length * 101 + 7,
+           angles: FACES.map(f => uprightAngle(f, IDENTITY)), turn: [0,0,0,0,0,0] };
+}
+// ארבע פאות: האות הנכונה ועוד שלוש מאותו סוג (תנועה עם תנועות, עיצור עם עיצורים), בסדר אלף־בית מעגלי
+function ringOf(ch) {
+  const fin = !!REGULAR[ch], base = REGULAR[ch] || ch;
+  const group = VOWELS.includes(base) ? [...VOWELS] : [...ORDER].filter(x => !VOWELS.includes(x));
+  const decoys = shuffle(group.filter(x => x !== base)).slice(0, 3);
+  return [base, ...decoys].map(x => fin ? (FINALS[x] || x) : x).sort((x, y) => rank(x) - rank(y)).join("");
+}
+// לחיצה על ההגדרה מחליפה בינה לבין רמז נוסף
+const MORE = {"חבל על הזמן": "מתחיל בחבל, אבל אף אחד לא קושר", "יום הולדת שמח": "מאחלים פעם בשנה, עם בלונים", "בלי עין הרע": "טפו טפו טפו", "תודה רבה": "מילת נימוס, ועוד הרבה ממנה", "כל הכבוד": "מחיאות כפיים במילים", "בדיוק בזמן": "הגעת לאוטובוס בשנייה האחרונה", "סוף טוב הכל טוב": "שם של מחזה מאת שייקספיר", "שבת שלום": "אומרים ביום המנוחה", "מה פתאום": "ממש לא! בשתי מילים, מתחיל בשאלה", "אין מצב": "אין סיכוי בעולם", "על הפנים": "לא על הגב", "קפה הפוך": "מזמינים בבית קפה, בכוס גדולה", "עין תחת עין": "ואחריו: שן תחת שן", "בוקר טוב": "ועונים לו: אור", "לילה טוב": "אומרים לילד כשמכבים את האור", "בהצלחה רבה": "שיהיה במזל, והרבה"};
+let shown = null;
+$("signText").addEventListener("pointerdown", e => {
+  e.stopPropagation();
+  if (!shown || !MORE[shown.text]) return;
+  shown.more = !shown.more;
+  const el = $("signText");
+  el.textContent = shown.more ? MORE[shown.text] : shown.clue;
+  el.classList.remove("blink"); void el.offsetWidth; el.classList.add("blink");
+  wake(); tone(1800, 0, .04, .05);
+  draw();
+});
+let won = false, lastIdx = -1, anchorCube = null, lastCube = null;
+function build() {
+  timers.forEach(clearTimeout); timers = []; sparks = [];
+  stopListening(); setKnow(true);
+  cubes = []; selected = null; won = false;
+  let k; do { k = Math.floor(Math.random() * PHRASES.length); } while (k === lastIdx && PHRASES.length > 1);
+  lastIdx = k;
+  const [text, kind, clue] = PHRASES[k];
+  text.split(" ").forEach((word, r, all) => [...word].forEach((ch, i) => {
+    const c = makeCube(ringOf(ch), colOf(i, word.length), r, false, "across");
+    c.target = ch;
+    c.at = Math.floor(Math.random() * 4);
+    c.letters.fill(c.ring[c.at]);
+    cubes.push(c);
+  }));
+  // בכל מילה אות אחת נכונה ונעולה מההתחלה, ואף מילה לא מתחילה פתורה
+  const setTo = (c, at) => { c.at = at; c.letters.fill(c.ring[at]); };
+  const anchors = [];
+  rows().forEach(row => {
+    // לא באותה עמודה כמו כחולה קודמת, כדי שלא תיראה כמו מילה מאונכת
+    const apart = row.filter(c => anchors.every(a => Math.abs(a.col - c.col) >= .5)), last = anchors[anchors.length - 1];
+    // כשאין עמודה פנויה (יותר מילים מאותיות), לפחות לא מתחת לכחולה שבשורה הקודמת
+    const pick = apart.length ? apart : row.filter(c => !last || Math.abs(last.col - c.col) >= .5);
+    anchorCube = pick[Math.floor(Math.random() * pick.length)];
+    anchors.push(anchorCube);
+    setTo(anchorCube, anchorCube.ring.indexOf(anchorCube.target));
+    anchorCube.locked = true;
+    const free = row.filter(c => !c.locked);
+    if (free.length && free.every(c => c.ring[c.at] === c.target)) setTo(free[0], (free[0].at + 1) % 4);
+  });
+  $("signText").textContent = clue;
+  shown = { text, clue, more: false };
+  $("signText").classList.remove("blink");
+  say("");
+  cubes.forEach(c => c.appear = 0);
+  Object.assign(view, targetView());
+  draw();
+  cubes.forEach((c, i) => later(() => popIn(c), 120 + i * 70));
+  later(() => select(cubes.find(c => !c.locked)), 120 + cubes.length * 70);
+}
+function popIn(c) {
+  tone(2300, 0, .03, .05);
+  const start = performance.now();
+  (function frame(now) {
+    const t = clamp((now - start) / 240, 0, 1);
+    c.appear = 1 - Math.pow(1 - t, 3);
+    draw();
+    if (t < 1) requestAnimationFrame(frame);
+  })(start);
+}
+function placeOverlays() {
+  const w = stage.clientWidth, wp = Math.min(w * .94, 900), left = (w - wp) / 2;
+  sign.style.width = wp + "px";
+  sign.style.left = left + "px";
+  const top = Math.min(...cubes.map(c => c.row)) * GAP * view.u + view.y0 - view.u;
+  sign.style.top = Math.max(4, top - 20 - sign.offsetHeight) + "px";
+}
+function select(c) { if (c && c.locked) return; selected = c; draw(); }
+function say(text) { $("msg").textContent = text; }
+
+/* ---------- גלגול ---------- */
+function roll(c, dir) {
+  if (!c || c.locked || c.guess || won) return;
+  if (c.queue.length < 3) c.queue.push(dir);
+  if (!c.busy) next(c);
+}
+function settle(c) {   // קפיצה קטנה בנחיתה
+  const start = performance.now();
+  (function frame(now) {
+    const t = clamp((now - start) / 260, 0, 1);
+    c.pop = Math.sin(t * Math.PI) * (1 - t) * 1.6;
+    draw();
+    if (t < 1) requestAnimationFrame(frame); else c.pop = 0;
+  })(start);
+}
+function next(c) {
+  const dir = c.queue.shift();
+  if (!dir) {
+    c.busy = false;
+    if (c.hinted && !c.locked && !cubes.every(x => frontLetter(x) === x.target)) { c.locked = true; latch(0); draw(); }
+    later(check, 120); return;
+  }
+  c.busy = true;
+  lastCube = c;
+  const [axis, deg] = MOVES[dir];
+  const from = IDENTITY, to = mul(rotation(axis, deg), from);
+  const step = dir === "up" ? 1 : -1;
+  c.at = (c.at + step + c.ring.length) % c.ring.length;
+  const incoming = FACES.findIndex(f => apply(to, f.n)[2] === 1);
+  c.letters[FACES[incoming].letter] = c.ring[c.at];
+  c.m = to;
+  // האות הנכנסת עומדת ישר מלכתחילה, כדי שלא תסתובב על עצמה בזמן הגלגול
+  c.angles[incoming] = uprightAngle(FACES[incoming], to);
+  const start = performance.now(), DURATION = 300;
+  let clicked = false;
+  (function frame(now) {
+    const t = Math.min(1, Math.max(0, (now - start) / DURATION));
+    const e = t * t * (3 - 2 * t);
+    c.shown = t < 1 ? mul(rotation(axis, deg * e), from) : to;
+    c.roll = t < 1 ? deg * e : 0;
+    if (t === 1) {
+      c.letters.fill(c.ring[c.at]);
+      c.m = c.shown = IDENTITY; c.angles = FACES.map(f => uprightAngle(f, IDENTITY)); c.turn = [0,0,0,0,0,0];
+    }
+    draw();
+    if (!clicked && t > .8) { clicked = true; click(); tak(0); }
+    if (t < 1) return requestAnimationFrame(frame);
+    next(c);
+  })(start);
+}
+
+/* ---------- ניצחון: רק כשכל הביטוי נכון ---------- */
+const rows = () => [...new Set(cubes.map(c => c.row))].map(r => cubes.filter(c => c.row === r));
+function lockWords() {   // מילה שלמה ונכונה ננעלת בכחול מיד
+  rows().forEach(row => {
+    if (row.every(c => c.locked) || !row.every(c => !c.busy && !c.queue.length && frontLetter(c) === c.target)) return;
+    row.forEach(c => { c.locked = true; c.guess = false; });
+    if (selected && selected.locked) selected = null;
+    latch(0); buzz([10, 20, 8]);
+    [659, 988].forEach((f, k) => tone(f, k * .09, .35, .08));
+    draw();
+  });
+}
+function check() {
+  if (won || cubes.some(c => c.busy || c.queue.length)) return;
+  if (!cubes.every(c => frontLetter(c) === c.target)) return lockWords();
+  won = true; selected = null;
+  // הכול כחול חוץ מהאות האחרונה שסובבה. היא נשארת רגילה עד סוף הריקוד
+  cubes.forEach(c => { c.locked = c !== lastCube; c.guess = false; });
+  latch(0); buzz([10, 20, 8]);
+  draw();
+  later(() => party(cubes), 700);
+}
+
+/* ---------- חגיגה: כל קוביה לכיוון אחר ובקצב אחר, צהוב וכחול מעורבבים, קצר. בסוף הכול כחול ---------- */
+function frameOf(cube, from, to, angle, dir = "up") {   // תמונה אחת של קוביה באמצע גלגול
+  const [axis, deg] = MOVES[dir], sign = deg / 90;
+  const rot = rotation(axis, deg), incoming = FACES.findIndex(f => apply(rot, f.n)[2] === 1);
+  const letters = Array(6).fill(from);
+  letters[FACES[incoming].letter] = to;
+  cube.letters = letters; cube.shown = rotation(axis, sign * angle);
+  cube.angles = FACES.map(f => uprightAngle(f, IDENTITY)); cube.angles[incoming] = uprightAngle(FACES[incoming], rot);
+  cube.turn = [0,0,0,0,0,0];
+  const sc = cube.sc || 1;
+  renderCube(cube, Math.ceil(view.u * 3.6 * sc), sc, view.u);
+}
+let sparks = [];
+function burst() {   // זיקוק קטן במקום אקראי
+  const x = stage.clientWidth * (.1 + Math.random() * .8), y = stage.clientHeight * (.08 + Math.random() * .84);
+  const color = ["#ffd36a", "#6fa8ff", "#fff3d0", "#ff8a5c"][Math.floor(Math.random() * 4)];
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2, v = 1.5 + Math.random() * 2.5;
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color });
+  }
+}
+function party(dancers) {
+  const all = cubes, run = dancers, alive = () => all === cubes;
+  run.forEach(c => { c.guess = false; c.hint = false; });
+  const pool = shuffle([...new Set(run.map(c => c.target))].concat([..."אלמשתר"])).slice(0, 3);
+  pool.forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
+  // סרטים קצרים מוכנים מראש: לכל כיוון ולכל צבע. ברזולוציה נמוכה יותר, כדי שיהיה מהר
+  const DIRS = ["up", "down", "left", "right"], films = {};
+  DIRS.forEach(dir => [true, false].forEach(locked => films[dir + locked] = pool.flatMap((from, i) => [0, 30, 60].map(a => {
+    const cube = { sprite: document.createElement("canvas"), locked, seed: 7, hint: false, sc: .65 };
+    frameOf(cube, from, pool[(i + 1) % pool.length], a, dir);
+    return cube.sprite;
+  }))));
+  const n = run.length, gap = Math.min(160, 1500 / n), order = shuffle(run.map((c, i) => i));
+  const dirs = shuffle(run.map((c, i) => DIRS[i % 4]));
+  const state = run.map((c, i) => ({ dir: dirs[i], stopAt: 900 + order[i] * gap, speed: 24 + Math.random() * 40,
+    paint: 150 + Math.random() * 330, phase: Math.floor(Math.random() * 9), last: Math.random() < .5, stop: 0, done: false }));
+  const t0 = performance.now();
+  let finale = 0, nextBurst = 250, lastTick = 0;
+  (function frame(now) {
+    if (!alive()) return;
+    const t = now - t0;
+    if (t - lastTick > 70 && state.some(s => !s.done)) { lastTick = t; tone(2600, 0, .02, .018); }
+    if (!finale && t > nextBurst) { nextBurst = t + 800 + Math.random() * 400; burst(); }
+    run.forEach((c, i) => {
+      const s = state[i];
+      if (s.done) { c.glow = Math.max(0, c.glow - .03); return; }
+      const side = s.dir === "left" || s.dir === "right";
+      const turn = a => { c.roll = side ? 0 : a; c.rollY = side ? a : 0; };
+      if (t < s.stopAt) {
+        const f = Math.max(0, Math.floor(t / s.speed)) + s.phase;
+        c.locked = (Math.floor(t / s.paint) + s.phase) % 2 === 0;
+        const film = films[s.dir + c.locked];
+        turn(f % 3 * 30); c.film = film[f % film.length]; return;
+      }
+      if (!s.stop) { s.stop = now; s.from = pool[i % pool.length]; c.locked = s.last; }
+      const k = Math.min(1, (now - s.stop) / 220), e = 1 - (1 - k) * (1 - k);   // מאט ונעצר, בלי קפיצה
+      if (k < 1) { if (!c.own) c.own = document.createElement("canvas");
+        const tmp = { sprite: c.own, locked: c.locked, seed: c.seed, hint: false }; frameOf(tmp, s.from, c.target, 90 * e, s.dir); c.film = c.own; turn(90 * e); return; }
+      s.done = true; turn(0); c.film = null; c.drawn = ""; c.glow = 1;
+      tone(392 * Math.pow(2, i / 10), 0, .22, .09); tak(0); noise(0, .012, .16, 3600); buzz(10);
+    });
+    sparks.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .05; p.life -= .022; });
+    sparks = sparks.filter(p => p.life > 0);
+    if (!finale && state.every(s => s.done)) {   // הסוף: כולן נדלקות יחד עם מנגינה
+      finale = now;
+      run.forEach(c => { c.locked = true; c.drawn = ""; });
+      latch(0);
+      all.forEach(c => c.glow = 1.2);
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, k) => tone(f, k * .09, .8, .09));
+      say("כל הכבוד!");
+    }
+    draw();
+    if (finale) all.forEach(c => { if (!run.includes(c)) c.glow = Math.max(0, c.glow - .03); });
+    if (!finale || sparks.length || all.some(c => c.glow > 0)) requestAnimationFrame(frame);
+  })(t0);
+}
+
+/* ---------- מגע, עכבר ומקלדת: רק החלקה למעלה ולמטה ---------- */
+let gesture = null, holdTimer = 0;
+function toggleGuess(c) {
+  if (c.locked || c.busy || won) return;
+  c.guess = !c.guess;
+  c.guessRight = c.guess && frontLetter(c) === c.target;   // לניקוד בסוף; לשחקן לא מגלים
+  if (c.guess) latch(0); else click();
+  draw();
+}
+// לחיצה כפולה: "אני חושב שזו האות". נועלת ניחוש, ופעם נוספת משחררת.
+// משתמשים באירוע של המערכת, כדי לכבד את מהירות הלחיצה הכפולה של המחשב
+stage.addEventListener("dblclick", e => {
+  const c = cubeAt(e.clientX, e.clientY);
+  if (c) toggleGuess(c);
+});
+// רמז: לחיצה ארוכה על קוביה מביאה את האות הנכונה ונועלת אותה
+function hint(c) {
+  if (c.locked || c.guess || c.busy || won) return;
+  const n = c.ring.length, steps = (c.ring.indexOf(c.target) - c.at + n) % n;
+  c.queue = steps <= n / 2 ? Array(steps).fill("up") : Array(n - steps).fill("down");
+  c.hinted = true;
+  select(null);
+  next(c);
+}
+stage.addEventListener("pointerdown", e => {
+  wake();
+  if (won) return;
+  const c = cubeAt(e.clientX, e.clientY);
+  if (!c || c.locked) return;
+  gesture = { id: e.pointerId, c, x: e.clientX, y: e.clientY, done: false };
+  select(c);
+  stage.setPointerCapture(e.pointerId);
+  clearTimeout(holdTimer);
+  const g = gesture;
+  holdTimer = setTimeout(() => { if (gesture === g && !g.done) { g.done = true; hint(c); } }, 900);
+});
+function swipeCheck(e) {
+  if (!gesture || gesture.done || e.pointerId !== gesture.id) return;
+  const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+  if (Math.hypot(dx, dy) > 8) clearTimeout(holdTimer);
+  if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * .8) { gesture.done = true; roll(gesture.c, dy > 0 ? "down" : "up"); }
+}
+stage.addEventListener("pointermove", swipeCheck);
+const endPress = e => { if (gesture && e.pointerId === gesture.id) { clearTimeout(holdTimer); gesture = null; } };
+stage.addEventListener("pointerup", e => {
+  swipeCheck(e);
+  endPress(e);
+});
+// גלגלת העכבר מעל קוביה
+let wheelAt = 0;
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  wake();
+  if (won || e.timeStamp - wheelAt < 120 || Math.abs(e.deltaY) < 4) return;
+  const c = cubeAt(e.clientX, e.clientY);
+  if (!c || c.locked) return;
+  wheelAt = e.timeStamp;
+  select(c);
+  roll(c, e.deltaY > 0 ? "down" : "up");
+}, { passive: false });
+stage.addEventListener("pointercancel", endPress);
+stage.addEventListener("lostpointercapture", endPress);
+stage.addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("keydown", e => {
+
+  wake();
+  const dir = { ArrowUp: "up", ArrowDown: "down" }[e.key];
+  if (dir) { e.preventDefault(); roll(selected, dir); }
+  if ((e.key === "Enter" || (e.key === "Shift" && e.location === 2 && !e.repeat)) && selected && !won) { e.preventDefault(); toggleGuess(selected); }   // אנטר או שיפט ימני: ניחוש
+  // רווח: רמז לקוביה המסומנת, ואז המסגרת עוברת לפנויה הבאה
+  if (e.key === " " && selected && !won) {
+    e.preventDefault();
+    const c = selected, next_ = cubes.slice(cubes.indexOf(c) + 1).find(x => !x.locked);
+    if (!c.locked && !c.guess && !c.busy) { hint(c); if (next_) select(next_); }
+  }
+  // ימינה ושמאלה מזיזים את המסגרת בין הקוביות הפנויות. בעברית שמאלה היא הבאה
+  const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
+  if (step && !won) {
+    e.preventDefault();
+    const n = cubes.length;
+    let i = cubes.indexOf(selected);
+    if (i < 0) i = step > 0 ? -1 : n;
+    for (let k = 0; k < n; k++) {
+      i += step;
+      if (i < 0 || i >= n) break;   // בקצה עוצרים, לא קופצים לצד השני
+      if (!cubes[i].locked) { select(cubes[i]); break; }
+    }
+  }
+});
+/* ---------- "אני יודע": אומרים את התשובה בקול. ניסיון אחד לכל ביטוי ---------- */
+const plain = t => t.replace(/[^א-ת]/g, "").replace(/[ךםןףץ]/g, ch => REGULAR[ch]);
+function setKnow(on) { $("know").disabled = !on; }
+function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
+  const all = cubes, DIRS = ["up", "down", "left", "right"], films = {};
+  const pool = shuffle([..."אלמשתר"]).slice(0, 3);
+  [...pool, ...letters].forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
+  DIRS.forEach(dir => films[dir] = pool.flatMap((from, i) => [0, 30, 60].map(a => {
+    const cube = { sprite: document.createElement("canvas"), locked: false, wrong, seed: 7, hint: false, sc: .65 };
+    frameOf(cube, from, pool[(i + 1) % 3], a, dir);
+    return cube.sprite;
+  })));
+  const state = run.map(() => ({ dir: DIRS[Math.floor(Math.random() * 4)], stopAt: base + Math.random() * 400, stop: 0, done: false }));
+  const t0 = performance.now();
+  (function frame(now) {
+    if (all !== cubes) return;
+    const t = now - t0;
+    run.forEach((c, i) => {
+      const s = state[i];
+      if (s.done) return;
+      const side = s.dir === "left" || s.dir === "right";
+      const turn = a => { c.roll = side ? 0 : a; c.rollY = side ? a : 0; };
+      if (t < s.stopAt) { const f = Math.max(0, Math.floor(t / 40)) + i; turn(f % 3 * 30); c.film = films[s.dir][f % 9]; return; }
+      if (!s.stop) s.stop = now;
+      const k = Math.min(1, (now - s.stop) / 220), e = 1 - (1 - k) * (1 - k);
+      if (k < 1) { if (!c.own) c.own = document.createElement("canvas");
+        const tmp = { sprite: c.own, locked: c.locked, wrong, seed: c.seed, hint: false }; frameOf(tmp, pool[i % 3], letters[i], 90 * e, s.dir); c.film = c.own; turn(90 * e); return; }
+      s.done = true; turn(0); c.film = null; c.wrong = wrong; c.letters.fill(letters[i]); c.drawn = ""; tak(0);
+    });
+    draw();
+    if (state.every(s => s.done)) return done();
+    requestAnimationFrame(frame);
+  })(t0);
+}
+function answer(typed) {
+  if (won || !plain(typed)) return;
+  setKnow(false);
+  won = true; selected = null; gesture = null; clearTimeout(holdTimer);
+  if (plain(typed) === plain(shown.text)) {   // נכון: הריקוד הגדול
+    cubes.forEach(c => { c.at = c.ring.indexOf(c.target); c.letters.fill(c.target); c.guess = false; c.drawn = ""; });
+    draw();
+    later(() => party(cubes), 200);
+    return;
+  }
+  // לא נכון: התשובה מסתדרת באדום, ואז הכול חוזר למצב שהיה
+  const chars = [...typed.replace(/[^א-ת]/g, "")], before = cubes.map(c => ({ locked: c.locked, guess: c.guess }));
+  cubes.forEach(c => { c.guess = false; c.hint = false; });
+  say("");
+  spinTo(cubes, cubes.map((c, i) => chars[i] || " "), true, 300, () => {
+    tone(220, 0, .35, .12, "sawtooth"); tone(155, .3, .6, .14, "sawtooth"); buzz([60, 40, 120]);
+    stage.animate([0, -12, 12, -9, 9, -4, 0].map(x => ({ transform: "translateX(" + x + "px)" })), { duration: 500 });
+    say("לא זה. ממשיכים עם הקוביות");
+    later(() => spinTo(cubes, cubes.map(c => c.ring[c.at]), false, 200, () => {
+      cubes.forEach((c, i) => { c.locked = before[i].locked; c.guess = before[i].guess; c.drawn = ""; });
+      won = false; draw();
+    }), 1500);
+  });
+}
+// תשובה בקול. עובד באתר רגיל עם אישור למיקרופון; בתוך קישור של claude.ai המיקרופון חסום
+let listener = null;
+function stopListening() {
+  if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
+  $("know").classList.remove("listening");
+  $("know").textContent = "אני יודע!";
+}
+$("know").onclick = () => {
+  if (listener) { stopListening(); say(""); return; }
+  if (won || cubes.some(c => c.busy || c.queue.length)) return;
+  wake();
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech) return say("בדפדפן הזה אין זיהוי קול");
+  const l = listener = new Speech();
+  l.lang = "he-IL";
+  l.maxAlternatives = 5;
+  l.onresult = e => {
+    const heard = [...e.results[0]].map(a => a.transcript);
+    stopListening();
+    answer(heard.find(t => plain(t) === plain(shown.text)) || heard[0]);
+  };
+  // תקלה או שקט לא שורפים את הניסיון
+  l.onerror = e => {
+    stopListening();
+    say(e.error === "not-allowed" || e.error === "service-not-allowed" ? "המיקרופון חסום כאן" : "לא שמעתי, נסו שוב");
+  };
+  l.onend = () => { stopListening(); say("לא שמעתי, נסו שוב"); };
+  try { l.start(); } catch (e) { stopListening(); return say("המיקרופון חסום כאן"); }
+  $("know").classList.add("listening");
+  $("know").textContent = "מקשיב...";
+  say("אמרו את כל הביטוי");
+};
+
+$("reset").onclick = build;
+
+build();
+new ResizeObserver(resize).observe(stage);
+if (document.fonts) document.fonts.ready.then(() => {
+  Object.keys(textures).forEach(ch => textures[ch] = letterTexture(ch));
+  cubes.forEach(c => c.drawn = "");
+  draw();
+});
+</script>
+<button id="rulesBtn" aria-label="איך משחקים">?</button>
+<div id="rules">
+  <div class="card">
+    <h2>איך משחקים</h2>
+    <table>
+      <tr><th></th><th>טלפון</th><th>מחשב</th></tr>
+      <tr><th>סימון קוביה</th><td>נגיעה</td><td>חצים ימינה ושמאלה</td></tr>
+      <tr><th>סיבוב</th><td>החלקה למעלה ולמטה</td><td>גלגלת, גרירה או חצים</td></tr>
+      <tr><th>ניחוש</th><td>לחיצה כפולה</td><td>לחיצה כפולה, אנטר או שיפט ימני</td></tr>
+      <tr><th>רמז במילים</th><td>נגיעה בהגדרה</td><td>לחיצה על ההגדרה</td></tr>
+      <tr><th>רמז אות</th><td>לחיצה ארוכה</td><td>לחיצה ארוכה או רווח</td></tr>
+    </table>
+    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל הביטוי נכון<br><b>אני יודע:</b> אומרים בקול, ניסיון אחד</p>
+    <button id="rulesClose">הבנתי</button>
+  </div>
+</div>
+<style>
+  #rulesBtn { position: fixed; top: 12px; left: 14px; z-index: 6; width: 58px; height: 58px; padding: 0; font-size: 36px; font-weight: 700; background: var(--gold, #d8b36a); color: #24190a; border: 2px solid #fff3d0; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+  #rules { position: fixed; inset: 0; z-index: 7; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
+  #rules.on { display: flex; }
+  #rules .card { max-height: 94%; overflow: auto; touch-action: pan-y; width: min(94vw, 420px); padding: 18px 20px; text-align: right; background: #f3e6c4; color: #1d1a14; border-radius: 18px; }
+  #rules h2 { font-size: 22px; text-align: center; margin-bottom: 8px; }
+  #rules ul { list-style: none; font-size: 18px; line-height: 2; margin-bottom: 10px; }
+  #rules table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.25; margin-bottom: 8px; }
+  #rules th, #rules td { border: 1px solid rgba(29,26,20,.25); padding: 5px 6px; text-align: right; }
+  #rules tr:first-child th { background: #d8b36a; }
+  #rules p { font-size: 15px; margin-bottom: 8px; text-align: center; }
+  @media (max-height: 500px) { #rules .card { width: min(94vw, 560px); padding: 8px 12px; } #rules h2 { font-size: 17px; margin-bottom: 4px; } #rules table { font-size: 13px; margin-bottom: 4px; } #rules th, #rules td { padding: 1px 6px; } #rules p { font-size: 12px; margin-bottom: 4px; } }
+  #rules button { display: block; margin: 0 auto; color: #1d1a14; border-color: #1d1a14; }
+</style>
+<script>
+  { const box = document.getElementById("rules"), set = on => box.classList.toggle("on", on);
+    document.getElementById("rulesBtn").onclick = () => set(true);
+    box.onclick = e => { if (e.target === box || e.target.id === "rulesClose") set(false); }; }
+</script>
+<div id="rotateTip">🔄 סובב את המסך לרוחב, זה נוח יותר</div>
+<style>
+  #rotateTip { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap; pointer-events: none;
+               font-size: 16px; color: #24190a; background: #d8b36a; border-radius: 999px; padding: 6px 16px; animation: tipGone 7s forwards; }
+  @keyframes tipGone { 0%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+  @media (orientation: portrait) and (max-width: 600px) { #rotateTip { display: block; } }
+</style>
+</body>
+</html>
