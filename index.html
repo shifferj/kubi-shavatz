@@ -27,6 +27,7 @@
   #help { font-size: 14px; opacity: .7; margin-top: 10px; }
   #sign { position: absolute; left: 0; top: 0; pointer-events: none; text-align: center; }
   #signText { pointer-events: auto; cursor: pointer; }
+  #signText:focus { outline: 3px solid #ffd36a; outline-offset: 2px; }
   #signText::after { content: " ?"; font-weight: 700; color: #ffd36a; }
   #signText.blink { animation: blink .7s ease-in-out; }
   @keyframes blink { 25%, 75% { border-color: #ffd36a; box-shadow: 0 0 14px #ffd36a; } 50% { border-color: transparent; box-shadow: none; } }
@@ -50,6 +51,7 @@
 </footer>
 <style>
   #know { background: #c22b1d; border: 2px solid #ffb4a8; color: #fff; font-weight: 700; }
+  #know:focus { outline: 3px solid #ffd36a; outline-offset: 3px; }
   #know:disabled { background: #555; border-color: #777; color: #aaa; cursor: default; }
   #know { min-width: 112px; }
   .ico { display: inline-flex; gap: 4px; align-items: center; justify-content: center; height: 1em; vertical-align: middle; }
@@ -475,8 +477,7 @@ function ringOf(ch) {
 // לחיצה על ההגדרה מחליפה בינה לבין רמז נוסף
 const MORE = {"חבל על הזמן": "מתחיל בחבל, אבל אף אחד לא קושר", "יום הולדת שמח": "מאחלים פעם בשנה, עם בלונים", "בלי עין הרע": "טפו טפו טפו", "תודה רבה": "מילת נימוס, ועוד הרבה ממנה", "כל הכבוד": "מחיאות כפיים במילים", "בדיוק בזמן": "הגעת לאוטובוס בשנייה האחרונה", "סוף טוב הכל טוב": "שם של מחזה מאת שייקספיר", "שבת שלום": "אומרים ביום המנוחה", "מה פתאום": "ממש לא! בשתי מילים, מתחיל בשאלה", "אין מצב": "אין סיכוי בעולם", "על הפנים": "לא על הגב", "קפה הפוך": "מזמינים בבית קפה, בכוס גדולה", "עין תחת עין": "ואחריו: שן תחת שן", "בוקר טוב": "ועונים לו: אור", "לילה טוב": "אומרים לילד כשמכבים את האור", "בהצלחה רבה": "שיהיה במזל, והרבה"};
 let shown = null;
-$("signText").addEventListener("pointerdown", e => {
-  e.stopPropagation();
+function toggleMore() {
   if (!shown || !MORE[shown.text]) return;
   shown.more = !shown.more;
   const el = $("signText");
@@ -484,12 +485,14 @@ $("signText").addEventListener("pointerdown", e => {
   el.classList.remove("blink"); void el.offsetWidth; el.classList.add("blink");
   wake(); tone(1800, 0, .04, .05);
   draw();
-});
+}
+$("signText").addEventListener("pointerdown", e => { e.stopPropagation(); toggleMore(); });
+$("signText").tabIndex = -1;   // כדי שאפשר יהיה להגיע אליה בחצים
 let won = false, lastIdx = -1, anchorCube = null, lastCube = null;
 function build() {
   timers.forEach(clearTimeout); timers = []; sparks = []; spinning = false;
   stopListening(); setKnow(true); setTimeout(() => { seconds = 0; showTime(); }, 0);
-  cubes = []; selected = null; won = false;
+  cubes = []; selected = null; won = false; $("signText").blur();
   let k; do { k = Math.floor(Math.random() * PHRASES.length); } while (k === lastIdx && PHRASES.length > 1);
   lastIdx = k;
   const [text, kind, clue] = PHRASES[k];
@@ -757,13 +760,13 @@ function toggleGuess(c) {
   if (c.guess) latch(0); else click();
   draw();
 }
-// לחיצה כפולה: "אני חושב שזו האות". נועלת ניחוש, ופעם נוספת משחררת.
+// לחיצה כפולה: רמז, חושפת את האות. לחיצה ארוכה: ניחוש, נועלת את האות (ופעם נוספת משחררת).
 // משתמשים באירוע של המערכת, כדי לכבד את מהירות הלחיצה הכפולה של המחשב
 stage.addEventListener("dblclick", e => {
   const c = cubeAt(e.clientX, e.clientY);
-  if (c) toggleGuess(c);
+  if (c) hint(c);
 });
-// רמז: לחיצה ארוכה על קוביה מביאה את האות הנכונה ונועלת אותה
+// רמז: מביא את האות הנכונה ונועלת אותה
 function hint(c) {
   if (c.locked || c.guess || c.busy || won) return;
   const n = c.ring.length, steps = (c.ring.indexOf(c.target) - c.at + n) % n;
@@ -782,7 +785,7 @@ stage.addEventListener("pointerdown", e => {
   if (!c) return;
   select(c);
   const g = gesture;
-  holdTimer = setTimeout(() => { if (gesture === g && !g.done) { g.done = true; hint(c); } }, 900);
+  holdTimer = setTimeout(() => { if (gesture === g && !g.done) { g.done = true; toggleGuess(c); } }, 700);
 });
 function swipeCheck(e) {
   if (!gesture || gesture.done || e.pointerId !== gesture.id) return;
@@ -815,9 +818,13 @@ stage.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => {
 
   wake();
-  const dir = { ArrowUp: "up", ArrowDown: "down" }[e.key];
+  const onKnow = document.activeElement === $("know");
+  if (onKnow && (e.key === " " || e.key === "Enter")) return;   // רווח על "אני יודע" מפעיל את ההקלטה
+  const onSign = document.activeElement === $("signText");
+  if (onSign && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) toggleMore(); return; }   // רווח על ההגדרה: רמז מילולי
+  const dir = !onKnow && !onSign && { ArrowUp: "up", ArrowDown: "down" }[e.key];
   if (dir) { e.preventDefault(); roll(selected, dir); }
-  if ((e.key === "Enter" || (e.key === "Shift" && e.location === 2 && !e.repeat)) && selected && !won) { e.preventDefault(); toggleGuess(selected); }   // אנטר או שיפט ימני: ניחוש
+  if ((e.key === "Enter" || (e.key === "Shift" && !e.repeat)) && selected && !won) { e.preventDefault(); toggleGuess(selected); }   // שיפט או אנטר: ניחוש
   // רווח: רמז לקוביה המסומנת, ואז המסגרת עוברת לפנויה הבאה
   if (e.key === " " && selected && !won) {
     e.preventDefault();
@@ -829,11 +836,20 @@ addEventListener("keydown", e => {
   if (step && !won) {
     e.preventDefault();
     const n = cubes.length;
+    if (onKnow) {   // חזרה מהכפתור אל הקוביה הפנויה האחרונה
+      if (step < 0) { $("know").blur(); select([...cubes].reverse().find(c => !c.locked)); }
+      return;
+    }
+    if (onSign) {   // חזרה מההגדרה אל הקוביה הפנויה הראשונה
+      if (step > 0) { $("signText").blur(); select(cubes.find(c => !c.locked)); }
+      return;
+    }
     let i = cubes.indexOf(selected);
     if (i < 0) i = step > 0 ? -1 : n;
     for (let k = 0; k < n; k++) {
       i += step;
-      if (i < 0 || i >= n) break;   // בקצה עוצרים, לא קופצים לצד השני
+      if (i >= n) { selected = null; draw(); $("know").focus({ focusVisible: true }); break; }   // אחרי האות האחרונה: "אני יודע"
+      if (i < 0) { selected = null; draw(); $("signText").focus({ preventScroll: true }); break; }   // לפני האות הראשונה: ההגדרה
       if (!cubes[i].locked) { select(cubes[i]); break; }
     }
   }
@@ -847,7 +863,7 @@ const showTime = () => $("time").textContent = Math.floor(seconds / 60) + ":" + 
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !document.hidden) { seconds += (now - tick) / 1000; showTime(); }
+  if (!won && !listener && !document.hidden) { seconds += (now - tick) / 1000; showTime(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -958,15 +974,16 @@ if (document.fonts) document.fonts.ready.then(() => {
   <div class="card">
     <h2>איך משחקים</h2>
     <table>
-      <tr><th></th><th>טלפון</th><th>מחשב</th></tr>
-      <tr><th>סימון קוביה</th><td>נגיעה</td><td>חצים ימינה ושמאלה</td></tr>
-      <tr><th>סיבוב</th><td>החלקה למעלה ולמטה</td><td>גלגלת, גרירה או חצים</td></tr>
-      <tr><th>ביטוי חדש</th><td>החלקה לצדדים</td><td>גרירה לצדדים</td></tr>
-      <tr><th>ניחוש</th><td>לחיצה כפולה</td><td>לחיצה כפולה, אנטר או שיפט ימני</td></tr>
-      <tr><th>רמז במילים</th><td>נגיעה בהגדרה</td><td>לחיצה על ההגדרה</td></tr>
-      <tr><th>רמז אות</th><td>לחיצה ארוכה</td><td>לחיצה ארוכה או רווח</td></tr>
+      <tr><th></th><th>טלפון</th><th>מקלדת</th></tr>
+      <tr><th>מעבר בין אותיות ושורות</th><td>נגיעה בקוביה</td><td>חצים ימינה ושמאלה</td></tr>
+      <tr><th>חיפוש אות</th><td>דחיפה למעלה או למטה</td><td>חצים למעלה ולמטה</td></tr>
+      <tr><th>רמז אות: חשיפה</th><td>לחיצה כפולה</td><td>רווח</td></tr>
+      <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
+      <tr><th>אני יודע: הקלטת תשובה</th><td>נגיעה בכפתור</td><td>רווח על הכפתור</td></tr>
+      <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
+      <tr><th>ביטוי חדש</th><td>החלקה לצדדים</td><td>גרירה בעכבר לצדדים</td></tr>
     </table>
-    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל הביטוי נכון<br><b>אני יודע:</b> אומרים בקול, ניסיון אחד</p>
+    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל הביטוי נכון<br><b>אני יודע:</b> אומרים בקול, הזמן נעצר, ניסיון אחד</p>
     <button id="rulesClose">הבנתי</button>
   </div>
 </div>
