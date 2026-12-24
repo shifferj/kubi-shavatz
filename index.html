@@ -943,17 +943,24 @@ $("know").onclick = () => {
     $("know").innerHTML = icon("talk");
     tone(1320, 0, .12, .1); buzz(40);
   };
+  // באנדרואיד הזיהוי נסגר לפעמים בלי תוצאה סופית, אז שומרים גם את מה שנשמע בדרך
+  l.interimResults = true;
+  let partial = "";
   l.onresult = e => {
+    if (!e.results[0].isFinal) { partial = [...e.results].map(r => r[0].transcript).join(" "); return; }
     const heard = [...e.results[0]].map(a => a.transcript);
     stopListening();
     answer(heard.find(t => plain(t) === plain(shown.text)) || heard[0]);
   };
-  // תקלה או שקט לא שורפים את הניסיון
-  l.onerror = e => {
+  // תקלה או שקט לא שורפים את הניסיון: תוצאה חלקית נספרת רק אם היא התשובה הנכונה
+  const failed = code => {
     stopListening();
-    say(e.error === "not-allowed" || e.error === "service-not-allowed" ? "המיקרופון חסום כאן" : "לא שמעתי, נסו שוב");
+    if (plain(partial) === plain(shown.text)) return answer(partial);
+    if (code === "not-allowed" || code === "service-not-allowed") return say("המיקרופון חסום כאן");
+    say("לא שמעתי, נסו שוב (" + code + ")");   // הקוד בסוגריים עוזר לאתר תקלה
   };
-  l.onend = () => { stopListening(); say("לא שמעתי, נסו שוב"); };
+  l.onerror = e => failed(e.error);
+  l.onend = () => failed("end");
   $("know").innerHTML = icon("think");
   try { l.start(); } catch (e) { stopListening(); return say("המיקרופון חסום כאן"); }
   say("");
