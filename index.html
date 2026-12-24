@@ -548,7 +548,7 @@ function ringOf(ch) {
 let shown = null;
 function toggleMore() {
   if (!shown || !shown.extra) return;
-  if (!scored && !shown.paid) { shown.paid = true; fine(10); }
+  if (!scored && !shown.paid && !shown.names) { shown.paid = true; fine(10); }   // בחידת תמונות הרמז המילולי בחינם
   shown.more = !shown.more;
   const el = $("signText");
   setSign(shown.more ? shown.extra : shown.clue);
@@ -556,7 +556,7 @@ function toggleMore() {
   wake(); tone(1800, 0, .04, .05);
   draw();
 }
-// ההגדרה. בחידת תמונות כל תמונה היא כפתור קטן: נגיעה בה מראה את השם שלה לשתי שניות
+// ההגדרה. בחידת תמונות כל תמונה עומדת בנפרד; נגיעה מחליפה לרמז המילולי
 function setSign(text) {
   const el = $("signText"), pics = !/[א-ת]/.test(text);
   el.classList.toggle("pics", pics);
@@ -565,16 +565,7 @@ function setSign(text) {
   el.textContent = "";
   text.split(/\s+/).forEach((p, i) => { const pic = document.createElement("i"); pic.className = "pic"; pic.textContent = p; pic.dataset.n = names[i] || ""; el.appendChild(pic); });
 }
-function bubble(pic) {
-  if (!pic.dataset.n || pic.querySelector(".bubble")) return;
-  const r = pic.getBoundingClientRect(), b = document.createElement("div");
-  b.className = "bubble"; b.textContent = pic.dataset.n;
-  b.style.left = r.left + r.width / 2 + "px"; b.style.top = Math.max(r.top, 74) + "px";
-  document.body.appendChild(b); wake(); tone(1500, 0, .08, .04); tone(2100, .06, .1, .03);
-  setTimeout(() => b.remove(), 2000);
-}
-$("signText").addEventListener("pointerdown", e => { e.stopPropagation(); const pic = e.target.closest(".pic"); pic ? bubble(pic) : toggleMore(); });
-$("signText").addEventListener("pointerover", e => { const pic = e.pointerType === "mouse" && e.target.closest(".pic"); if (pic) bubble(pic); });
+$("signText").addEventListener("pointerdown", e => { e.stopPropagation(); toggleMore(); });
 $("signText").tabIndex = -1;   // כדי שאפשר יהיה להגיע אליה בחצים
 let won = false, anchorCube = null, lastCube = null;
 let level = "קל";
@@ -1330,7 +1321,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     </table>
     <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל התשובה נכונה<br><b>אני יודע:</b> אומרים אחרי הצפצוף או מקלידים, הזמן נעצר, ניסיון אחד. </p>
     <p><b>ניקוד:</b> מתחילים ב־100 ויורדת נקודה בכל שנייה. רמז מוריד 10, טעות מורידה 20. מה שנשאר נוסף לסך הכול. הממוצע לחידה הוא המספר להשוואה בין חברים</p>
-    <p><b>מה משותף:</b> נגיעה בתמונה מראה את השם שלה לשתי שניות. נגיעה בסימן השאלה מגלה את הצירופים עם מילה חסרה</p>
+    <p><b>מה משותף:</b> נגיעה בתמונות מגלה את הצירופים עם מילה חסרה, בלי להוריד נקודות</p>
     <p><b>קפד ראשו:</b> פותרים את המילה לפי שתי ההגדרות. האות הראשונה נופלת ונשארת מילה חדשה</p>
     <button id="rulesClose">הבנתי</button>
   </div>
