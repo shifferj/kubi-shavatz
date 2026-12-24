@@ -53,7 +53,7 @@
 <footer>
   <div id="msg" aria-live="polite"></div>
   <div class="row"><button id="know">🎤 לומר תשובה</button><button id="typeBtn">⌨️ להקליד תשובה</button></div>
-  <div class="row"><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
+  <div class="row"><button id="giveUp">מרים ידיים</button><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
   <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
 <style>
@@ -1186,6 +1186,23 @@ $("know").onclick = () => {
 };
 
 $("reset").onclick = () => spinNew("left");
+// מרים ידיים: הקוביות מסתובבות אל התשובה. אין נקודות, והחידה נספרת בממוצע כאפס
+$("giveUp").onclick = () => {
+  $("giveUp").blur();
+  if (won || spinning || cubes.some(c => c.busy || c.queue.length)) return;
+  stopListening(); setKnow(false); wake();
+  won = true; selected = null; gesture = null; clearTimeout(holdTimer);
+  fines = 100; count++; store("kubi-count", count); showScore();
+  const all = cubes;
+  all.forEach(c => { c.guess = false; c.hint = false; });
+  say("");
+  spinTo(all, all.map(c => c.target), false, 300, () => {
+    all.forEach(c => { c.at = c.ring.indexOf(c.target); c.locked = true; c.drawn = ""; });
+    draw();
+    say("התשובה: " + (shown.drop ? shown.reveal : shown.text + (shown.reveal ? " · " + shown.reveal : "")));
+    if (shown.drop) later(() => behead(all), 1500);
+  });
+};
 const levelButtons = [...document.querySelectorAll("#levels button")];
 const markLevel = () => {
   levelButtons.forEach(x => x.setAttribute("aria-pressed", x.textContent === level));
@@ -1261,6 +1278,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
       <tr><th>אני יודע: תשובה</th><td>לומר תשובה, או להקליד תשובה</td><td>רווח על הכפתור</td></tr>
       <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
+      <tr><th>לגלות את התשובה</th><td>כפתור מרים ידיים, בלי נקודות</td><td>כפתור מרים ידיים</td></tr>
       <tr><th>חידה חדשה</th><td>החלקה לצדדים, או הכפתור</td><td>גרירה בעכבר לצדדים</td></tr>
       <tr><th>בחירת קטגוריות</th><td>כפתור קטגוריות, מסמנים כמה שרוצים</td><td>כפתור קטגוריות</td></tr>
     </table>
@@ -1302,6 +1320,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <li>רמז מוריד <b>10</b> נקודות</li>
       <li>תשובה שגויה מורידה <b>20</b> נקודות</li>
       <li>כשפותרים, מה שנשאר נוסף ל<b>סך הכול</b></li>
+      <li><b>מרים ידיים</b> מגלה את התשובה, בלי נקודות</li>
       <li>ה<b>ממוצע</b> מראה כמה טוב אתם פותרים, וכך משווים בין חברים</li>
     </ul>
     <button id="scoreClose">הבנתי</button>
