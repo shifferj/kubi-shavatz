@@ -48,12 +48,17 @@
 <footer>
   <div id="msg" aria-live="polite"></div>
   <div class="row"><button id="know">אני יודע!</button><button id="reset">ביטוי חדש</button></div>
+  <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
 <style>
   #know { background: #c22b1d; border: 2px solid #ffb4a8; color: #fff; font-weight: 700; }
   #know:focus { outline: 3px solid #ffd36a; outline-offset: 3px; }
   #know:disabled { background: #555; border-color: #777; color: #aaa; cursor: default; }
   #know { min-width: 112px; }
+  #levels { margin-top: 6px; }
+  #levels button { font-size: 15px; padding: 3px 14px; opacity: .65; }
+  #levels button[aria-pressed="true"] { opacity: 1; background: #d8b36a; color: #1d1a14; font-weight: 700; }
+  @media (max-height: 500px) { footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; } #msg { flex-basis: 100%; } #levels { margin-top: 0; } #levels button { padding: 3px 10px; font-size: 13px; } }
   .ico { display: inline-flex; gap: 4px; align-items: center; justify-content: center; height: 1em; vertical-align: middle; }
   .ico b { width: 6px; height: 6px; border-radius: 3px; background: #fff; }
   .ico.think b:last-child { display: none; }
@@ -71,13 +76,12 @@
 "use strict";
 /* אב־טיפוס, שלבים 1 ו-2: גלגול, לוח ביטוי, בלאגן, עוגן ונעילה, זיהוי ניצחון.
    עדיין אין: ניחוש בלחיצה כפולה, רמז, שעון, "סיימתי", ניקוד. */
-// מאגר זמני. כל מילה בשורה משלה. סופיות כתובות כסופיות
-const PHRASES = [
-  ["חבל על הזמן", "ביטוי", "כשמשהו נהדר במיוחד, או אבוד מראש"], ["יום הולדת שמח", "ברכה", "שרים את זה מול העוגה"], ["בלי עין הרע", "ביטוי", "אומרים כדי שהמזל לא ייפגע מקנאה"], ["תודה רבה", "נימוס", "אומרים למי שעזר מאוד"],
-  ["כל הכבוד", "מחמאה", "מחמאה למי שהצליח"], ["בדיוק בזמן", "ביטוי", "לא מוקדם ולא מאוחר"], ["סוף טוב הכל טוב", "פתגם", "אחרי כל הצרות זה נגמר יפה"], ["שבת שלום", "ברכה", "ברכה של יום שישי"],
-  ["מה פתאום", "ביטוי", "תשובה של מי שממש לא מסכים"], ["אין מצב", "ביטוי", "בסלנג: זה לא יקרה בחיים"], ["על הפנים", "ביטוי", "בסלנג: ממש גרוע"], ["קפה הפוך", "משקה", "הרבה חלב, קצף ומעט אספרסו"],
-  ["עין תחת עין", "פתגם", "עונש בגודל הפגיעה"], ["בוקר טוב", "ברכה", "ברכה כשקמים"], ["לילה טוב", "ברכה", "ברכה לפני השינה"], ["בהצלחה רבה", "ברכה", "מאחלים לפני מבחן"]
-];
+// המאגר: clues_db/phrases_v1.csv. לכל ביטוי: הטקסט, ההגדרה והרמז
+const LEVELS = {
+  "קל": [["תודה רבה","אומרים למי שעזר מאוד","מילת נימוס, ועוד הרבה ממנה"],["בוקר טוב","ברכה כשקמים","ועונים לו: אור"],["לילה טוב","ברכה לפני השינה","אומרים לילד כשמכבים את המנורה"],["שבת שלום","ברכה של יום שישי","אומרים ביום המנוחה"],["כל הכבוד","מחמאה למי שהצליח","מחיאות כפיים במילים"],["אין מצב","בסלנג: זה לא יקרה בחיים","שום סיכוי בעולם"],["על הפנים","בסלנג: ממש גרוע","לא על הגב"],["קפה הפוך","הרבה חלב, קצף ומעט אספרסו","מזמינים אצל הבריסטה, בכוס גדולה"],["מה פתאום","תשובה של מי שממש לא מסכים","ממש לא, ומתחיל בשאלה"],["מזל טוב","מברכים בחתונה","שוברים כוס וצועקים"],["חג שמח","ברכה לפסח ולסוכות","שתי מילים לכבוד יום מיוחד"],["מה נשמע","פתיחה של שיחה בין חברים","כמו מה שלומך, עם אוזניים"],["יום טוב","ברכה כשנפרדים בצהריים","היפך מלילה רע"],["דרך צלחה","מאחלים לנוסע","שהמסע יעבור בשלום"],["סבבה לגמרי","בסלנג: מסכים במאה אחוז","הכל בסדר גמור"],["חבל מאוד","תגובה לאכזבה","גם קושרים איתו"],["יאללה ביי","סוף שיחת טלפון ישראלית","פרידה זריזה בשתי שפות"],["אין בעיה","תשובה לבקשה קטנה","הכל אפשרי"],["בכל זאת","למרות הכל","אף על פי כן"],["לאט לאט","כך מטפסים כשאין כוח","פעמיים אותה מילה, בלי למהר"],["סוף סוף","אנחת רווחה אחרי המתנה","פעמיים המילה שבסיום"],["בדרך כלל","ברוב הפעמים","לא תמיד, אבל כמעט"],["עד כאן","כשנמאס ומציבים גבול","מספיק, לא עוד צעד"],["מה קרה","שואלים כשמישהו בוכה","שתי מילים, שאלה על אירוע"],["נו באמת","תגובה לשטות","קוצר רוח בשתי מילים"],["חיים שלי","כינוי חיבה לאהוב","כל העולם, מהלידה והלאה"],["אהבת חיי","בן או בת הזוג האחד","רגש חזק לכל השנים"],["לב זהב","תכונה של אדם טוב מאוד","איבר פועם ומתכת יקרה"],["ראש גדול","מי שעושה יותר ממה שביקשו","ההפך ממי שרק ממלא הוראות"],["ראש קטן","מי שעושה רק מה שאמרו לו","לא לוקח אחריות"],["עין טובה","מי שמפרגן לאחרים","רואה רק את החיובי"],["פה גדול","מי שמדבר בלי לחשוב","לא שומר סוד"],["יד ימין","העוזר הכי חשוב של הבוס","איבר וכיוון"],["חוש הומור","היכולת לצחוק ולהצחיק","יש למי שמספר בדיחות"],["זמן אמת","בדיוק כשזה קורה","שידור חי"],["שעת אפס","הרגע שבו מתחילים לפעול","לפניה סופרים לאחור"],["קו אדום","גבול שאסור לעבור","צבע של אזהרה"],["אור ירוק","אישור להתחיל","כך הרמזור אומר לנסוע"],["כסף קטן","מטבעות, או עניין זניח","עודף בכיס"],["בית חולים","מקום עם רופאים ומיטות","מגיעים אליו באמבולנס"],["בית ספר","מקום עם כיתות ומורים","שם מצלצל הפעמון"],["גן חיות","שם רואים פיל וקוף","כלובים וביקור משפחתי"],["שוק חופשי","כלכלה בלי פיקוח","היצע וביקוש"],["קו חוף","הגבול בין הים ליבשה","לאורכו טיילת"],["מזג אוויר","מדברים עליו כשאין נושא","גשם, שרב או מעונן"],["ארוחת ערב","אוכלים לפני השינה","אחרי הצהריים, סביב השולחן"],["יום כיף","בילוי מהעבודה","בלי עבודה, רק הנאה"],["בן דוד","הילד של הדוד","קרוב משפחה, לא אח"],["סתם ככה","בלי שום סיבה","למה? כי"],["ממש לא","סירוב מוחלט","ההפך מבהחלט"]],
+  "בינוני": [["יום הולדת שמח","שרים את זה מול העוגה","מאחלים פעם בשנה, עם בלונים"],["בלי עין הרע","אומרים כדי שהמזל לא ייפגע מקנאה","טפו טפו טפו"],["בדיוק בזמן","לא מוקדם ולא מאוחר","הגעת לאוטובוס בשנייה האחרונה"],["עין תחת עין","עונש בגודל הפגיעה","וממשיכים בשן"],["בהצלחה רבה","מאחלים לפני מבחן","שיהיה במזל, והרבה"],["חבל על הזמן","כשמשהו נהדר במיוחד, או אבוד מראש","מתחיל בדבר שקושרים איתו"],["אין על מה","תשובה למי שאמר תודה","בבקשה, זה כלום"],["עם כל הכבוד","פתיחה מנומסת לפני מחלוקת","אחריה תמיד בא אבל"],["שם ראש קטן","לא לוקח שום אחריות","מניח איבר מוקטן"],["לשבור את הראש","להתאמץ מאוד לפתור","נזק לגולגולת, בלי פטיש"],["לאכול את הלב","להתחרט ולהצטער מאוד","ארוחה מאיבר פועם"],["לפתוח שולחן","להגיש כיבוד לאורחים","רהיט שמסדרים עליו"],["לתפוס ראש","להתפלא מטיפשות","תנועה של שתי ידיים אל המצח"],["לקחת ללב","להיפגע באופן אישי","להכניס את זה פנימה"],["לעשות חיים","ליהנות בלי חשבון","בילוי מלא"],["לרדת לעומק","לחקור עד הסוף","כמו צוללן"],["לשים לב","להיות ערני","להניח איבר פועם"],["שבר את הקרח","התחיל שיחה בין זרים","פטיש על מים קפואים"],["טיפה בים","כמות זניחה","אגל אחד מול אוקיינוס"],["מחט בשחת","דבר שכמעט אי אפשר למצוא","כלי תפירה בערימת קש"],["חתול בשק","קנייה בלי לראות","חיה מייללת בתוך אריזה"],["פיל בחדר","בעיה שכולם מתעלמים ממנה","חיה ענקית בסלון"],["כבשה שחורה","החריג שבמשפחה","בעלת צמר בצבע אחר"],["דמעות תנין","בכי מזויף","זוחל שמצטער כביכול"],["חלב ודבש","כינוי לארץ של שפע","מהפרה ומהדבורה"],["שמן על המים","לא מתערבבים לעולם","נשאר תמיד למעלה"],["אבן מן הלב","הקלה גדולה","משקל שירד מהחזה"],["מים שקטים","אדם שנראה רגוע ומפתיע","והם חודרים עמוק"],["יד לוחצת יד","עוזרים זה לזה","ברכת שלום בין שניים"],["כאב ראש","טרדה מציקה","לוקחים נגדו כדור"],["עז בסלון","צרה שמוסיפים כדי להקל אחר כך","חיה עם זקן בחדר האורחים"],["על קצה הלשון","כמעט נזכר","איבר הטעם, ממש בסופו"],["בין הפטיש לסדן","לחוץ משני הצדדים","כלים של נפח"],["הלך עליו","אין לו סיכוי","צעד, ואז אבוד"],["אכל אותה","נפל בפח","ארוחה לא טעימה"],["שיחק אותה","הצליח בגדול","כמו שחקן מצוין"],["עשה עלינו סיבוב","רימה אותנו","הקיף בעיגול"],["זרק מילה","העיר בדרך אגב","השליך דיבור"],["סגר פינה","טיפל בפרט האחרון","זווית שננעלה"],["פתח דף חדש","התחיל מההתחלה","מחברת נקייה"],["ירד מהפסים","איבד שליטה","כמו רכבת"],["עלה על הגל","הצטרף לאופנה","גולש בים"],["מצא חן","אהבו אותו","נשא בעיניהם"],["ראש בראש","תחרות צמודה עד הסוף","שניים שווים, מצח אל מצח"],["תפס טרמפ","נסע בחינם","אגודל לצד הדרך"],["שבר שתיקה","דיבר אחרי זמן רב","ניפץ את הדממה"],["קנה את ליבו","גרם לו לאהוב","רכש איבר פועם"],["הוציא דיבה","הפיץ שקר על אדם","לשון הרע בכתב או בעל פה"],["טמן ראש בחול","התעלם מהבעיה","כמו העוף הגדול מאפריקה"],["העלה חרס","לא מצא כלום","חיפוש שנגמר בשבר כלי"]],
+  "קשה": [["סוף טוב הכל טוב","אחרי כל הצרות זה נגמר יפה","שם של מחזה מאת שייקספיר"],["אין חכם כבעל ניסיון","מי שעבר את זה יודע יותר","ותק מנצח למדנות"],["אל תסתכל בקנקן","לא לשפוט לפי המראה","אלא במה שיש בו"],["טוב שם משמן טוב","מוניטין חשובים מעושר","פתיחה של פסוק בקהלת"],["על טעם וריח","אין מה להתווכח על העדפות","מה שנעים ללשון ולאף"],["כל התחלה קשה","הצעד הראשון הוא הכבד","אחר כך נהיה קל"],["אין עשן בלי אש","לכל שמועה יש בסיס","איפה שמעשן משהו בוער"],["סוף מעשה","נבדק במחשבה תחילה","מתוך הפיוט לכה דודי"],["גם זה יעבור","נחמה בזמן קשה","חקוק על טבעת של מלך"],["מעז יצא מתוק","מרע צמח טוב","חידת שמשון"],["דרוש וקבל שכר","העיון עצמו משתלם","מצוה ללמוד, ויש תגמול"],["קול קורא במדבר","אזהרה שאיש לא שומע","צעקה בשממה"],["אליה וקוץ בה","יתרון עם חיסרון מובנה","זנב הכבש ודבר דוקר"],["מכל מלמדי השכלתי","לומדים מכולם","מתהלים, על המורים"],["חכם בלילה","מי שמתבדח על מי שנזכר מאוחר","ידע של שעות החושך"],["לא דובים ולא יער","המצאה מוחלטת","אין החיה ואין העצים"],["אין נביא בעירו","בבית לא מעריכים אותך","חוזה עתידות ומקום מגוריו"],["כל המוסיף גורע","יותר מדי זה מזיק","תוספת שהיא בעצם חיסור"],["טובים השניים","עדיף לא להיות לבד","מן האחד, לפי קהלת"],["מוציא לשון","לועג בילדותיות","איבר שיוצא מהפה"],["נחבא אל הכלים","ביישן מאוד","כמו שאול לפני ההכתרה"],["עקב אכילס","נקודת התורפה","גיבור יווני וכף רגלו"],["מסע כומתה","מאמץ אחרון לפני פרס","טירונים עם כובע חדש"],["תיבת פנדורה","מקור לצרות שאין לעצור","קופסה מהמיתולוגיה"],["עצם המריבה","הדבר שרבים עליו","כלב רוצה אותה, וגם חברו"],["דם יזע ודמעות","מאמץ קשה מאוד","שלושה נוזלים שהגוף מפריש"],["קשר גורדי","בעיה סבוכה מאוד","אלכסנדר חתך אותו"],["חרב פיפיות","יכולה לפגוע גם בבעליה","להב חד משני צדדים"],["לשון סגי נהור","אומרים הפך ממה שמתכוונים","כינוי לעיוור: רב אור"],["מלח הארץ","האנשים הטובים והפשוטים","תבלין של המדינה"],["אבן שואבת","מוקד משיכה","מגנט, בלשון עתיקה"],["בור סוד","זוכר כל מה שלמד","ושאינו מאבד טיפה"],["בן בית","אורח שמרגיש כמו משפחה","ילד של הדירה"],["בר מזל","מי שהכל מסתדר לו","בן של כוכב טוב"],["איש ריבו","היריב בסכסוך","הצד השני בקטטה"],["כפתור ופרח","נהדר, מושלם","קישוט במנורת המקדש"],["שעיר לעזאזל","מואשם במקום אחרים","תיש שנשלח למדבר"],["נטע זר","מי שלא שייך למקום","שתיל מבחוץ"],["אבן דרך","אירוע חשוב שמסמן שלב","סימון מרחק בצד הכביש"],["צוק העתים","בתקופה קשה","סלע תלול של זמנים"],["מגדל השן","ניתוק מהמציאות","בניין מחט של פיל"],["אות קין","סימן של קלון","סומן הרוצח הראשון"],["תוכו כברו","ישר ואמיתי","פנים וחוץ זהים"],["זה לעומת זה","משני הצדדים, אחד מול השני","סימטריה של ניגודים"],["יצא שכרו בהפסדו","הרווח לא שווה את הנזק","מאזן שנגמר באפס"],["לא יום ולא לילה","שעת ביניים","דמדומים"],["הן לשבט הן לחסד","לטוב ולרע","מקל או חמלה"],["מים גנובים ימתקו","האסור מפתה יותר","שתייה שנלקחה בסתר"],["קנאת סופרים","תחרות בין משכילים","והיא תרבה חכמה"],["אחרון חביב","הנואם המסיים","מי שבסוף התור ואוהבים אותו"]]
+};
 const ORDER = "אבגדהוזחטיכלמנסעפצקרשת", REGULAR = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
 const BASE_LETTERS = "אהוי";
 const rank = ch =>ORDER.indexOf(REGULAR[ch] || ch);
@@ -301,13 +305,16 @@ function renderCube(c, size, scale, u) {
 
 /* ---------- תצוגה: הקוביות במרכז המסך ---------- */
 const SIGN_SPACE = 100;
+const ALL_WORDS = Object.values(LEVELS).flat().map(p => p[0].split(" "));
+const LONGEST = Math.max(...ALL_WORDS.flat().map(w => w.length)), MOST_ROWS = Math.max(...ALL_WORDS.map(p => p.length));
 function targetView(extra) {
   const w = stage.clientWidth, h = stage.clientHeight;
   const top = (sign.offsetHeight || SIGN_SPACE) + 50;   // המקום ששמור להגדרה מעל הקוביות
   const all = extra ? cubes.concat(extra) : cubes;
   const cols = all.map(c => c.col), rowsAll = all.map(c => c.row);
   const minC = Math.min(...cols), maxC = Math.max(...cols), rows = Math.max(...rowsAll);
-  const u = clamp(Math.min(w * .98 / ((maxC - minC) * GAP + 2.15), (h - top - 12) / (rows * GAP + 2.3)), 12, 120);
+  // גודל אחד לכל החידות, לפי הארוכה ביותר במאגר, כדי שהקוביות לא יקטנו ויגדלו בין חידות
+  const u = clamp(Math.min(w * .98 / ((LONGEST - 1) * GAP + 2.15), (h - (w < 600 ? 130 : 90) - 12) / ((MOST_ROWS - 1) * GAP + 2.3)), 12, 120);
   return { u, cx: w / 2 - (minC + maxC) / 2 * GAP * u, y0: Math.max((h - rows * GAP * u) / 2, top + 1.1 * u) };
 }
 // המצלמה מחליקה בעדינות כשנוספות קוביות
@@ -354,7 +361,7 @@ function draw() {
   context.clearRect(0, 0, w, h);
   for (const c of cubes) {
     if (c.appear <= 0) continue;
-    const x = screenX(c), y = screenY(c);
+    const x = screenX(c), y = screenY(c) - (c.lift || 0) * view.u;
     context.globalAlpha = c.appear;
     context.save();
     context.translate(x, y + u * .98);
@@ -371,7 +378,7 @@ function draw() {
     const stale = Math.abs((c.ru || 0) - best.u) > best.u * .06;
     if (!c.film && (key !== c.drawn || (stale && budget-- > 0))) { renderCube(c, Math.ceil(span * sc), sc, best.u); c.drawn = key; c.ru = best.u; }
     if (stale) moreToRefine = true;
-    const pop = c.pop || 0, size = u * 3.6 * (.65 + .35 * c.appear) * (1 + pop * .06);
+    const pop = c.pop || 0, size = u * 3.6 * (c.solid ? 1 : .65 + .35 * c.appear) * (1 + pop * .06);
     const a = Math.abs(c.roll || 0) * Math.PI / 180, tall = size / (1 + (Math.cos(a) + Math.sin(a) - 1) * .92);
     const b = Math.abs(c.rollY || 0) * Math.PI / 180, wide = size / (1 + (Math.cos(b) + Math.sin(b) - 1) * .92);
     context.drawImage(c.film || c.sprite, x - wide / 2, y - tall / 2, wide, tall);
@@ -475,28 +482,30 @@ function ringOf(ch) {
   return [base, ...decoys].map(x => fin ? (FINALS[x] || x) : x).sort((x, y) => rank(x) - rank(y)).join("");
 }
 // לחיצה על ההגדרה מחליפה בינה לבין רמז נוסף
-const MORE = {"חבל על הזמן": "מתחיל בחבל, אבל אף אחד לא קושר", "יום הולדת שמח": "מאחלים פעם בשנה, עם בלונים", "בלי עין הרע": "טפו טפו טפו", "תודה רבה": "מילת נימוס, ועוד הרבה ממנה", "כל הכבוד": "מחיאות כפיים במילים", "בדיוק בזמן": "הגעת לאוטובוס בשנייה האחרונה", "סוף טוב הכל טוב": "שם של מחזה מאת שייקספיר", "שבת שלום": "אומרים ביום המנוחה", "מה פתאום": "ממש לא! בשתי מילים, מתחיל בשאלה", "אין מצב": "אין סיכוי בעולם", "על הפנים": "לא על הגב", "קפה הפוך": "מזמינים בבית קפה, בכוס גדולה", "עין תחת עין": "ואחריו: שן תחת שן", "בוקר טוב": "ועונים לו: אור", "לילה טוב": "אומרים לילד כשמכבים את האור", "בהצלחה רבה": "שיהיה במזל, והרבה"};
 let shown = null;
 function toggleMore() {
-  if (!shown || !MORE[shown.text]) return;
+  if (!shown || !shown.extra) return;
   shown.more = !shown.more;
   const el = $("signText");
-  el.textContent = shown.more ? MORE[shown.text] : shown.clue;
+  el.textContent = shown.more ? shown.extra : shown.clue;
   el.classList.remove("blink"); void el.offsetWidth; el.classList.add("blink");
   wake(); tone(1800, 0, .04, .05);
   draw();
 }
 $("signText").addEventListener("pointerdown", e => { e.stopPropagation(); toggleMore(); });
 $("signText").tabIndex = -1;   // כדי שאפשר יהיה להגיע אליה בחצים
-let won = false, lastIdx = -1, anchorCube = null, lastCube = null;
-function build() {
-  timers.forEach(clearTimeout); timers = []; sparks = []; spinning = false;
-  stopListening(); setKnow(true); setTimeout(() => { seconds = 0; showTime(); }, 0);
-  cubes = []; selected = null; won = false; $("signText").blur();
-  let k; do { k = Math.floor(Math.random() * PHRASES.length); } while (k === lastIdx && PHRASES.length > 1);
-  lastIdx = k;
-  const [text, kind, clue] = PHRASES[k];
-  text.split(" ").forEach((word, r, all) => [...word].forEach((ch, i) => {
+let won = false, anchorCube = null, lastCube = null;
+let level = "קל";
+try { if (LEVELS[localStorage.getItem("kubi-level")]) level = localStorage.getItem("kubi-level"); } catch (e) {}
+const bags = {};   // ביטוי לא חוזר עד שכל הרמה עברה
+function draw1() {
+  if (!bags[level] || !bags[level].length) bags[level] = shuffle(LEVELS[level].filter(p => !shown || p[0] !== shown.text));
+  return bags[level].pop();
+}
+function deal() {   // קוביות לחידה חדשה, עדיין בלי להציג
+  const [text, clue, extra] = draw1();
+  cubes = [];
+  text.split(" ").forEach((word, r) => [...word].forEach((ch, i) => {
     const c = makeCube(ringOf(ch), colOf(i, word.length), r, false, "across");
     c.target = ch;
     c.at = Math.floor(Math.random() * 4);
@@ -519,8 +528,15 @@ function build() {
     if (free.length && free.every(c => c.ring[c.at] === c.target)) setTo(free[0], (free[0].at + 1) % 4);
   });
   $("signText").textContent = clue;
-  shown = { text, clue, more: false };
+  shown = { text, clue, extra, more: false };
   $("signText").classList.remove("blink");
+  return cubes;
+}
+function build() {
+  timers.forEach(clearTimeout); timers = []; sparks = []; spinning = false;
+  stopListening(); setKnow(true); setTimeout(() => { seconds = 0; showTime(); }, 0);
+  selected = null; won = false; $("signText").blur();
+  deal();
   say("");
   cubes.forEach(c => c.appear = 0);
   Object.assign(view, targetView());
@@ -710,44 +726,96 @@ function party(dancers, wrong, after) {   // wrong: אותיות של תשובה
   })(t0);
 }
 
-/* ---------- החלקה לצדדים: כל שורה מסתובבת שני סיבובים, זו אחרי זו, ואז ביטוי חדש ---------- */
-const SPIN = 700;   // משך שני הסיבובים של שורה אחת
-let spinning = false;
-function spinNew(dir) {
+/* ---------- חידה חדשה: הקוביות עצמן הופכות לחידה הבאה, ובאותה תנועה נוספות או נעלמות ---------- */
+// בכל פעם סגנון אחר. order: סדר היציאה, dir: כיוון הסיבוב, lift: כמה הקוביה קופצת בדרך
+const STYLES = [
+  { order: c => -c.col + c.row * 4,            dir: (c, s) => s,                                   lift: 0 },    // גל לאורך השורות, עם כיוון ההחלקה
+  { order: c => c.col + c.row,                 dir: c => Math.round(c.col * 2) % 4 ? "up" : "down", lift: .7 },   // קפיצות לסירוגין
+  { order: c => Math.abs(c.col) * 2 + c.row,   dir: c => c.col > 0 ? "right" : "left",             lift: .25 },  // נפתח מהמרכז החוצה
+  { order: c => c.row * 6 + Math.random(),     dir: c => c.row % 2 ? "left" : "right",             lift: 0 },    // שורה מול שורה
+  { order: () => Math.random() * 8,            dir: () => ["up", "down", "left", "right"][Math.floor(Math.random() * 4)], lift: .45 }   // פיזור
+];
+const TURN = 190, SPREAD = 1100, MORPH = 4 * TURN;   // רבע סיבוב, פיזור ההתחלות, ומשך לקוביה
+let spinning = false, lastStyle = -1;
+const ease = k => k * k * (3 - 2 * k);
+function spinNew(side = "left") {
   if (spinning || cubes.some(c => c.busy || c.queue.length)) return;
   spinning = true; won = true; selected = null;
   timers.forEach(clearTimeout); timers = []; sparks = [];
-  stopListening(); setKnow(false); say("");
-  cubes = cubes.slice();   // עוצר ריקוד שעוד רץ
-  const all = cubes, lines = rows(), films = {};
-  const jobs = lines.flatMap((row, r) => row.map(c => {
-    const letter = c.wrong || !c.letters[0] ? c.target : frontLetter(c), key = letter + c.locked;
-    textures[letter] = textures[letter] || letterTexture(letter);
-    films[key] = films[key] || [0, 30, 60].map(a => {
-      const cube = { sprite: document.createElement("canvas"), locked: c.locked, seed: 7, hint: false, sc: .65 };
-      frameOf(cube, letter, letter, a, dir);
-      return cube.sprite;
-    });
-    c.wrong = false; c.guess = false; c.hint = false; c.glow = 0; c.appear = 1; c.film = null; c.roll = 0; c.rollY = 0; c.letters.fill(letter); c.drawn = "";
-    return { c, r, film: films[key], done: false };
+  stopListening(); setKnow(false); say(""); $("signText").blur();
+  const old = cubes, oldView = { ...view };
+  const oldLetter = c => c.wrong || !c.letters[0] ? c.target : frontLetter(c);
+  const fresh = deal(), newView = targetView();
+  $("signText").classList.add("blink");
+  let k; do { k = Math.floor(Math.random() * STYLES.length); } while (k === lastStyle);
+  lastStyle = k;
+  const style = STYLES[k];
+  const pool = shuffle([..."אלמשתרבדה"]).slice(0, 3);
+  pool.forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
+  const films = {};   // סרטים מוכנים לאמצע הסיבוב
+  const film = dir => films[dir] = films[dir] || pool.flatMap((from, i) => [0, 30, 60].map(a => {
+    const cube = { sprite: document.createElement("canvas"), locked: false, seed: 7, hint: false, sc: .65 };
+    frameOf(cube, from, pool[(i + 1) % 3], a, dir);
+    return cube.sprite;
   }));
-  const t0 = performance.now();
-  let quarter = -1;
+  // הקוביות הקיימות עוברות למקום החדש; קוביות עודפות נעלמות, וחסרות נולדות
+  const jobs = fresh.map((c, i) => {
+    const o = old[i];
+    const job = { c, to: { col: c.col, row: c.row }, locked: c.locked, letter: c.letters[0], born: !o };
+    c.locked = false; c.solid = true;
+    if (o) { job.from = { col: o.col, row: o.row }; job.start = oldLetter(o); c.col = o.col; c.row = o.row; c.letters.fill(job.start); c.locked = o.locked; }
+    else { job.from = job.to; job.start = pool[i % 3]; c.appear = 0; }
+    return job;
+  });
+  old.slice(fresh.length).forEach(o => {
+    const letter = oldLetter(o);
+    o.solid = true; o.letters.fill(letter); o.wrong = false; o.guess = false; o.hint = false; o.glow = 0; o.film = null; o.roll = 0; o.rollY = 0; o.drawn = "";
+    jobs.push({ c: o, from: { col: o.col, row: o.row }, to: { col: o.col, row: o.row }, start: letter, leave: true });
+  });
+  jobs.forEach(j => textures[j.start] = textures[j.start] || letterTexture(j.start));
+  const ordered = jobs.slice().sort((a, b) => style.order(a.from) - style.order(b.from));
+  ordered.forEach((j, i) => { j.delay = SPREAD * i / Math.max(1, jobs.length - 1); j.dir = style.dir(j.from, side); j.done = false; });
+  cubes = jobs.map(j => j.c);
+  const all = cubes, t0 = performance.now();
   (function frame(now) {
     if (all !== cubes) { spinning = false; return; }
     const t = Math.max(0, now - t0);
-    jobs.forEach(j => {
-      const k = clamp((t - j.r * SPIN) / SPIN, 0, 1);
-      if (k <= 0 || j.done) return;
-      if (k === 1) { j.done = true; j.c.film = null; j.c.rollY = 0; j.c.drawn = ""; return; }
-      const a = 720 * k * k * (3 - 2 * k) % 90;
-      j.c.film = j.film[Math.floor(a / 30)]; j.c.rollY = a;
+    const g = ease(clamp(t / (SPREAD + MORPH), 0, 1));
+    ["u", "cx", "y0"].forEach(key => view[key] = oldView[key] + (newView[key] - oldView[key]) * g);
+    jobs.forEach((j, i) => {
+      const c = j.c, p = clamp((t - j.delay) / MORPH, 0, 1);
+      if (p <= 0 || j.done) return;
+      const m = ease(p), side_ = j.dir === "left" || j.dir === "right";
+      const turn = a => { c.roll = side_ ? 0 : a; c.rollY = side_ ? a : 0; };
+      c.col = j.from.col + (j.to.col - j.from.col) * m;
+      c.row = j.from.row + (j.to.row - j.from.row) * m;
+      // קוביה נוספת נוחתת מלמעלה, קוביה מיותרת נופלת ונמוגה: באותו גודל
+      c.lift = Math.sin(Math.PI * p) * style.lift + (j.born ? (1 - m) * 1.5 : j.leave ? -m * 1.5 : 0);
+      if (j.leave) c.appear = 1 - m;
+      else if (j.born) c.appear = Math.min(1, p * 2);
+      if (p === 1) {
+        j.done = true; turn(0); c.film = null; c.lift = 0; c.drawn = "";
+        if (!j.leave) { c.letters.fill(j.letter); c.locked = j.locked; c.wrong = false; tak(0); }
+        return;
+      }
+      const q = p * 4;
+      if (j.leave || (q >= 1 && q < 3)) {   // אמצע: מסתובבת מהר
+        const f = Math.floor(t / 55) + i;
+        turn(f % 3 * 30); c.film = film(j.dir)[f % 9]; return;
+      }
+      const first = q < 1, e = first ? q : q - 3;   // רבע ראשון מהאות הישנה, רבע אחרון אל החדשה
+      if (!c.own) c.own = document.createElement("canvas");
+      const tmp = { sprite: c.own, locked: first ? c.locked : j.locked, seed: c.seed, hint: false };
+      frameOf(tmp, first ? j.start : pool[i % 3], first ? pool[i % 3] : j.letter, 90 * e, j.dir);
+      c.film = c.own; turn(90 * e);
     });
-    const q = Math.floor(t / (SPIN / 8));
-    if (q !== quarter && q < lines.length * 8) { quarter = q; click(); }
     draw();
-    if (t < lines.length * SPIN) return requestAnimationFrame(frame);
-    later(() => { spinning = false; build(); }, 200);
+    if (!jobs.every(j => j.done)) return requestAnimationFrame(frame);
+    cubes = fresh; spinning = false; won = false; setKnow(true);
+    seconds = 0; showTime();
+    Object.assign(view, targetView());
+    draw();
+    select(cubes.find(c => !c.locked));
   })(t0);
 }
 
@@ -966,7 +1034,17 @@ $("know").onclick = () => {
   say("");
 };
 
-$("reset").onclick = build;
+$("reset").onclick = () => spinNew("left");
+const levelButtons = [...document.querySelectorAll("#levels button")];
+const markLevel = () => levelButtons.forEach(b => b.setAttribute("aria-pressed", b.textContent === level));
+levelButtons.forEach(b => b.onclick = () => {
+  b.blur();
+  if (b.textContent === level || spinning || cubes.some(c => c.busy || c.queue.length)) return;
+  level = b.textContent;
+  try { localStorage.setItem("kubi-level", level); } catch (e) {}
+  markLevel(); wake(); spinNew("left");
+});
+markLevel();
 
 build();
 new ResizeObserver(resize).observe(stage);
