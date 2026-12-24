@@ -40,7 +40,7 @@
 </head>
 <body>
 <header><h1>קובישבץ · ביטויים</h1></header>
-<div id="clock"><b id="points" aria-label="נקודות בחידה">100</b><small>סך <span id="total">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div></div>
+<div id="clock"><small>נקודות בחידה <i>?</i></small><b id="points">100</b><small>סך הכול <span id="total">0</span></small><small id="avgRow" hidden>ממוצע לחידה <span id="avg">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div></div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="sign"><span id="signText"></span></div>
@@ -999,15 +999,18 @@ addEventListener("keydown", e => {
 });
 /* ---------- "אני יודע": אומרים את התשובה בקול. ניסיון אחד לכל ביטוי ---------- */
 const plain = t => t.replace(/[^א-ת]/g, "").replace(/[ךםןףץ]/g, ch => REGULAR[ch]);
-// ניקוד: כל חידה מתחילה ב־100. נקודה בכל שתי שניות, רמז 10, תשובה שגויה 20. מה שנשאר בפתרון נוסף לסך הכול
+// ניקוד: כל חידה מתחילה ב־100. נקודה בכל שנייה, רמז 10, תשובה שגויה 20. מה שנשאר בפתרון נוסף לסך הכול
 const SITE = "https://shifferj.github.io/kubi-shavatz/";
 const stored = key => { try { return Number(localStorage.getItem(key)) || 0; } catch (e) { return 0; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 let total = stored("kubi-total"), fines = 0, scored = false;
-const points = () => Math.max(0, 100 - fines - Math.floor(seconds / 2));
+let count = stored("kubi-count"), sum = stored("kubi-sum");   // לממוצע: כמה חידות נפתרו, וכמה נקודות הן נתנו
+const points = () => Math.max(0, 100 - fines - Math.floor(seconds));
 function showScore() {
   $("points").textContent = points();
   $("total").textContent = total;
+  $("avgRow").hidden = !count;
+  $("avg").textContent = count ? Math.round(sum / count) : 0;
   $("result").hidden = !scored;
 }
 function fine(n) {
@@ -1019,15 +1022,15 @@ function fine(n) {
 function solved() {
   if (scored) return;
   scored = true;
-  total += points();
-  store("kubi-total", total);
+  total += points(); count++; sum += points();
+  store("kubi-total", total); store("kubi-count", count); store("kubi-sum", sum);
   $("share").textContent = "שיתוף";
   showScore();
 }
 function resetScore() { seconds = 0; fines = 0; scored = false; $("clock").classList.remove("hit"); showScore(); }
 $("share").onclick = async () => {
   $("share").blur();
-  const text = "קיבלתי " + points() + " מתוך 100 בקובישבץ. בסך הכול " + total + " נקודות. תנסו אתם:";
+  const text = "קיבלתי " + points() + " מתוך 100 בקובישבץ. הממוצע שלי " + Math.round(sum / count) + " לחידה. תנסו אתם:";
   try {
     if (navigator.share) return await navigator.share({ text, url: SITE });
     await navigator.clipboard.writeText(text + " " + SITE);
@@ -1042,7 +1045,7 @@ let seconds = 0;
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on")) { seconds += (now - tick) / 1000; showScore(); }
+  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #scoreHelp.on")) { seconds += (now - tick) / 1000; showScore(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -1262,7 +1265,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <tr><th>בחירת קטגוריות</th><td>כפתור קטגוריות, מסמנים כמה שרוצים</td><td>כפתור קטגוריות</td></tr>
     </table>
     <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל התשובה נכונה<br><b>אני יודע:</b> אומרים אחרי הצפצוף או מקלידים, הזמן נעצר, ניסיון אחד. </p>
-    <p><b>ניקוד:</b> מתחילים ב־100 ויורדת נקודה כל 2 שניות. רמז מוריד 10, טעות מורידה 20. מה שנשאר נוסף לסך הכול</p>
+    <p><b>ניקוד:</b> מתחילים ב־100 ויורדת נקודה בכל שנייה. רמז מוריד 10, טעות מורידה 20. מה שנשאר נוסף לסך הכול. הממוצע לחידה הוא המספר להשוואה בין חברים</p>
     <p><b>מה משותף:</b> לחיצה על התמונות מגלה את שלושת הצירופים עם מילה חסרה</p>
     <p><b>קפד ראשו:</b> פותרים את המילה לפי שתי ההגדרות. האות הראשונה נופלת ונשארת מילה חדשה</p>
     <button id="rulesClose">הבנתי</button>
@@ -1286,6 +1289,31 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   { const box = document.getElementById("rules"), set = on => box.classList.toggle("on", on);
     document.getElementById("rulesBtn").onclick = () => set(true);
     box.onclick = e => { if (e.target === box || e.target.id === "rulesClose") set(false); }; }
+</script>
+<div id="scoreHelp" role="dialog" aria-label="הסבר על הניקוד">
+  <div class="card">
+    <h2>הניקוד שלכם</h2>
+    <div class="big"><span>בחידה הזו</span><b id="hPoints">100</b></div>
+    <div class="big"><span>סך הכול</span><b id="hTotal">0</b></div>
+    <div class="big"><span>ממוצע לחידה</span><b id="hAvg">0</b></div>
+    <ul>
+      <li>כל חידה מתחילה ב־<b>100</b> נקודות</li>
+      <li>בכל <b>שנייה</b> יורדת נקודה אחת</li>
+      <li>רמז מוריד <b>10</b> נקודות</li>
+      <li>תשובה שגויה מורידה <b>20</b> נקודות</li>
+      <li>כשפותרים, מה שנשאר נוסף ל<b>סך הכול</b></li>
+      <li>ה<b>ממוצע</b> מראה כמה טוב אתם פותרים, וכך משווים בין חברים</li>
+    </ul>
+    <button id="scoreClose">הבנתי</button>
+  </div>
+</div>
+<script>
+"use strict";
+{ const box = $("scoreHelp"), open = on => {
+    if (on) { $("hPoints").textContent = points(); $("hTotal").textContent = total; $("hAvg").textContent = count ? Math.round(sum / count) : "עוד אין"; }
+    box.classList.toggle("on", on); };
+  $("clock").addEventListener("click", e => { if (!e.target.closest("#share")) open(true); });
+  box.onclick = e => { if (e.target === box || e.target.id === "scoreClose") open(false); }; }
 </script>
 <div id="rotateTip">🔄 סובב את המסך לרוחב, זה נוח יותר</div>
 <style>
@@ -1400,6 +1428,26 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   #cats #go:disabled { background: #9d9887; color: #5b574a; }
   @media (max-height: 500px) { #catsTip { flex-basis: 100%; max-width: none; font-size: 13px; margin: -4px 0; } #cats #go { width: 200px; padding: 5px; font-size: 18px; margin: 0; }
     #cats button[data-c]::after { width: 26px; height: 26px; font-size: 20px; left: 8px; } #cats button[data-c] { padding-left: 40px; } #cats button span { display: none; } #cats button[data-c] { min-height: 50px; } }
+  #clock small { font-size: 12px; }
+  #clock #avgRow { color: #1c3f8c; }
+  @media (max-width: 440px) { header { padding-left: 78px; padding-right: 112px; } header h1 { font-size: 14px; padding: 4px 8px; white-space: nowrap; } }
+  /* תיבת הנקודות: כתב גדול יותר, ונגיעה פותחת הסבר */
+  #clock { cursor: pointer; padding: 5px 10px; }
+  #clock small { font-size: 14px; }
+  #clock small i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--blue-glaze); color: #fff; font: 700 12px Arial, sans-serif; }
+  @media (max-width: 440px) { header { padding-right: 126px; } header h1 { font-size: 13px; } }
+  #scoreHelp { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
+  #scoreHelp.on { display: flex; }
+  #scoreHelp .card { width: min(94vw, 400px); max-height: 94%; overflow: auto; touch-action: pan-y; padding: 16px 20px; text-align: right; font-family: Arial, sans-serif;
+                     background: var(--ivory-glaze); color: #14100a; border-radius: 22px; box-shadow: var(--raised), 0 18px 40px rgba(0,0,0,.6); }
+  #scoreHelp h2 { text-align: center; font-size: 26px; margin-bottom: 10px; }
+  #scoreHelp .big { display: flex; justify-content: space-between; align-items: center; font-size: 22px; font-weight: 700; padding: 6px 14px; margin-bottom: 6px; border-radius: 12px; background: #fff; box-shadow: var(--hole); }
+  #scoreHelp .big b { font-size: 34px; color: #1c3f8c; }
+  #scoreHelp ul { list-style: none; font-size: 19px; line-height: 1.7; margin: 12px 0; font-weight: 600; }
+  #scoreHelp li b { color: #9d170c; font: inherit; font-weight: 700; }
+  #scoreHelp button { display: block; margin: 0 auto; font-size: 20px; padding: 10px 30px; }
+  @media (max-height: 500px) { #scoreHelp .card { width: min(94vw, 640px); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 8px; padding: 8px 14px; } #scoreHelp h2, #scoreHelp ul, #scoreHelp button { grid-column: 1 / -1; }
+    #scoreHelp h2 { font-size: 20px; margin-bottom: 4px; } #scoreHelp .big { font-size: 15px; padding: 2px 10px; } #scoreHelp .big b { font-size: 24px; } #scoreHelp ul { font-size: 15px; line-height: 1.45; margin: 4px 0; } #scoreHelp button { font-size: 15px; padding: 4px 22px; } }
 </style>
 
 </body>
