@@ -52,7 +52,8 @@
 </form>
 <footer>
   <div id="msg" aria-live="polite"></div>
-  <div class="row"><button id="know">אני יודע!</button><button id="typeBtn">הקלדה</button><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
+  <div class="row"><button id="know">🎤 לומר תשובה</button><button id="typeBtn">⌨️ להקליד תשובה</button></div>
+  <div class="row"><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
   <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
 <style>
@@ -1064,7 +1065,7 @@ function stopListening() {
   closeTyping();
   if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
   $("know").classList.remove("listening");
-  $("know").textContent = "אני יודע!";
+  $("know").textContent = "🎤 לומר תשובה";
 }
 // תשובה בהקלדה: השעון עומד כל עוד החלון פתוח. ביטול לא שורף את הניסיון
 $("typeBtn").onclick = () => {
@@ -1077,6 +1078,8 @@ $("typeBtn").onclick = () => {
   $("typed").focus();
 };
 $("typingClose").onclick = closeTyping;
+// אין מיקרופון: שדה ההקלדה נפתח לבד
+function noMic(why) { $("typeBtn").onclick(); say(why + ", אפשר להקליד"); }
 $("typing").onsubmit = e => {
   e.preventDefault();
   const text = $("typed").value;
@@ -1088,7 +1091,7 @@ $("know").onclick = () => {
   if (won || cubes.some(c => c.busy || c.queue.length)) return;
   wake();
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Speech) return say("בדפדפן הזה אין זיהוי קול");
+  if (!Speech) return noMic("בדפדפן הזה אין זיהוי קול");
   const l = listener = new Speech();
   l.lang = "he-IL";
   l.maxAlternatives = 5;
@@ -1111,13 +1114,13 @@ $("know").onclick = () => {
   const failed = code => {
     stopListening();
     if (plain(partial) === plain(shown.text)) return answer(partial);
-    if (code === "not-allowed" || code === "service-not-allowed") return say("המיקרופון חסום כאן");
+    if (code === "not-allowed" || code === "service-not-allowed") return noMic("המיקרופון חסום כאן");
     say("לא שמעתי, נסו שוב (" + code + ")");   // הקוד בסוגריים עוזר לאתר תקלה
   };
   l.onerror = e => failed(e.error);
   l.onend = () => failed("end");
   $("know").innerHTML = icon("think");
-  try { l.start(); } catch (e) { stopListening(); return say("המיקרופון חסום כאן"); }
+  try { l.start(); } catch (e) { stopListening(); return noMic("המיקרופון חסום כאן"); }
   say("");
 };
 
@@ -1186,7 +1189,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); $("cats").c
       <tr><th>חיפוש אות</th><td>דחיפה למעלה או למטה</td><td>חצים למעלה ולמטה</td></tr>
       <tr><th>רמז אות: חשיפה</th><td>לחיצה כפולה</td><td>רווח</td></tr>
       <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
-      <tr><th>אני יודע: תשובה</th><td>בקול או בכפתור ההקלדה</td><td>רווח על הכפתור</td></tr>
+      <tr><th>אני יודע: תשובה</th><td>לומר תשובה, או להקליד תשובה</td><td>רווח על הכפתור</td></tr>
       <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
       <tr><th>חידה חדשה</th><td>החלקה לצדדים, או הכפתור</td><td>גרירה בעכבר לצדדים</td></tr>
       <tr><th>החלפת קטגוריה</th><td>כפתור קטגוריות</td><td>כפתור קטגוריות</td></tr>
@@ -1302,6 +1305,11 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); $("cats").c
                      filter: drop-shadow(0 1px 0 #fff) drop-shadow(-3px 10px 8px rgba(40,32,20,.45)); transition: transform .15s; }
   #cats button:hover img, #cats button:active img, #cats button:focus-visible img { transform: scale(1.1) translateY(-4px); }
   @media (max-height: 500px) { #cats button { min-height: 58px; grid-template-columns: 64px 1fr; } #cats button img { width: 76px; height: 76px; margin: -14px -14px -8px 0; } }
+  /* שתי דרכים לענות, זו לצד זו */
+  footer .row + .row { margin-top: 8px; }
+  #typeBtn { background: var(--red-glaze); color: #fff3df; box-shadow: var(--raised-dark); }
+  footer #know, footer #typeBtn { font-size: 17px; }
+  @media (max-height: 500px) { footer .row + .row { margin-top: 0; } footer #know, footer #typeBtn { font-size: 14px; } }
 </style>
 
 </body>
