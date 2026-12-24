@@ -45,9 +45,14 @@
   <canvas id="view"></canvas>
   <div id="sign"><span id="signText"></span></div>
 </div>
+<form id="typing" autocomplete="off">
+  <div id="typingClue"></div>
+  <input id="typed" type="text" lang="he" dir="rtl" enterkeyhint="send" aria-label="התשובה" placeholder="כתבו את התשובה">
+  <div><button type="submit">אישור</button><button type="button" id="typingClose">ביטול</button></div>
+</form>
 <footer>
   <div id="msg" aria-live="polite"></div>
-  <div class="row"><button id="know">אני יודע!</button><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
+  <div class="row"><button id="know">אני יודע!</button><button id="typeBtn">הקלדה</button><button id="reset">חידה חדשה</button><button id="catsBtn">קטגוריות</button></div>
   <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
 <style>
@@ -55,6 +60,17 @@
   #know:focus { outline: 3px solid #ffd36a; outline-offset: 3px; }
   #know:disabled { background: #555; border-color: #777; color: #aaa; cursor: default; }
   #know { min-width: 112px; }
+  #clock.hit { animation: hit 2s ease-out; }
+  #clock.hit::after { content: attr(data-plus); display: block; text-align: center; font-weight: 700; color: #ff6a55; animation: plus 2s ease-out forwards; }
+  @keyframes hit { 0%, 60% { color: #ff6a55; scale: 1.25; } }
+  @keyframes plus { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 14px; } }
+  #typing { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 7; width: min(94vw, 420px); display: none; flex-direction: column; gap: 8px; padding: 12px; text-align: center; background: #f3e6c4; color: #1d1a14; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  #typing.on { display: flex; }
+  footer .row button { white-space: nowrap; }
+  @media (max-width: 440px) { footer .row:not(#levels) { gap: 6px; } footer .row:not(#levels) button { padding-left: 10px; padding-right: 10px; font-size: 15px; } #know { min-width: 0; } }
+  #typingClue { font-size: 18px; }
+  #typed { font: inherit; font-size: 22px; text-align: center; padding: 8px; border: 2px solid #d8b36a; border-radius: 10px; }
+  #typing button { color: #1d1a14; border-color: #1d1a14; margin: 0 4px; }
   #levels { margin-top: 6px; }
   #levels button { font-size: 15px; padding: 3px 14px; opacity: .65; }
   #levels button[aria-pressed="true"] { opacity: 1; background: #d8b36a; color: #1d1a14; font-weight: 700; }
@@ -920,6 +936,8 @@ stage.addEventListener("lostpointercapture", endPress);
 stage.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => {
   if (document.getElementById("cats")?.classList.contains("on")) return;
+  if ($("typing").classList.contains("on")) { if (e.key === "Escape") closeTyping(); return; }   // בזמן הקלדה המקשים שייכים לשדה
+  if (document.activeElement === $("typeBtn") && (e.key === " " || e.key === "Enter")) return;
   wake();
   const onKnow = document.activeElement === $("know");
   if (onKnow && (e.key === " " || e.key === "Enter")) return;   // רווח על "אני יודע" מפעיל את ההקלטה
@@ -959,14 +977,22 @@ addEventListener("keydown", e => {
 });
 /* ---------- "אני יודע": אומרים את התשובה בקול. ניסיון אחד לכל ביטוי ---------- */
 const plain = t => t.replace(/[^א-ת]/g, "").replace(/[ךםןףץ]/g, ch => REGULAR[ch]);
-function setKnow(on) { $("know").disabled = !on; }
+// תשובה שגויה ב"אני יודע" מקפיצה את השעון. 40 שניות שוות 200 נקודות בכיוון הניקוד שנרשם
+const PENALTY = 40;
+function penalty(extra) {
+  seconds += extra; showTime();
+  const clock = $("clock");
+  clock.dataset.plus = "+" + extra;
+  clock.classList.remove("hit"); void clock.offsetWidth; clock.classList.add("hit");
+}
+function setKnow(on) { $("know").disabled = $("typeBtn").disabled = !on; }
 // השעון רץ כל עוד משחקים. בזמן הריקוד והאדום won דולק ולכן הוא עומד, ואחרי טעות ממשיך
 let seconds = 0;
 const showTime = () => $("time").textContent = Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !listener && !document.hidden && !document.querySelector("#cats.on")) { seconds += (now - tick) / 1000; showTime(); }
+  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on")) { seconds += (now - tick) / 1000; showTime(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -1010,7 +1036,8 @@ function answer(typed) {
     later(() => party(cubes), 200);
     return;
   }
-  // לא נכון: התשובה מסתדרת באדום, ואז הכול חוזר למצב שהיה
+  // לא נכון: קנס זמן, התשובה מסתדרת באדום, ואז הכול חוזר למצב שהיה
+  penalty(PENALTY);
   const chars = [...typed.replace(/[^א-ת]/g, "")], before = cubes.map(c => ({ locked: c.locked, guess: c.guess }));
   cubes.forEach(c => { c.guess = false; c.hint = false; });
   say("");
@@ -1026,11 +1053,30 @@ function answer(typed) {
 // תשובה בקול. עובד באתר רגיל עם אישור למיקרופון; בתוך קישור של claude.ai המיקרופון חסום
 let listener = null;
 const icon = kind => '<i class="ico ' + kind + '"><b></b><b></b><b></b><b></b></i>';
+const closeTyping = () => { $("typing").classList.remove("on"); $("typed").blur(); };
 function stopListening() {
+  closeTyping();
   if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
   $("know").classList.remove("listening");
   $("know").textContent = "אני יודע!";
 }
+// תשובה בהקלדה: השעון עומד כל עוד החלון פתוח. ביטול לא שורף את הניסיון
+$("typeBtn").onclick = () => {
+  $("typeBtn").blur();
+  if (won || cubes.some(c => c.busy || c.queue.length)) return;
+  stopListening(); say(""); wake();
+  $("typingClue").textContent = shown.clue;
+  $("typed").value = "";
+  $("typing").classList.add("on");
+  $("typed").focus();
+};
+$("typingClose").onclick = closeTyping;
+$("typing").onsubmit = e => {
+  e.preventDefault();
+  const text = $("typed").value;
+  if (!plain(text)) return $("typed").focus();
+  closeTyping(); answer(text);
+};
 $("know").onclick = () => {
   if (listener) { stopListening(); say(""); return; }
   if (won || cubes.some(c => c.busy || c.queue.length)) return;
@@ -1129,15 +1175,17 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); $("cats").c
     <h2>איך משחקים</h2>
     <table>
       <tr><th></th><th>טלפון</th><th>מקלדת</th></tr>
-      <tr><th>מעבר בין אותיות ושורות</th><td>נגיעה בקוביה</td><td>חצים ימינה ושמאלה</td></tr>
+      <tr><th>מעבר בין אותיות ושורות</th><td>אין צורך, מגלגלים ישר באצבע</td><td>חצים ימינה ושמאלה</td></tr>
       <tr><th>חיפוש אות</th><td>דחיפה למעלה או למטה</td><td>חצים למעלה ולמטה</td></tr>
       <tr><th>רמז אות: חשיפה</th><td>לחיצה כפולה</td><td>רווח</td></tr>
       <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
-      <tr><th>אני יודע: הקלטת תשובה</th><td>נגיעה בכפתור</td><td>רווח על הכפתור</td></tr>
+      <tr><th>אני יודע: תשובה</th><td>בקול או בכפתור ההקלדה</td><td>רווח על הכפתור</td></tr>
       <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
-      <tr><th>ביטוי חדש</th><td>החלקה לצדדים</td><td>גרירה בעכבר לצדדים</td></tr>
+      <tr><th>חידה חדשה</th><td>החלקה לצדדים, או הכפתור</td><td>גרירה בעכבר לצדדים</td></tr>
+      <tr><th>החלפת קטגוריה</th><td>כפתור קטגוריות</td><td>כפתור קטגוריות</td></tr>
     </table>
-    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל הביטוי נכון<br><b>אני יודע:</b> אומרים בקול, הזמן נעצר, ניסיון אחד</p>
+    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל התשובה נכונה<br><b>אני יודע:</b> אומרים אחרי הצפצוף או מקלידים, הזמן נעצר, ניסיון אחד. <b>טעות מוסיפה 40 שניות</b></p>
+    <p><b>קפד ראשו:</b> אחרי הפתרון האות הראשונה נופלת ונשארת מילה חדשה</p>
     <button id="rulesClose">הבנתי</button>
   </div>
 </div>
