@@ -1748,13 +1748,18 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
 </style>
 <script>
 "use strict";
-// פתיח "הכספת" (עם ‎?intro=safe בכתובת): צילום תקריב ריאליסטי. קוביות שנהב על לבד ירוק של סנוקר.
+// פתיח "הכספת": צילום תקריב ריאליסטי. קוביות שנהב על לבד ירוק של סנוקר.
 // המצלמה מתחילה נמוך מהצד, מרחפת מעל האותיות, ובערך באמצע השם היא כבר מעל, רואה את כולו ישר.
 // הקוביות מתגלגלות על הציר כמו במשחק, כל אחת בכיוון ובקצב שלה, וננעלות אחת אחת מימין לשמאל.
 // אין חיתוך: אותה תמונה נשארת הרקע של מסך הבית, והאריחים נפתחים מעליה בריחוף, עם צל על השולחן.
 (function introSafe() {
   const home = $("cats");
-  if (new URLSearchParams(location.search).get("intro") !== "safe") return;
+  // הפתיח הוא ברירת המחדל. הוא מתנגן במלואו פעם ביום, ובכניסות נוספות באותו יום מסך הבית נפתח מיד, על אותו שולחן.
+  // intro=safe בכתובת מנגן אותו תמיד, ו־intro=off מחזיר את מסך הבית הישן
+  const kind = new URLSearchParams(location.search).get("intro");
+  if (kind && kind !== "safe") return;
+  let seenToday = false;
+  try { const today = new Date().toDateString(); seenToday = kind !== "safe" && localStorage.getItem("kubi-intro-day") === today; localStorage.setItem("kubi-intro-day", today); } catch (e) {}
   const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return;
   const NAME = [..."קובישבץ"], PITCH = 1.3, CLOSE = 1.08;   // בזמן הגלגול יש רווח בין הקוביות, ובסוף הן נצמדות כדי שהשם יהיה גדול ככל האפשר
@@ -2114,7 +2119,7 @@ void main() {
   new MutationObserver(() => { const on = home.classList.contains("on"); if (on && !homeOn) rest(); homeOn = on; }).observe(home, { attributes: true, attributeFilter: ["class"] });
   fit(false);
   window.kubiSafe = { draw, fit, at: t => { fit(true); draw(t, 99); } };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { open(); still = true; return rest(); }
+  if (seenToday || matchMedia("(prefers-reduced-motion: reduce)").matches) { open(); home.classList.remove("cruise"); still = true; return rest(); }
   go();
 
   (function frame() {
