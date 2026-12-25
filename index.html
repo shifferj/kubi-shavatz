@@ -40,7 +40,8 @@
 </head>
 <body>
 <header><h1>קובישבץ · ביטויים</h1></header>
-<div id="clock"><small>נקודות בחידה <i>?</i></small><b id="points">100</b><small>סך הכול <span id="total">0</span></small><small id="avgRow" hidden>ממוצע לחידה <span id="avg">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div></div>
+<div id="clock"><small>נקודות בחידה <i>?</i></small><b id="points">100</b><small>סך הכול <span id="total">0</span></small><small id="avgRow" hidden>ממוצע לחידה <span id="avg">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div><button id="clockX" type="button" aria-label="הסתרת הניקוד">×</button></div>
+<button id="clockBack" type="button" hidden>ניקוד</button>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="sign"><span id="signText"></span></div>
@@ -52,7 +53,7 @@
 </form>
 <footer>
   <div id="msg" aria-live="polite"></div>
-  <div class="row"><button id="know">🎤 לומר תשובה</button><button id="typeBtn">⌨️ להקליד תשובה</button></div>
+  <div class="row"><button id="know">🎤 להשיב בקול</button><button id="typeBtn">⌨️ להשיב בהקלדה</button></div>
   <div class="row"><button id="giveUp">מרים ידיים</button><button id="reset">חידה חדשה</button><button id="catsBtn">🏠 בית</button></div>
   <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
@@ -64,6 +65,14 @@
   #sign span.pics { font-size: 40px; white-space: pre; }
   @media (max-height: 500px) { #sign span.pics { font-size: 30px; } }
   #clock.hit { animation: hit 2s ease-out; }
+  /* מי שלא רוצה לראות את הניקוד יורד סוגר אותו באיקס, וכפתור קטן מחזיר אותו */
+  #clock.off { display: none; }
+  #clock.spent b { opacity: .4; }
+  #clock #clockX { position: absolute; top: 1px; left: 3px; width: 20px; height: 20px; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none !important; color: #7b6846 !important; font: 400 17px/20px Arial, sans-serif; text-shadow: none; box-shadow: none !important; opacity: .7; cursor: pointer; }
+  #clock #clockX:hover { opacity: 1; background: rgba(20,16,10,.1) !important; }
+  #clock #clockX::before { content: ""; position: absolute; inset: -8px; }
+  #clock { padding-left: 22px !important; padding-right: 22px !important; }
+  #clockBack { position: fixed; top: 12px; right: 12px; z-index: 5; padding: 4px 12px; font-size: 14px; }
   #clock.hit::after { content: attr(data-minus); position: absolute; top: 100%; left: 0; right: 0; direction: ltr; text-align: center; font-weight: 700; color: #ff6a55; animation: plus 2s ease-out forwards; }
   @keyframes hit { 0%, 60% { color: #c22b1d; scale: 1.25; } }
   @keyframes plus { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 14px; } }
@@ -1048,9 +1057,16 @@ const right = typed => [shown.text, ...(ALT[shown.text] || [])].some(t => sameAn
 const SITE = "https://shifferj.github.io/kubi-shavatz/";
 const stored = key => { try { return Number(localStorage.getItem(key)) || 0; } catch (e) { return 0; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
-let total = stored("kubi-total"), fines = 0, scored = false;
+let total = stored("kubi-total"), fines = 0, scored = false, spent = false;   // spent: הנקודות של החידה נגמרו
 let count = stored("kubi-count"), sum = stored("kubi-sum");   // לממוצע: כמה חידות נפתרו, וכמה נקודות הן נתנו
-const points = () => Math.max(0, 100 - fines - Math.floor(seconds));
+const LAST = 10;   // מי שפותר אחרי שהנקודות נגמרו מקבל בכל זאת משהו, כדי שתמיד תהיה סיבה לסיים
+const points = () => spent && scored ? LAST : Math.max(0, 100 - fines - Math.floor(seconds));
+function runOut() {   // הנקודות נגמרו: לא עוצרים את החידה. מרגיעים, ומכאן רמז וטעות כבר לא עולים כלום
+  if (spent || scored || won) return;
+  spent = true;
+  $("clock").classList.add("spent");
+  say("נגמרו הנקודות. ממשיכים בלי לחץ, והרמזים בחינם");
+}
 function showScore() {
   $("points").textContent = points();
   $("total").textContent = total;
@@ -1059,6 +1075,7 @@ function showScore() {
   $("result").hidden = !scored;
 }
 function fine(n) {
+  if (spent) return;
   fines += n; showScore();
   const box = $("clock");
   box.dataset.minus = "-" + n;
@@ -1072,7 +1089,13 @@ function solved() {
   $("share").textContent = "שיתוף";
   showScore();
 }
-function resetScore() { seconds = 0; fines = 0; scored = false; $("clock").classList.remove("hit"); showScore(); }
+function resetScore() { seconds = 0; fines = 0; scored = false; spent = false; $("clock").classList.remove("hit", "spent"); showScore(); }
+(function clockToggle() {   // הסתרת תיבת הניקוד. הבחירה נשמרת, והניקוד ממשיך להיספר ברקע
+  const set = off => { $("clock").classList.toggle("off", off); $("clockBack").hidden = !off; store("kubi-clock-off", off ? 1 : 0); };
+  $("clockX").onclick = e => { e.stopPropagation(); set(true); };
+  $("clockBack").onclick = () => set(false);
+  if (stored("kubi-clock-off")) set(true);
+})();
 $("share").onclick = async () => {
   $("share").blur();
   const text = "קיבלתי " + points() + " מתוך 100 בקובישבץ. הממוצע שלי " + Math.round(sum / count) + " לחידה. תנסו אתם:";
@@ -1090,7 +1113,7 @@ let seconds = 0;
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #scoreHelp.on, #intro")) { seconds += (now - tick) / 1000; showScore(); }
+  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #scoreHelp.on, #intro")) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -1157,7 +1180,7 @@ function stopListening() {
   closeTyping();
   if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
   $("know").classList.remove("listening");
-  $("know").textContent = "🎤 לומר תשובה";
+  $("know").textContent = "🎤 להשיב בקול";
 }
 // תשובה בהקלדה: השעון עומד כל עוד החלון פתוח. ביטול לא שורף את הניסיון
 $("typeBtn").onclick = () => {
@@ -1322,7 +1345,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <tr><th>חיפוש אות</th><td>דחיפה למעלה או למטה</td><td>חצים למעלה ולמטה</td></tr>
       <tr><th>רמז אות: חשיפה</th><td>לחיצה כפולה</td><td>רווח</td></tr>
       <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
-      <tr><th>אני יודע: תשובה</th><td>לומר תשובה, או להקליד תשובה</td><td>רווח על הכפתור</td></tr>
+      <tr><th>אני יודע: תשובה</th><td>להשיב בקול, או להשיב בהקלדה</td><td>רווח על הכפתור</td></tr>
       <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
       <tr><th>לגלות את התשובה</th><td>כפתור מרים ידיים, בלי נקודות</td><td>כפתור מרים ידיים</td></tr>
       <tr><th>חידה חדשה</th><td>החלקה לצדדים, או הכפתור</td><td>גרירה בעכבר לצדדים</td></tr>
@@ -1366,6 +1389,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   const box = $("intro"), home = $("cats");
   // המשתמש לא התחבר לאף אחד משלושת הפתיחים, ולכן אין פתיח בכניסה רגילה. הם נשארו לצפייה: ?intro=wave, ?intro=one, ?intro=fall
   const kind = new URLSearchParams(location.search).get("intro"), fall = kind === "fall", wave = kind === "wave";
+  if (kind === "safe") return;   // לפתיח הכספת יש קוד משלו, מיד אחרי זה
   if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) return box.remove();
   home.classList.remove("on");
   const cv = $("introView"), pen = cv.getContext("2d"), NAME = [..."קובישבץ"], N = 7, MID = 3;
@@ -1683,6 +1707,347 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   })();
 })();
 </script>
+<!-- safe-intro -->
+<style>
+  /* פתיח הכספת: התמונה התלת ממדית היא הרקע של מסך הבית, והאריחים מרחפים מעל השולחן */
+  #cats > #feltView { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; visibility: visible !important; animation: none !important; }
+  body.felt #logoView { visibility: hidden; min-height: var(--logoH, 0px); }
+  body.felt #cats h2 { display: none; }   /* השם הגדול תופס את המקום של הכותרת */
+  body.felt #cats.on button[data-c], body.felt #cats.on #go { animation: floatIn 1.15s cubic-bezier(.22,.7,.2,1) both, floatBob 5s ease-in-out infinite; }
+  body.felt #cats.on h2, body.felt #cats.on #catsTip { animation: floatIn 1.15s cubic-bezier(.22,.7,.2,1) both; }
+  body.felt #cats.on h2 { animation-delay: .1s; }
+  body.felt #cats.on #catsTip { animation-delay: .22s; }
+  body.felt #cats.cruise { overflow: hidden; }
+  body.felt #cats.cruise > :not(#feltView) { transform: translateY(var(--pan, 0px)); }
+  body.felt #cats.on button[data-c]:nth-of-type(1) { animation-delay: .36s, 1.6s; }
+  body.felt #cats.on button[data-c]:nth-of-type(2) { animation-delay: .52s, 1.8s; }
+  body.felt #cats.on button[data-c]:nth-of-type(3) { animation-delay: .68s, 2s; }
+  body.felt #cats.on button[data-c]:nth-of-type(4) { animation-delay: .84s, 2.2s; }
+  body.felt #cats.on #go { animation-delay: 1.02s, 2.4s; }
+  @keyframes floatIn { from { opacity: 0; translate: 0 54px; scale: 1.07; filter: drop-shadow(22px 56px 24px rgba(0,0,0,0)); } 55% { opacity: 1; } to { opacity: 1; translate: 0 0; scale: 1; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } }
+  @keyframes floatBob { 0%, 100% { translate: 0 0; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } 50% { translate: 0 -5px; filter: drop-shadow(13px 31px 16px rgba(0,0,0,.5)); } }
+  #feltNote { position: fixed; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 13; text-align: center; color: rgba(247,233,196,.6); font: 600 14px Arial, sans-serif; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { body.felt #cats.on button[data-c], body.felt #cats.on #go { animation: none !important; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } }
+</style>
+<script>
+"use strict";
+// פתיח "הכספת" (עם ‎?intro=safe בכתובת): צילום תקריב ריאליסטי. קוביות שנהב על לבד ירוק של סנוקר.
+// המצלמה מתחילה נמוך מהצד, מרחפת מעל האותיות, ובערך באמצע השם היא כבר מעל, רואה את כולו ישר.
+// הקוביות מתגלגלות על הציר כמו במשחק, כל אחת בכיוון ובקצב שלה, וננעלות אחת אחת מימין לשמאל.
+// אין חיתוך: אותה תמונה נשארת הרקע של מסך הבית, והאריחים נפתחים מעליה בריחוף, עם צל על השולחן.
+(function introSafe() {
+  const home = $("cats");
+  if (new URLSearchParams(location.search).get("intro") !== "safe") return;
+  const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) return;
+  const NAME = [..."קובישבץ"], PITCH = 1.3, CLOSE = 1.08;   // בזמן הגלגול יש רווח בין הקוביות, ובסוף הן נצמדות כדי שהשם יהיה גדול ככל האפשר
+  const VERT = "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }";
+  const FRAG = `
+precision highp float;
+uniform vec2 uCenter, uRes;
+uniform float uFocal, uFade, uVig;
+uniform vec3 uCam, uR, uU, uF;
+uniform mat3 uRot[7];
+uniform float uLift[7];
+uniform float uGlint[7];
+uniform sampler2D uAtlas;
+uniform float uPitch;
+const float RAD = .07;
+const float CORE = .43;
+const vec3 L = vec3(-.2747, .9156, .2930);
+const vec3 DARK = vec3(.012, .03, .02);
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+vec3 toLocal(vec3 p, float j, mat3 m, float lift) { return (p - vec3((3. - j) * uPitch, lift, 0.)) * m; }
+float sdBox(vec3 q) { vec3 d = abs(q) - CORE; return length(max(d, 0.)) + min(max(d.x, max(d.y, d.z)), 0.) - RAD; }
+float cubes(vec3 p) {
+  float d = 1e3;
+  for (int j = 0; j < 7; j++) { float fj = float(j); if (abs(p.x - (3. - fj) * uPitch) - .7 < d) d = min(d, sdBox(toLocal(p, fj, uRot[j], uLift[j]))); }
+  return d;
+}
+float shadow(vec3 ro) {
+  float res = 1., t = .03;
+  for (int i = 0; i < 20; i++) { float h = cubes(ro + L * t); res = min(res, 3.5 * h / t); t += clamp(h, .03, .3); if (h < .001 || t > 5.) break; }
+  return clamp(res, 0., 1.);
+}
+void main() {
+  vec2 px = gl_FragCoord.xy - uCenter;
+  vec3 ro = uCam, rd = normalize(uR * px.x + uU * px.y + uF * uFocal);
+  float t = 0., tFloor = rd.y < 0. ? ro.y / -rd.y : 1e3;
+  if (ro.y > 1.95 && rd.y < 0.) t = (ro.y - 1.95) / -rd.y;
+  bool hit = false;
+  for (int i = 0; i < 72; i++) {
+    float d = cubes(ro + rd * t);
+    if (d < .0007 * t + .0003) { hit = true; break; }
+    t += d;
+    if (t > tFloor || t > 70.) break;
+  }
+  vec3 col = DARK;
+  if (hit) {
+    vec3 p = ro + rd * t, q = vec3(0.);
+    float best = 1e3, jb = 0., glint = -1.; mat3 mb = mat3(1.);
+    for (int j = 0; j < 7; j++) { vec3 qq = toLocal(p, float(j), uRot[j], uLift[j]); float d = sdBox(qq); if (d < best) { best = d; jb = float(j); q = qq; mb = uRot[j]; glint = uGlint[j]; } }
+    vec3 nl = normalize(sign(q) * max(abs(q) - CORE, 0.) + 1e-5), aq = abs(q);
+    vec3 n = mb * nl, nf, u1, u2; float k;
+    if (aq.y >= aq.x && aq.y >= aq.z) { nf = vec3(0., sign(q.y), 0.); u1 = vec3(1., 0., 0.); u2 = vec3(0., 0., 1.); k = q.y > 0. ? 0. : 1.; }
+    else if (aq.x >= aq.z) { nf = vec3(sign(q.x), 0., 0.); u1 = vec3(0., 1., 0.); u2 = vec3(0., 0., 1.); k = q.x > 0. ? 2. : 3.; }
+    else { nf = vec3(0., 0., sign(q.z)); u1 = vec3(1., 0., 0.); u2 = vec3(0., 1., 0.); k = q.z > 0. ? 4. : 5.; }
+    // האות תמיד עומדת ישר מול המצלמה, כמו במשחק: בוחרים את ציר הפאה שהכי קרוב ל"למעלה" של המצלמה
+    float d1 = dot(mb * u1, uU), d2 = dot(mb * u2, uU);
+    vec3 fu = abs(d1) >= abs(d2) ? u1 * sign(d1 + 1e-6) : u2 * sign(d2 + 1e-6);
+    vec2 ab = vec2(dot(q, cross(fu, nf)), -dot(q, fu));
+    float rim = max(abs(ab.x), abs(ab.y));
+    ab += .5;
+    float lines = vnoise(vec2(q.x * 2. + jb * 7., (q.y + q.z * .6) * 46.)), blotch = vnoise(q.xy * 3.5 + q.z * 2.7 + jb * 5.);
+    vec3 base = vec3(.925, .865, .705) * (.965 + .05 * lines);
+    base = mix(base, vec3(.85, .75, .54), blotch * .28);
+    base = mix(base, vec3(.76, .62, .40), smoothstep(.27, .5, rim) * .5);
+    float ndl = dot(n, L), wrap = clamp((ndl + .4) / 1.4, 0., 1.);
+    float sh = ndl > 0. ? shadow(p + n * .012) : 0.;
+    float ao = (.62 + .38 * smoothstep(.3, 1.3, p.y)) * (.55 + .45 * clamp(cubes(p + n * .1) / .1, 0., 1.));
+    vec3 light = vec3(.33, .32, .30) * ao + vec3(1., .955, .87) * wrap * (.22 + .78 * sh) * .8
+      + vec3(.85, .92, 1.) * .2 * max(dot(n, vec3(.42, .25, .87)), 0.) * ao
+      + vec3(.04, .16, .08) * clamp(.5 - n.y * .5, 0., 1.) * (1. - smoothstep(.3, 1.6, p.y));
+    col = base * light;
+    {
+      vec2 uv = (vec2(jb, k) + clamp(ab, .03, .97)) / vec2(7., 6.);
+      vec4 tx = texture2D(uAtlas, uv), tx2 = texture2D(uAtlas, uv + vec2(.0016, .0028));
+      float ink = smoothstep(.35, .65, tx.r);
+      col *= 1. + .5 * (tx.g - tx2.g) * (1. - ink);
+      col = mix(col, vec3(.14, .09, .055) * (.45 + .7 * wrap * (.3 + .7 * sh)), ink);
+    }
+    vec3 hv = normalize(L - rd), rf = reflect(rd, n);
+    float fres = pow(1. - max(dot(n, -rd), 0.), 4.);
+    col += vec3(1., .97, .9) * (pow(max(dot(n, hv), 0.), 90.) * .5 * sh + smoothstep(.6, .95, rf.y) * (.05 + .25 * fres) * ao);
+    if (glint >= 0.) { float band = ((ab.x + ab.y) * .5 - (-.3 + 1.6 * glint)) / .07; col += vec3(1., .97, .88) * .55 * exp(-band * band); }
+  } else if (tFloor < 1e3) {
+    vec3 p = ro + rd * tFloor;
+    float fw = tFloor / uFocal, lod = log2(.42 / fw), fl = floor(lod), fr = lod - fl;
+    float grain = mix(vnoise(p.xz * exp2(fl)), vnoise(p.xz * exp2(fl + 1.)), fr);
+    float coarse = mix(vnoise(p.xz * exp2(fl - 2.) + 3.), vnoise(p.xz * exp2(fl - 1.) + 3.), fr);
+    float nap = vnoise(p.xz * vec2(1.3, 2.1)) - .5;
+    vec3 cloth = vec3(.03, .285, .135) * (1. + (grain - .5) * .5 + (coarse - .5) * .22 + nap * .14);
+    vec2 pp = p.xz * vec2(.085, .065);
+    float pool = mix(.5, 1., exp(-dot(pp, pp)));
+    float contact = .5 + .5 * clamp(cubes(p + vec3(0., .02, 0.)) / .9, 0., 1.);
+    col = cloth * (.3 + .88 * shadow(p + vec3(0., .003, 0.))) * pool * contact;
+    col *= 1. - .9 * smoothstep(11., 34., length(p.xz));
+    col = mix(col, DARK, smoothstep(-.1, -.02, rd.y));
+  }
+  vec2 v = gl_FragCoord.xy / uRes - .5;
+  col *= 1. - uVig * dot(v, v) * 1.5;
+  gl_FragColor = vec4(pow(clamp(col * uFade, 0., 1.), vec3(.9)), 1.);
+}`;
+  const build = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { window.kubiSafeError = gl.getShaderInfoLog(s); return null; } return s; };
+  const vs = build(gl.VERTEX_SHADER, VERT), fs = build(gl.FRAGMENT_SHADER, FRAG), prog = gl.createProgram();
+  if (!vs || !fs) return;
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { window.kubiSafeError = gl.getProgramInfoLog(prog); return; }
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(prog, "a");
+  gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const U = {};
+  for (const n of ["uCenter", "uRes", "uFocal", "uFade", "uVig", "uCam", "uR", "uU", "uF", "uRot", "uLift", "uPitch", "uGlint", "uAtlas"]) U[n] = gl.getUniformLocation(prog, n);
+
+  // כל האותיות בתמונה אחת: עמודה לכל קוביה, שורה לכל פאה. בפאה הראשונה האות של השם
+  (function atlas() {
+    const S = 128, c = document.createElement("canvas"), x = c.getContext("2d"), pool = shuffle([..."אגדהזחטלמנסעפרת"]);
+    c.width = 7 * S; c.height = 6 * S;
+    x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
+    x.font = '700 92px "Frank Ruhl Libre", "David", "Times New Roman", serif'; x.textAlign = "center";
+    for (let j = 0; j < 7; j++) for (let k = 0; k < 6; k++) {
+      const ch = k ? pool[(j * 5 + k) % pool.length] : NAME[j], m = x.measureText(ch), cx = j * S + S / 2, y = k * S + S / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      x.save(); x.beginPath(); x.rect(j * S, k * S, S, S); x.clip(); x.globalCompositeOperation = "lighter";
+      x.fillStyle = "#f00"; x.fillText(ch, cx, y);
+      x.shadowColor = "#0f0"; x.shadowBlur = 5; x.shadowOffsetX = 2000; x.fillText(ch, cx - 2000, y);
+      x.restore();
+    }
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.uniform1i(U.uAtlas, 0);
+  })();
+
+  cv.id = "feltView"; home.prepend(cv);
+  document.body.classList.add("felt");
+  const box = $("intro"); if (box) box.remove();
+  home.classList.add("seed", "on");
+  const note = document.createElement("small"); note.id = "feltNote"; note.textContent = "געו כדי לפתוח"; document.body.append(note);
+
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  // כל קוביה: קצב משלה ורגע נעילה משלה (מימין לשמאל). הגלגולים כמו במשחק: רבע סיבוב למעלה, למטה או לצדדים
+  const PACE = [.42, .5, .36, .56, .4, .48, .34];
+  const LOCK = NAME.map((_, j) => 2 + j * .42), CAM = 3.3, THUNK = 4.5, PAN = 4.55, PANLEN = 1.9, OPEN = PAN, END = PAN + PANLEN + .1;
+  const state = NAME.map(() => ({ step: -1, done: false }));
+  let w = 0, h = 0, ratio = 1, f = 1, spot = null, started = false, opened = false, thunk = false, still = false, t0 = 0, skipAt = 0, scale = 1, slow = 0, lastFrame = 0;
+  const born = performance.now();
+  const turn = (side, deg) => { if (!side) return rotation("X", deg); const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
+  const roll = (j, n) => { const r = Math.sin(j * 12.9898 + n * 78.233) * 43758.5453, x = r - Math.floor(r); return { side: x < .45, dir: x * 7 % 1 < .5 ? 1 : -1 }; };
+  function poseAt(j, t) {   // עובדים אחורה מרגע הנעילה, כדי שכל קוביה תסיים בדיוק על האות שלה
+    const x = (LOCK[j] - t) / PACE[j];
+    if (x <= 0) return { m: IDENTITY, left: 0 };
+    const full = Math.floor(x), e = sm((1 - (x - full)) / .72);
+    let m = IDENTITY;
+    for (let n = 1; n <= full; n++) { const r = roll(j, n); m = mul(turn(r.side, -90 * r.dir), m); }
+    const r = roll(j, full + 1);
+    return { m: mul(turn(r.side, 90 * r.dir * (e - 1)), m), left: full + 1 - e };
+  }
+  const sound = fn => { try { if (audio && audio.state === "running") fn(); } catch (e) {} };
+  const tick = j => sound(() => { noise(0, .007, .05, 4200 + j * 260); tone(1700 + j * 110, 0, .016, .012); });
+  const clack = () => sound(() => { latch(0); tone(95, 0, .14, .2); noise(0, .02, .22, 2200); buzz(8); });
+  const unlock = () => sound(() => { noise(0, .035, .4, 1500); tone(62, 0, .35, .3); tone(124, 0, .22, .14); noise(.13, .02, .26, 3200); tone(210, .13, .12, .1); tone(1320, .2, 1.1, .025); tone(1976, .2, .9, .012); });
+
+  // מוזיקה זמנית, עד שיגיע קטע מוקלט: מתח קולנועי עם התחלה, התפתחות וסוף. המכה הגדולה נופלת כשהמילה נשלמת
+  let band = null;
+  function music() {
+    if (!audio || band) return;
+    const ctx = audio, t0 = ctx.currentTime + .06, out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), send = ctx.createGain();
+    const n = Math.floor(ctx.sampleRate * 3.4), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4); }
+    rev.buffer = buf; send.gain.value = .65; out.gain.value = .8;
+    out.connect(comp); send.connect(rev).connect(comp); comp.connect(ctx.destination);
+    band = out;
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    const tn = o => {
+      const osc = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), t = t0 + o.t, a = o.a || .006;
+      osc.type = o.type || "sine"; osc.frequency.value = hz(o.m); if (o.det) osc.detune.value = o.det;
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(hz(o.to), t + o.d);
+      f.type = "lowpass"; f.frequency.value = o.cut || 9000;
+      if (o.open) f.frequency.exponentialRampToValueAtTime(o.open, t + o.d * .5);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(o.g, t + a);
+      if (o.hold) { g.gain.setValueAtTime(o.g, t + o.d - (o.r || .5)); g.gain.linearRampToValueAtTime(.0001, t + o.d); } else g.gain.exponentialRampToValueAtTime(.0001, t + o.d);
+      osc.connect(f).connect(g); g.connect(out);
+      if (o.wet) { const x = ctx.createGain(); x.gain.value = o.wet; g.connect(x).connect(send); }
+      osc.start(t); osc.stop(t + o.d + .05);
+    };
+    const hs = o => {
+      const len = Math.ceil(ctx.sampleRate * o.d), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0), t = t0 + o.t;
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = b; f.type = "bandpass"; f.frequency.value = o.f; f.Q.value = o.q || 1;
+      if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.d);
+      if (o.rise) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(o.g, t + o.d * .96); g.gain.linearRampToValueAtTime(.0001, t + o.d); } else { g.gain.setValueAtTime(o.g, t); g.gain.exponentialRampToValueAtTime(.0001, t + o.d); }
+      src.connect(f).connect(g); g.connect(out);
+      if (o.wet) { const x = ctx.createGain(); x.gain.value = o.wet; g.connect(x).connect(send); }
+      src.start(t);
+    };
+    const pad = (ms, t, d, g, cut) => ms.forEach(m => [-9, 8].forEach(det => tn({ m, t, d, g, det, type: "sawtooth", cut, a: d * .3, hold: true, r: d * .45, wet: .55 })));
+    const bell = (m, t, g, d) => [0, 12, 19].forEach((k, i) => tn({ m: m + k, t, d: (d || 2.2) - i * .5, g: g / (i + 1), wet: .85 }));
+    const HIT = PAN, step = HIT / 24, roots = [[50, 57, 62], [46, 53, 58], [48, 55, 60]], shape = [0, 0, 1, 0, 2, 0, 1, 0];
+    // התחלה: עומק נמוך ושלושה צלילים בודדים
+    tn({ m: 26, t: 0, d: HIT, g: .2, a: .7, hold: true, r: .25 }); tn({ m: 38, t: 0, d: HIT, g: .1, type: "triangle", cut: 300, a: .9, hold: true, r: .25 });
+    [[74, 0], [77, .38], [81, .76]].forEach(([m, t]) => tn({ m, t, d: 1.7, g: .05, type: "triangle", cut: 2600, wet: .75 }));
+    // התפתחות: כלי הקשת נכנסים ומתגברים, קו צ'לו עולה, מכות נמוכות שמתקרבות
+    for (let i = 0; i < 24; i++) {
+      const c = roots[i >> 3], m = c[shape[i % 8]], t = i * step, g = i < 6 ? .012 : .03 + (i - 6) * .0042;
+      tn({ m, t, d: .15, g, type: "sawtooth", cut: 1300 + i * 70, wet: .3 }); tn({ m: m + 12, t, d: .12, g: g * .5, type: "sawtooth", cut: 2400, wet: .3 });
+      if (i >= 14) tn({ m: m - 12, t, d: .14, g: g * .7, type: "sawtooth", cut: 900 });
+      if (i % 2 === 0) hs({ t, d: .03, g: .04 + i * .003, f: 4800, q: 4 });
+    }
+    [[50, 0, 8], [53, 8, 4], [55, 12, 4], [57, 16, 4], [60, 20, 2], [61, 22, 2]].forEach(([m, at, len], k) => [-7, 7].forEach(det => tn({ m, t: at * step, d: len * step + .12, g: .028 + k * .008, det, type: "sawtooth", cut: 600 + k * 180, a: .12, hold: true, r: .14, wet: .5 })));
+    [8, 16, 20, 22, 23].forEach((i, k) => tn({ m: 33, to: 24, t: i * step, d: .55, g: .2 + k * .05, a: .004 }));
+    hs({ t: 2.5, d: HIT - 2.5, g: .2, f: 400, to: 7500, q: 1.2, rise: true, wet: .45 });
+    for (let i = 0; i < 12; i++) hs({ t: HIT - (12 - i) * step * .5, d: .05, g: .02 + i * .011, f: 2400, q: 1.5, wet: .3 });
+    // שיא: מכה עמוקה, אקורד רחב שנפתח, ונצנוץ
+    tn({ m: 38, to: 24, t: HIT, d: 1.9, g: .55, a: .004 }); tn({ m: 26, t: HIT, d: 3.8, g: .22, a: .02, hold: true, r: 2.2 });
+    pad([38, 45, 50, 57, 62, 66, 69, 74, 78], HIT, 4, .024, 750);
+    [50, 57, 62, 66].forEach(m => tn({ m, t: HIT, d: 3.5, g: .05, type: "sawtooth", cut: 420, open: 3200, a: .01, hold: true, r: 1.9, wet: .55 }));
+    hs({ t: HIT, d: 3, g: .055, f: 9000, q: .4, wet: .75 });
+    // סוף: מנגינה קצרה שיורדת וחוזרת הביתה
+    [[90, .15], [86, .6], [81, 1.05]].forEach(([m, at]) => bell(m, HIT + at, .05));
+    bell(86, HIT + 1.6, .06, 2.8);
+    tn({ m: 38, t: HIT + 2.2, d: 2.6, g: .12, type: "triangle", cut: 1200, wet: .7 }); tn({ m: 50, t: HIT + 2.2, d: 2.2, g: .06, type: "triangle", cut: 1600, wet: .7 });
+  }
+  function fit(sharp) {
+    w = innerWidth; h = innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    ratio = sharp ? Math.min(Math.max(2, dpr * 1.5), Math.sqrt(5e6 / (w * h))) : Math.max(.45, Math.min(dpr, Math.sqrt(1.3e6 / (w * h))) * scale);
+    cv.width = Math.round(w * ratio); cv.height = Math.round(h * ratio);
+    gl.viewport(0, 0, cv.width, cv.height);
+    f = 1.5 * Math.min(w, h * 1.5);   // עדשה ארוכה: תקריב, ומעט עיוות במבט מלמעלה
+    const size = Math.min(w / (6 * CLOSE + 1.35), h * .15, 96);   // גודל קוביה בסוף: כל רוחב המסך
+    document.body.style.setProperty("--logoH", (size * 1.5).toFixed(0) + "px");
+    window.kubiLogo.fit();
+    const r = $("logoView").getBoundingClientRect();
+    spot = { size, x: innerWidth / 2, y: r.top + r.height / 2 };   // המקום של הלוגו במסך הבית: לשם השם יורד בסוף
+  }
+  function draw(t, idle, poses) {
+    poses = poses || NAME.map((_, j) => poseAt(j, t));
+    const k = clamp((t - .3) / (CAM - .3), 0, 1), e = sm(k), bob = Math.sin(idle * 1.4) * .03 * (1 - e), x = clamp((t - PAN) / PANLEN, 0, 1), pan = x * x * x * (x * (x * 6 - 15) + 10);
+    // שיוט אחד רצוף: המצלמה מגיעה לפריים מלא של שבע האותיות, ממשיכה להתקרב לאט ולרחף, ואז יורדת בלי לעצור והתפריט עולה איתה
+    const wide = w / (6 * PITCH + 1.8), last = spot.size;
+    const push = 1.07 - .07 * sm((t - 2) / (PAN + .6 - 2)), full = 1.5 + f / wide * push, low = 1.5 + f / last, top = full + (low - full) * pan;
+    const sway = .09 * e * (1 - pan);
+    const pos = [7.6 * (1 - e) + sway * Math.sin(idle * .9), 1.25 + bob + (top - 1.25) * e * e, 1.9 * (1 - e) + sway * Math.cos(idle * .7)], look = [3.6 * (1 - e), 1, 0];
+    home.style.setProperty("--pan", ((h / 2 - spot.y) * (1 - pan)).toFixed(1) + "px");   // התפריט נע יחד עם השולחן
+    const F = norm(sub(look, pos)), R = norm(cross(F, norm(mix([0, 1, 0], [0, 0, -1], e * Math.sqrt(e))))), Up = cross(R, F);
+    const pcx = w / 2 + (spot.x - w / 2) * pan, pcy = h / 2 + (spot.y - h / 2) * pan;
+    gl.uniform2f(U.uCenter, pcx * ratio, (h - pcy) * ratio); gl.uniform2f(U.uRes, cv.width, cv.height);
+    gl.uniform1f(U.uFocal, f * ratio); gl.uniform1f(U.uFade, clamp(idle / .7, 0, 1)); gl.uniform1f(U.uVig, 1 - .55 * pan);
+    gl.uniform3fv(U.uCam, pos); gl.uniform3fv(U.uR, R); gl.uniform3fv(U.uU, Up); gl.uniform3fv(U.uF, F);
+    gl.uniformMatrix3fv(U.uRot, false, poses.flatMap(p => [0, 1, 2].flatMap(c => [p.m[0][c], p.m[1][c], p.m[2][c]])));
+    gl.uniform1f(U.uPitch, PITCH + (CLOSE - PITCH) * pan);
+    gl.uniform1fv(U.uLift, NAME.map((_, j) => 1 + .035 * Math.sin(idle * 1.6 + j * 1.3)));   // הקוביות מרחפות מעל הלבד
+    gl.uniform1fv(U.uGlint, NAME.map((_, j) => { const a = (t - LOCK[j]) / .55, b = (t - THUNK - j * .05) / .5; return a > 0 && a < 1 ? a : b > 0 && b < 1 ? b : -1; }));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  const rest = () => { if (!still) return; if (home.classList.contains("cruise")) home.classList.remove("cruise"); fit(true); draw(99, 99); };   // אחרי הפתיח: תמונה אחת חדה, בלי לצייר שוב ושוב
+  function go() {
+    if (started) return;
+    started = true; t0 = performance.now(); note.textContent = "נגיעה מדלגת";
+    try { music(); } catch (e) {}
+  }
+  function open() {   // מסך הבית נפתח מעל אותה תמונה
+    if (opened) return;
+    opened = true; note.remove();
+    home.classList.remove("seed", "calm"); home.classList.add("cruise");
+    home.removeEventListener("pointerdown", tap, true);
+  }
+  function tap(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (!started) { wake(); return go(); }
+    if (!skipAt) { skipAt = performance.now(); try { if (band) band.gain.linearRampToValueAtTime(0, audio.currentTime + .5); } catch (e) {} }
+  }
+  home.addEventListener("pointerdown", tap, true);
+  addEventListener("resize", () => { if (still) rest(); else fit(false); });
+  home.addEventListener("scroll", rest);
+  new MutationObserver(() => { if (home.classList.contains("on")) rest(); }).observe(home, { attributes: true, attributeFilter: ["class"] });
+  fit(false);
+  window.kubiSafe = { draw, fit, at: t => { fit(true); draw(t, 99); } };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { open(); still = true; return rest(); }
+  setTimeout(go, 2600);   // בלי נגיעה הפתיח מתחיל לבד, אבל הדפדפן לא מרשה צליל לפני נגיעה
+
+  (function frame() {
+    const now = performance.now(), idle = (now - born) / 1000, gap = now - lastFrame;
+    lastFrame = now;
+    // מכשיר שלא עומד בקצב: מורידים מעט את החדות בזמן התנועה, כדי שהיא תישאר חלקה. התמונה הסופית תמיד חדה
+    if (gap > 30 && gap < 400) { if (++slow > 6 && scale > .5) { scale *= .8; slow = 0; fit(false); } } else slow = Math.max(0, slow - 1);
+    let t = started ? (now - t0) / 1000 : 0;
+    if (skipAt) t = Math.max(t, OPEN + (now - skipAt) / 1000);
+    const poses = NAME.map((_, j) => poseAt(j, t));
+    poses.forEach((p, j) => {
+      const s = state[j], step = Math.floor(p.left * 3);
+      if (started && s.step >= 0 && step !== s.step && p.left) tick(j);
+      s.step = step;
+      if (!p.left && !s.done) { s.done = true; if (!skipAt) clack(); }
+    });
+    if (t >= THUNK && !thunk) { thunk = true; unlock(); }
+    if (t >= OPEN) open();
+    if (t >= END) { still = true; return rest(); }
+    draw(t, idle, poses);
+    let fired = false;
+    const run = () => { if (!fired) { fired = true; frame(); } };
+    requestAnimationFrame(run); setTimeout(run, 70);
+  })();
+})();
+</script>
+<!-- /safe-intro -->
 <div id="scoreHelp" role="dialog" aria-label="הסבר על הניקוד">
   <div class="card">
     <h2>הניקוד שלכם</h2>
@@ -1695,6 +2060,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <li>רמז מוריד <b>10</b> נקודות</li>
       <li>תשובה שגויה מורידה <b>20</b> נקודות</li>
       <li>כשפותרים, מה שנשאר נוסף ל<b>סך הכול</b></li>
+      <li>נגמרו הנקודות? ממשיכים בלי לחץ: הרמזים בחינם, ומי שפותר מקבל <b>10</b></li>
       <li><b>מרים ידיים</b> מגלה את התשובה, בלי נקודות</li>
       <li>ה<b>ממוצע</b> מראה כמה טוב אתם פותרים, וכך משווים בין חברים</li>
     </ul>
