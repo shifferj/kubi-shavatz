@@ -1908,9 +1908,11 @@ void main() {
     tone(f, 0, .5, .07); tone(f * 2, 0, .3, .035); tone(f * 3, .01, .18, .015); tone(f * 1.5, .07, .4, .04);
     reels(6 - j);
   });
-  const unlock = () => sound(() => {   // כל השם נעול: מפל מטבעות קצר, כמו זכייה
-    for (let i = 0; i < 14; i++) { const f = 440 * Math.pow(2, ([86, 90, 93, 98][i % 4] - 69) / 12); tone(f, i * .045, .22, .03); tone(f * 2.01, i * .045, .12, .012); }
-    noise(0, .5, .05, 9000);
+  const unlock = () => sound(() => {   // המילה שלמה: זכייה של מכונת מזל, בעדינות. פעמון שמתגלגל למעלה שלוש פעמים, ומטבעות שנופלים
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12), run = [86, 90, 93, 98];
+    for (let i = 0; i < 16; i++) { const f = hz(run[i % 4] + (i >> 2 === 3 ? 12 : 0)), at = i * .062, g = .034 * (1 - i / 26); tone(f, at, .26, g); tone(f * 2, at, .14, g * .4); tone(f * 3.01, at, .07, g * .18); }
+    for (let i = 0; i < 12; i++) { const at = .25 + i * .085 + Math.random() * .04; noise(at, .03, .05 * (1 - i / 16), 6500 + Math.random() * 3000); tone(3600 + Math.random() * 1800, at, .09, .012); }
+    tone(hz(98), 1.02, 1.3, .03); tone(hz(86), 1.02, 1.5, .022);
   });
   // גלגלים של מכונת מזל ברקע: תקתוק מהיר ורציף, שנחלש עם כל קוביה שננעלת
   let reelGain = null, reelSrc = null;
@@ -1937,10 +1939,20 @@ void main() {
   const TRACK_HIT = 6.4, track = new Audio("intro.mp3");
   track.preload = "auto";
   const want = () => Math.max(0, TRACK_HIT - PAN + elapsed());   // המקום בקטע שמתאים לרגע הזה בפתיח
-  const trackFade = { gain: { linearRampToValueAtTime() { let v = track.volume; const id = setInterval(() => { v -= .1; if (v <= 0) { track.pause(); clearInterval(id); } else track.volume = v; }, 50); } } };
+  // עוצמה: מעט מתחת למלאה, כניסה רכה, ודעיכה ארוכה בסוף במקום חיתוך
+  const LOUD = .68, FADE_AT = PAN + 1.5, FADE_LEN = 2.5;
+  let trackOn = 0, trackKill = 0, mixer = 0;
+  function level() {
+    const now = performance.now(), el = elapsed();
+    let v = LOUD * Math.min(1, (now - trackOn) / 250) * (1 - clamp((el - FADE_AT) / FADE_LEN, 0, 1));
+    if (trackKill) v *= 1 - clamp((now - trackKill) / 500, 0, 1);
+    try { track.volume = clamp(v, 0, 1); } catch (e) {}
+    if (v <= 0 && (trackKill || el > FADE_AT)) { track.pause(); clearInterval(mixer); }
+  }
+  const trackFade = { gain: { linearRampToValueAtTime() { trackKill = performance.now(); } } };
   function playTrack() {
-    track.currentTime = want(); track.volume = 0;
-    let v = 0; const id = setInterval(() => { v = Math.min(1, v + .2); track.volume = v; if (v >= 1) clearInterval(id); }, 50);
+    track.currentTime = want(); track.volume = 0; trackOn = performance.now();
+    clearInterval(mixer); mixer = setInterval(level, 40);
     track.addEventListener("playing", () => { if (Math.abs(track.currentTime - want()) > .15) track.currentTime = want(); }, { once: true });   // אם הקובץ התעכב בטעינה, מיישרים אותו לתמונה
     return track.play();
   }
@@ -1958,7 +1970,7 @@ void main() {
     const ctx = audio, t0 = ctx.currentTime + .06 - el, out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), send = ctx.createGain();
     const n = Math.floor(ctx.sampleRate * 3.4), buf = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4); }
-    rev.buffer = buf; send.gain.value = .65; out.gain.value = .8;
+    rev.buffer = buf; send.gain.value = .65; out.gain.value = .58;
     out.connect(comp); send.connect(rev).connect(comp); comp.connect(ctx.destination);
     band = out;
     const hz = m => 440 * Math.pow(2, (m - 69) / 12);
