@@ -2515,11 +2515,14 @@ const TZ_SONGS = [
     #tzCover.on { animation: tzPulse .5s ease-in-out infinite alternate; }
     @keyframes tzPulse { to { background: #e8503f; box-shadow: inset 0 0 18px #ffd36a; } }
     #tzBox.open #tzCover { display: none; }
-    #tzSheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: none; flex-direction: column; align-items: center; gap: 8px;
-               padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: #16342a; border-top: 2px solid #d8b36a; }
+    #tzSheet { flex: none; display: none; flex-direction: column; align-items: center; gap: 6px;
+               padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #16342a; border-top: 2px solid #d8b36a; }
+    #tzBravo { color: #f3e6c4; font-size: 16px; }
+    #tzNext { background: #c22b1d; border: 2px solid #ffb4a8; color: #fff; font-weight: 700; font-size: 19px; padding: 10px 34px; }
     #tzSheet.on { display: flex; }
     #tzCredit { color: #ffd36a; font-size: 19px; text-align: center; }
-    #tzBig { width: min(86vw, 320px); aspect-ratio: 16 / 9; }
+    #tzBig { width: min(72vw, 280px); aspect-ratio: 16 / 9; }
+    @media (max-height: 640px) { #tzBig { width: min(56vw, 220px); } }
     #tzSheet small { color: #f3e6c4; opacity: .8; font-size: 13px; }
   `;
   document.head.appendChild(css);
@@ -2534,8 +2537,17 @@ const TZ_SONGS = [
   document.body.appendChild(box);
   const sheet = document.createElement("div");
   sheet.id = "tzSheet";
-  sheet.innerHTML = '<b id="tzCredit"></b><div id="tzBig"></div><small>נגיעה בסרטון משמיעה את השיר כולו</small><div class="row"><button id="tzNext" type="button">חידה הבאה</button></div>';
-  document.body.appendChild(sheet);
+  sheet.innerHTML = '<span id="tzBravo"></span><b id="tzCredit"></b><div id="tzBig"></div><small>נגיעה בסרטון משמיעה את השיר כולו</small><div class="row"><button id="tzNext" type="button">חידה הבאה</button></div>';
+  document.querySelector("footer").after(sheet);   // בתוך הדף ולא מעליו: הקוביות מצטמצמות למקום שנשאר, ושום דבר לא מוסתר
+  const footer = document.querySelector("footer");
+  function sheetOn(on) {
+    sheet.classList.toggle("on", on); box.classList.toggle("open", on);
+    footer.style.display = on ? "none" : "";
+    slot.style.display = on ? "none" : "";
+    resize(); place();
+    requestAnimationFrame(() => { resize(); place(); });
+  }
+  function noCaptions() { try { player.unloadModule("captions"); player.setOption("captions", "track", {}); } catch (e) {} }
   const cover = $("tzCover");
 
   let player = null, ready = false;
@@ -2565,8 +2577,7 @@ const TZ_SONGS = [
     cur = shown ? META[shown.text + "|" + shown.clue] || null : null;
     plays = 0; ended = false; dead = false; wantClip = false; pass = false;
     cover.classList.remove("on", "pass");
-    sheet.classList.remove("on"); box.classList.remove("open");
-    slot.style.visibility = "";
+    if (sheet.classList.contains("on")) sheetOn(false);
     note();
     if (cur && ready) player.cueVideoById({ videoId: cur.id, startSeconds: cur.start });
   }
@@ -2599,6 +2610,7 @@ const TZ_SONGS = [
     if (plays === 1) seconds = 0;                       // השעון מתחיל מההשמעה הראשונה
     if (plays > FREE && !won && !scored) fine(COST);
     cover.classList.add("on");
+    noCaptions();
     clipT = setTimeout(stopClip, CLIP);
     note();
   }
@@ -2614,15 +2626,15 @@ const TZ_SONGS = [
     cover.classList.remove("on", "pass");
     try { player.pauseVideo(); if (plays) player.seekTo(cur.start, true); } catch (e) {}   // בלי השמעה קודמת, קפיצה הייתה מתחילה לנגן לבד
     $("tzCredit").textContent = cur.song + " · " + cur.artist + " · " + cur.year;
-    sheet.classList.add("on"); box.classList.add("open");
-    slot.style.visibility = "hidden";   // הרמקול וההערה שלו נעלמים, הנגן עובר למטה
-    place();
+    $("tzBravo").textContent = scored ? "כל הכבוד!" : "התשובה על הקוביות";
+    noCaptions();
+    sheetOn(true);
   }
   $("tzNext").onclick = () => {
     $("tzNext").blur();
     if (busy()) return;
     try { player.stopVideo(); } catch (e) {}
-    sheet.classList.remove("on"); box.classList.remove("open");
+    sheetOn(false);
     spinNew("left");
   };
 
