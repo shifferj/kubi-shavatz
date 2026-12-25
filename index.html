@@ -1683,6 +1683,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     wasOn = on;
     if (!on) return setTimeout(frame, 60);
     if (innerWidth !== seenW || innerHeight !== seenH) fit();
+    if (u < 1) return setTimeout(frame, 200);   // דף שנטען ברקע בלי גודל: מחכים, במקום להיתקע על שגיאה
     const t = (now - start) / 1000;
     pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     pen.clearRect(0, 0, W, H);
@@ -1718,16 +1719,16 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   body.felt #cats.on h2 { animation-delay: .1s; }
   body.felt #cats.on #catsTip { animation-delay: .22s; }
   body.felt #cats.cruise { overflow: hidden; }
-  body.felt #cats.cruise > :not(#feltView) { transform: translateY(var(--pan, 0px)); }
+  body.felt #cats button[data-c], body.felt #cats #go { filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); will-change: translate, opacity; }
   body.felt #cats.on button[data-c]:nth-of-type(1) { animation-delay: .36s, 1.6s; }
   body.felt #cats.on button[data-c]:nth-of-type(2) { animation-delay: .52s, 1.8s; }
   body.felt #cats.on button[data-c]:nth-of-type(3) { animation-delay: .68s, 2s; }
   body.felt #cats.on button[data-c]:nth-of-type(4) { animation-delay: .84s, 2.2s; }
   body.felt #cats.on #go { animation-delay: 1.02s, 2.4s; }
-  @keyframes floatIn { from { opacity: 0; translate: 0 54px; scale: 1.07; filter: drop-shadow(22px 56px 24px rgba(0,0,0,0)); } 55% { opacity: 1; } to { opacity: 1; translate: 0 0; scale: 1; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } }
-  @keyframes floatBob { 0%, 100% { translate: 0 0; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } 50% { translate: 0 -5px; filter: drop-shadow(13px 31px 16px rgba(0,0,0,.5)); } }
+  @keyframes floatIn { from { opacity: 0; translate: 0 54px; scale: 1.07; } 55% { opacity: 1; } to { opacity: 1; translate: 0 0; scale: 1; } }
+  @keyframes floatBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
   #feltNote { position: fixed; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 13; text-align: center; color: rgba(247,233,196,.6); font: 600 14px Arial, sans-serif; pointer-events: none; }
-  @media (prefers-reduced-motion: reduce) { body.felt #cats.on button[data-c], body.felt #cats.on #go { animation: none !important; filter: drop-shadow(10px 24px 12px rgba(0,0,0,.62)); } }
+  @media (prefers-reduced-motion: reduce) { body.felt #cats.on button[data-c], body.felt #cats.on #go { animation: none !important; } }
 </style>
 <script>
 "use strict";
@@ -1899,14 +1900,52 @@ void main() {
     return { m: mul(turn(r.side, 90 * r.dir * (e - 1)), m), left: full + 1 - e };
   }
   const sound = fn => { try { if (audio && audio.state === "running") fn(); } catch (e) {} };
-  const tick = j => sound(() => { noise(0, .007, .05, 4200 + j * 260); tone(1700 + j * 110, 0, .016, .012); });
-  const clack = () => sound(() => { latch(0); tone(95, 0, .14, .2); noise(0, .02, .22, 2200); buzz(8); });
-  const unlock = () => sound(() => { noise(0, .035, .4, 1500); tone(62, 0, .35, .3); tone(124, 0, .22, .14); noise(.13, .02, .26, 3200); tone(210, .13, .12, .1); tone(1320, .2, 1.1, .025); tone(1976, .2, .9, .012); });
+  const tick = j => sound(() => { noise(0, .006, .03, 4200 + j * 260); });
+  const WIN = [74, 76, 78, 81, 83, 86, 90];   // כל נעילה מצלצלת צליל גבוה יותר, בסולם של המוזיקה
+  const clack = j => sound(() => {
+    latch(0); noise(0, .02, .12, 2200); buzz(8);
+    const f = 440 * Math.pow(2, (WIN[j] - 69) / 12);
+    tone(f, 0, .5, .07); tone(f * 2, 0, .3, .035); tone(f * 3, .01, .18, .015); tone(f * 1.5, .07, .4, .04);
+    reels(6 - j);
+  });
+  const unlock = () => sound(() => {   // כל השם נעול: מפל מטבעות קצר, כמו זכייה
+    for (let i = 0; i < 14; i++) { const f = 440 * Math.pow(2, ([86, 90, 93, 98][i % 4] - 69) / 12); tone(f, i * .045, .22, .03); tone(f * 2.01, i * .045, .12, .012); }
+    noise(0, .5, .05, 9000);
+  });
+  // גלגלים של מכונת מזל ברקע: תקתוק מהיר ורציף, שנחלש עם כל קוביה שננעלת
+  let reelGain = null, reelSrc = null;
+  function reels(left) {
+    if (!audio) return;
+    try {
+      if (!reelSrc) {
+        const ctx = audio, len = ctx.sampleRate, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), per = Math.floor(len / 22);
+        for (let i = 0; i < len; i++) { const k = i % per; d[i] = (Math.random() * 2 - 1) * Math.exp(-k / (per * .09)) * (.6 + .4 * ((i / per | 0) % 3 === 0)); }
+        const f = ctx.createBiquadFilter(), hum = ctx.createOscillator(), hg = ctx.createGain();
+        reelSrc = ctx.createBufferSource(); reelGain = ctx.createGain();
+        reelSrc.buffer = buf; reelSrc.loop = true; f.type = "bandpass"; f.frequency.value = 2600; f.Q.value = .9;
+        hum.type = "triangle"; hum.frequency.value = 92; hg.gain.value = .5;
+        reelGain.gain.value = 0;
+        reelSrc.connect(f).connect(reelGain); hum.connect(hg).connect(reelGain); reelGain.connect(ctx.destination);
+        reelSrc.start(); hum.start(); reelSrc.onended = () => { try { hum.stop(); } catch (e) {} };
+      }
+      reelGain.gain.cancelScheduledValues(audio.currentTime);
+      reelGain.gain.linearRampToValueAtTime(.085 * left / 7, audio.currentTime + .12);
+      if (!left) { reelSrc.stop(audio.currentTime + .3); }
+    } catch (e) {}
+  }
+  // הקטע המוקלט: מתחיל מעט אחרי תחילתו, כדי שהמכה הגדולה שלו תיפול בדיוק כשהמילה נשלמת
+  const TRACK_HIT = 6.4, track = new Audio("intro.mp3");
+  track.preload = "auto";
 
   // מוזיקה זמנית, עד שיגיע קטע מוקלט: מתח קולנועי עם התחלה, התפתחות וסוף. המכה הגדולה נופלת כשהמילה נשלמת
   let band = null;
   function music() {
     if (!audio || band) return;
+    if (track.readyState >= 3) {   // יש קטע מוקלט מוכן: מנגנים אותו, והמוזיקה המסונתזת נשארת רק כגיבוי
+      band = { gain: { linearRampToValueAtTime() { let v = track.volume; const id = setInterval(() => { v -= .1; if (v <= 0) { track.pause(); clearInterval(id); } else track.volume = v; }, 50); } } };
+      try { track.currentTime = Math.max(0, TRACK_HIT - PAN); track.volume = 0; let v = 0; const id = setInterval(() => { v = Math.min(1, v + .2); track.volume = v; if (v >= 1) clearInterval(id); }, 50); track.play().catch(() => {}); } catch (e) {}
+      return;
+    }
     const ctx = audio, t0 = ctx.currentTime + .06, out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), send = ctx.createGain();
     const n = Math.floor(ctx.sampleRate * 3.4), buf = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4); }
@@ -1967,7 +2006,7 @@ void main() {
   function fit(sharp) {
     w = innerWidth; h = innerHeight;
     const dpr = window.devicePixelRatio || 1;
-    ratio = sharp ? Math.min(Math.max(2, dpr * 1.5), Math.sqrt(5e6 / (w * h))) : Math.max(.45, Math.min(dpr, Math.sqrt(1.3e6 / (w * h))) * scale);
+    ratio = sharp ? Math.min(Math.max(2, dpr * 1.5), Math.sqrt(3.2e6 / (w * h))) : Math.max(.45, Math.min(dpr, Math.sqrt(1.3e6 / (w * h))) * scale);
     cv.width = Math.round(w * ratio); cv.height = Math.round(h * ratio);
     gl.viewport(0, 0, cv.width, cv.height);
     f = 1.5 * Math.min(w, h * 1.5);   // עדשה ארוכה: תקריב, ומעט עיוות במבט מלמעלה
@@ -1985,7 +2024,8 @@ void main() {
     const push = 1.07 - .07 * sm((t - 2) / (PAN + .6 - 2)), full = 1.5 + f / wide * push, low = 1.5 + f / last, top = full + (low - full) * pan;
     const sway = .09 * e * (1 - pan);
     const pos = [7.6 * (1 - e) + sway * Math.sin(idle * .9), 1.25 + bob + (top - 1.25) * e * e, 1.9 * (1 - e) + sway * Math.cos(idle * .7)], look = [3.6 * (1 - e), 1, 0];
-    home.style.setProperty("--pan", ((h / 2 - spot.y) * (1 - pan)).toFixed(1) + "px");   // התפריט נע יחד עם השולחן
+    const shift = pan < 1 && opened ? "translateY(" + ((h / 2 - spot.y) * (1 - pan)).toFixed(1) + "px)" : "";   // התפריט נע יחד עם השולחן
+    if (shift !== lastShift) { lastShift = shift; for (const el of home.children) if (el !== cv) el.style.transform = shift; }
     const F = norm(sub(look, pos)), R = norm(cross(F, norm(mix([0, 1, 0], [0, 0, -1], e * Math.sqrt(e))))), Up = cross(R, F);
     const pcx = w / 2 + (spot.x - w / 2) * pan, pcy = h / 2 + (spot.y - h / 2) * pan;
     gl.uniform2f(U.uCenter, pcx * ratio, (h - pcy) * ratio); gl.uniform2f(U.uRes, cv.width, cv.height);
@@ -1993,15 +2033,16 @@ void main() {
     gl.uniform3fv(U.uCam, pos); gl.uniform3fv(U.uR, R); gl.uniform3fv(U.uU, Up); gl.uniform3fv(U.uF, F);
     gl.uniformMatrix3fv(U.uRot, false, poses.flatMap(p => [0, 1, 2].flatMap(c => [p.m[0][c], p.m[1][c], p.m[2][c]])));
     gl.uniform1f(U.uPitch, PITCH + (CLOSE - PITCH) * pan);
-    gl.uniform1fv(U.uLift, NAME.map((_, j) => 1 + .035 * Math.sin(idle * 1.6 + j * 1.3)));   // הקוביות מרחפות מעל הלבד
+    gl.uniform1fv(U.uLift, NAME.map((_, j) => 1 + .035 * (1 - pan) * Math.sin(idle * 1.6 + j * 1.3)));   // הקוביות מרחפות מעל הלבד, ונרגעות בסוף כדי שהתמונה הסופית לא תקפוץ
     gl.uniform1fv(U.uGlint, NAME.map((_, j) => { const a = (t - LOCK[j]) / .55, b = (t - THUNK - j * .05) / .5; return a > 0 && a < 1 ? a : b > 0 && b < 1 ? b : -1; }));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  const rest = () => { if (!still) return; if (home.classList.contains("cruise")) home.classList.remove("cruise"); fit(true); draw(99, 99); };   // אחרי הפתיח: תמונה אחת חדה, בלי לצייר שוב ושוב
+  const rest = () => { if (!still) return; fit(true); draw(99, 99); };   // אחרי הפתיח: תמונה אחת חדה, בלי לצייר שוב ושוב
+  let lastShift = "";
   function go() {
     if (started) return;
     started = true; t0 = performance.now(); note.textContent = "נגיעה מדלגת";
-    try { music(); } catch (e) {}
+    try { music(); reels(7); } catch (e) {}
   }
   function open() {   // מסך הבית נפתח מעל אותה תמונה
     if (opened) return;
@@ -2012,12 +2053,13 @@ void main() {
   function tap(e) {
     e.preventDefault(); e.stopPropagation();
     if (!started) { wake(); return go(); }
-    if (!skipAt) { skipAt = performance.now(); try { if (band) band.gain.linearRampToValueAtTime(0, audio.currentTime + .5); } catch (e) {} }
+    if (!skipAt) { skipAt = performance.now(); try { if (band) band.gain.linearRampToValueAtTime(0, audio.currentTime + .5); } catch (e) {} reels(0); }
   }
   home.addEventListener("pointerdown", tap, true);
   addEventListener("resize", () => { if (still) rest(); else fit(false); });
   home.addEventListener("scroll", rest);
-  new MutationObserver(() => { if (home.classList.contains("on")) rest(); }).observe(home, { attributes: true, attributeFilter: ["class"] });
+  let homeOn = true;   // מציירים תמונה חדה רק כשחוזרים למסך הבית מחידה, ולא בכל שינוי קטן בו
+  new MutationObserver(() => { const on = home.classList.contains("on"); if (on && !homeOn) rest(); homeOn = on; }).observe(home, { attributes: true, attributeFilter: ["class"] });
   fit(false);
   window.kubiSafe = { draw, fit, at: t => { fit(true); draw(t, 99); } };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { open(); still = true; return rest(); }
@@ -2027,7 +2069,7 @@ void main() {
     const now = performance.now(), idle = (now - born) / 1000, gap = now - lastFrame;
     lastFrame = now;
     // מכשיר שלא עומד בקצב: מורידים מעט את החדות בזמן התנועה, כדי שהיא תישאר חלקה. התמונה הסופית תמיד חדה
-    if (gap > 30 && gap < 400) { if (++slow > 6 && scale > .5) { scale *= .8; slow = 0; fit(false); } } else slow = Math.max(0, slow - 1);
+    if (gap > 30 && gap < 400 && started && now - t0 < CAM * 1000) { if (++slow > 6 && scale > .5) { scale *= .8; slow = 0; fit(false); } } else slow = Math.max(0, slow - 1);
     let t = started ? (now - t0) / 1000 : 0;
     if (skipAt) t = Math.max(t, OPEN + (now - skipAt) / 1000);
     const poses = NAME.map((_, j) => poseAt(j, t));
@@ -2035,11 +2077,14 @@ void main() {
       const s = state[j], step = Math.floor(p.left * 3);
       if (started && s.step >= 0 && step !== s.step && p.left) tick(j);
       s.step = step;
-      if (!p.left && !s.done) { s.done = true; if (!skipAt) clack(); }
+      if (!p.left && !s.done) { s.done = true; if (!skipAt) clack(j); }
     });
     if (t >= THUNK && !thunk) { thunk = true; unlock(); }
     if (t >= OPEN) open();
-    if (t >= END) { still = true; return rest(); }
+    if (t >= END) {   // התמונה האחרונה באותה חדות של התנועה, והחדה מגיעה רק אחרי שהאריחים נרגעו, כדי שלא תהיה עצירה באמצע
+      draw(END, idle, poses); still = true; home.classList.remove("cruise");
+      return;   // בלי ציור נוסף בסוף: החלפה לתמונה חדה יותר נראתה כמו תקיעה באותיות
+    }
     draw(t, idle, poses);
     let fired = false;
     const run = () => { if (!fired) { fired = true; frame(); } };
