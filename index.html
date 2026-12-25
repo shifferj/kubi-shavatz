@@ -1877,7 +1877,7 @@ void main() {
   document.body.classList.add("felt");
   const box = $("intro"); if (box) box.remove();
   home.classList.add("seed", "on");
-  const note = document.createElement("small"); note.id = "feltNote"; note.textContent = "געו כדי לפתוח"; document.body.append(note);
+  const note = document.createElement("small"); note.id = "feltNote"; note.textContent = "געו לשמוע מוזיקה"; document.body.append(note);
 
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -1936,17 +1936,26 @@ void main() {
   // הקטע המוקלט: מתחיל מעט אחרי תחילתו, כדי שהמכה הגדולה שלו תיפול בדיוק כשהמילה נשלמת
   const TRACK_HIT = 6.4, track = new Audio("intro.mp3");
   track.preload = "auto";
+  const want = () => Math.max(0, TRACK_HIT - PAN + elapsed());   // המקום בקטע שמתאים לרגע הזה בפתיח
+  const trackFade = { gain: { linearRampToValueAtTime() { let v = track.volume; const id = setInterval(() => { v -= .1; if (v <= 0) { track.pause(); clearInterval(id); } else track.volume = v; }, 50); } } };
+  function playTrack() {
+    track.currentTime = want(); track.volume = 0;
+    let v = 0; const id = setInterval(() => { v = Math.min(1, v + .2); track.volume = v; if (v >= 1) clearInterval(id); }, 50);
+    track.addEventListener("playing", () => { if (Math.abs(track.currentTime - want()) > .15) track.currentTime = want(); }, { once: true });   // אם הקובץ התעכב בטעינה, מיישרים אותו לתמונה
+    return track.play();
+  }
 
   // מוזיקה זמנית, עד שיגיע קטע מוקלט: מתח קולנועי עם התחלה, התפתחות וסוף. המכה הגדולה נופלת כשהמילה נשלמת
   let band = null;
-  function music() {
+  function music(el) {
     if (!audio || band) return;
-    if (track.readyState >= 3) {   // יש קטע מוקלט מוכן: מנגנים אותו, והמוזיקה המסונתזת נשארת רק כגיבוי
-      band = { gain: { linearRampToValueAtTime() { let v = track.volume; const id = setInterval(() => { v -= .1; if (v <= 0) { track.pause(); clearInterval(id); } else track.volume = v; }, 50); } } };
-      try { track.currentTime = Math.max(0, TRACK_HIT - PAN); track.volume = 0; let v = 0; const id = setInterval(() => { v = Math.min(1, v + .2); track.volume = v; if (v >= 1) clearInterval(id); }, 50); track.play().catch(() => {}); } catch (e) {}
+    if (!track.failed) {   // הקטע המוקלט. אם הוא לא מתנגן, עוברים למוזיקה המובנית
+      band = trackFade;
+      try { playTrack().catch(() => { track.failed = true; band = null; try { music(elapsed()); } catch (e) {} }); } catch (e) {}
       return;
     }
-    const ctx = audio, t0 = ctx.currentTime + .06, out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), send = ctx.createGain();
+    if (el > .6) return;   // המוזיקה המובנית לא יודעת להצטרף באמצע
+    const ctx = audio, t0 = ctx.currentTime + .06 - el, out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), send = ctx.createGain();
     const n = Math.floor(ctx.sampleRate * 3.4), buf = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.4); }
     rev.buffer = buf; send.gain.value = .65; out.gain.value = .8;
@@ -2039,23 +2048,31 @@ void main() {
   }
   const rest = () => { if (!still) return; fit(true); draw(99, 99); };   // אחרי הפתיח: תמונה אחת חדה, בלי לצייר שוב ושוב
   let lastShift = "";
-  function go() {
+  let soundOn = false;
+  const elapsed = () => started ? (performance.now() - t0) / 1000 : 0;
+  function sing() {   // מפעיל את הצליל מהנקודה שבה הפתיח נמצא עכשיו
+    if (soundOn) return;
+    soundOn = true; note.textContent = "נגיעה מדלגת";
+    const el = elapsed();
+    try { music(el); const left = LOCK.filter(x => x > el).length; if (left) reels(left); } catch (e) {}
+  }
+  function go() {   // הפתיח מתחיל מיד כשהדף עולה. אם הדפדפן מרשה צליל בלי נגיעה, הוא מתחיל איתו
     if (started) return;
-    started = true; t0 = performance.now(); note.textContent = "נגיעה מדלגת";
-    try { music(); reels(7); } catch (e) {}
+    started = true; t0 = performance.now();
+    try { playTrack().then(() => { if (soundOn) return; soundOn = true; band = trackFade; note.textContent = "נגיעה מדלגת"; try { wake(); reels(LOCK.filter(x => x > elapsed()).length); } catch (e) {} }, () => {}); } catch (e) {}
   }
   function open() {   // מסך הבית נפתח מעל אותה תמונה
     if (opened) return;
     opened = true; note.remove();
     home.classList.remove("seed", "calm"); home.classList.add("cruise");
-    home.removeEventListener("pointerdown", tap, true);
+    home.removeEventListener("click", tap, true);
   }
-  function tap(e) {
+  function tap(e) {   // נגיעה ראשונה מדליקה את הצליל (הדפדפן חוסם אותו עד אז), והבאה מדלגת
     e.preventDefault(); e.stopPropagation();
-    if (!started) { wake(); return go(); }
+    if (!soundOn && elapsed() < PAN + 1) { try { wake(); } catch (e) {} return sing(); }
     if (!skipAt) { skipAt = performance.now(); try { if (band) band.gain.linearRampToValueAtTime(0, audio.currentTime + .5); } catch (e) {} reels(0); }
   }
-  home.addEventListener("pointerdown", tap, true);
+  home.addEventListener("click", tap, true);   // click ולא pointerdown: בטלפון הדפדפן מרשה צליל רק כשהאצבע עוזבת את המסך
   addEventListener("resize", () => { if (still) rest(); else fit(false); });
   home.addEventListener("scroll", rest);
   let homeOn = true;   // מציירים תמונה חדה רק כשחוזרים למסך הבית מחידה, ולא בכל שינוי קטן בו
@@ -2063,7 +2080,7 @@ void main() {
   fit(false);
   window.kubiSafe = { draw, fit, at: t => { fit(true); draw(t, 99); } };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { open(); still = true; return rest(); }
-  setTimeout(go, 2600);   // בלי נגיעה הפתיח מתחיל לבד, אבל הדפדפן לא מרשה צליל לפני נגיעה
+  go();
 
   (function frame() {
     const now = performance.now(), idle = (now - born) / 1000, gap = now - lastFrame;
