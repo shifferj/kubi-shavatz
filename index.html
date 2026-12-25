@@ -1832,8 +1832,12 @@ void main() {
     vec3 cloth = vec3(.03, .285, .135) * (1. + (grain - .5) * .5 + (coarse - .5) * .22 + nap * .14);
     vec2 pp = p.xz * vec2(.085, .065);
     float pool = mix(.5, 1., exp(-dot(pp, pp)));
-    float contact = .5 + .5 * clamp(cubes(p + vec3(0., .02, 0.)) / .9, 0., 1.);
-    col = cloth * (.3 + .88 * shadow(p + vec3(0., .003, 0.))) * pool * contact;
+    float contact = 1., sh = 1.;
+    if (abs(p.x) < 5.7 && p.z > -2.1 && p.z < 1.6) {   // צל מחשבים רק ליד הקוביות. רוב השולחן רחוק מהן, וזה חוסך את רוב העבודה
+      contact = .5 + .5 * clamp(cubes(p + vec3(0., .02, 0.)) / .9, 0., 1.);
+      sh = shadow(p + vec3(0., .003, 0.));
+    }
+    col = cloth * (.3 + .88 * sh) * pool * contact;
     col *= 1. - .9 * smoothstep(11., 34., length(p.xz));
     col = mix(col, DARK, smoothstep(-.1, -.02, rd.y));
   }
@@ -1886,7 +1890,7 @@ void main() {
   const PACE = [.42, .5, .36, .56, .4, .48, .34];
   const LOCK = NAME.map((_, j) => 2 + j * .42), CAM = 3.3, THUNK = 4.5, PAN = 4.55, PANLEN = 1.9, OPEN = PAN, END = PAN + PANLEN + .1;
   const state = NAME.map(() => ({ step: -1, done: false }));
-  let w = 0, h = 0, ratio = 1, f = 1, spot = null, started = false, opened = false, thunk = false, still = false, t0 = 0, skipAt = 0, scale = 1, slow = 0, lastFrame = 0;
+  let w = 0, h = 0, ratio = 1, f = 1, spot = null, started = false, opened = false, thunk = false, still = false, t0 = 0, skipAt = 0, scale = 1, pace = 0, lastFit = 0, lastFrame = 0;
   const born = performance.now();
   const turn = (side, deg) => { if (!side) return rotation("X", deg); const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
   const roll = (j, n) => { const r = Math.sin(j * 12.9898 + n * 78.233) * 43758.5453, x = r - Math.floor(r); return { side: x < .45, dir: x * 7 % 1 < .5 ? 1 : -1 }; };
@@ -2024,10 +2028,12 @@ void main() {
     bell(86, HIT + 1.6, .06, 2.8);
     tn({ m: 38, t: HIT + 2.2, d: 2.6, g: .12, type: "triangle", cut: 1200, wet: .7 }); tn({ m: 50, t: HIT + 2.2, d: 2.2, g: .06, type: "triangle", cut: 1600, wet: .7 });
   }
+  // כמה נקודות מציירים בכל תמונה בזמן התנועה. במחשב המסך גדול והכרטיס לרוב חלש יותר מבטלפון חדש, אז שם פחות
+  const BUDGET = matchMedia("(pointer: coarse)").matches ? 1.1e6 : .8e6;
   function fit(sharp) {
     w = innerWidth; h = innerHeight;
     const dpr = window.devicePixelRatio || 1;
-    ratio = sharp ? Math.min(Math.max(2, dpr * 1.5), Math.sqrt(3.2e6 / (w * h))) : Math.max(.45, Math.min(dpr, Math.sqrt(1.3e6 / (w * h))) * scale);
+    ratio = sharp ? Math.min(Math.max(2, dpr * 1.5), Math.sqrt(3.2e6 / (w * h))) : Math.max(.45, Math.min(dpr, Math.sqrt(BUDGET / (w * h))) * scale);
     cv.width = Math.round(w * ratio); cv.height = Math.round(h * ratio);
     gl.viewport(0, 0, cv.width, cv.height);
     f = 1.5 * Math.min(w, h * 1.5);   // עדשה ארוכה: תקריב, ומעט עיוות במבט מלמעלה
@@ -2098,7 +2104,8 @@ void main() {
     const now = performance.now(), idle = (now - born) / 1000, gap = now - lastFrame;
     lastFrame = now;
     // מכשיר שלא עומד בקצב: מורידים מעט את החדות בזמן התנועה, כדי שהיא תישאר חלקה. התמונה הסופית תמיד חדה
-    if (gap > 30 && gap < 400 && started && now - t0 < CAM * 1000) { if (++slow > 6 && scale > .5) { scale *= .8; slow = 0; fit(false); } } else slow = Math.max(0, slow - 1);
+    if (gap < 400) pace = pace ? pace * .8 + gap * .2 : gap;   // כמה זמן לוקחת תמונה, בממוצע
+    if (pace > 19.5 && scale > .45 && now - lastFit > 350 && started && now - t0 < PAN * 1000) { scale *= .82; lastFit = now; pace = 0; fit(false); }
     let t = started ? (now - t0) / 1000 : 0;
     if (skipAt) t = Math.max(t, OPEN + (now - skipAt) / 1000);
     const poses = NAME.map((_, j) => poseAt(j, t));
