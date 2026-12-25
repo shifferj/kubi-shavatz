@@ -2576,17 +2576,20 @@ const TZ_SONGS = [
     player.playVideo();
     clearTimeout(dogT);
     // אם הדפדפן לא מרשה להתחיל מהכפתור שלנו, הנגיעה הבאה עוברת ישר אל הנגן
-    dogT = setTimeout(() => {
-      if (clipT || ended) return;
-      wantClip = false; pass = true; cover.classList.add("pass");
-      say("געו שוב ברמקול כדי לשמוע");
-    }, 2000);
+    dogT = setTimeout(blocked, 2500);
+  }
+  function blocked() {
+    if (clipT || ended) return;
+    wantClip = false; pass = true; cover.classList.add("pass");
+    say("געו שוב ברמקול כדי לשמוע");
   }
   cover.addEventListener("pointerdown", e => e.stopPropagation());
   cover.onclick = () => { cover.blur(); press(); };
 
   function onState(e) {
     if (ended || !cur) return;
+    // הסרטון נטען: זו לא חסימה, רק המתנה. נותנים לו עוד זמן
+    if (e.data === YT.PlayerState.BUFFERING && wantClip) { clearTimeout(dogT); dogT = setTimeout(blocked, 9000); return; }
     if (e.data !== YT.PlayerState.PLAYING || clipT) return;
     if (!wantClip && !pass) { player.pauseVideo(); return; }
     clearTimeout(dogT);
