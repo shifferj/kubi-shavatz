@@ -1347,6 +1347,7 @@ if (document.fonts) document.fonts.ready.then(() => {
   <div id="logo" aria-label="קובישבץ"><canvas id="logoView"></canvas></div>
   <h2>מה משחקים?</h2>
   <p id="catsTip">סמנו את מה שאוהבים. אפשר כמה יחד, והמשחק ישלב ביניהם</p>
+  <div id="tutWrap"><button id="tutBtn" type="button">▶ סרטון הדרכה · דקה אחת</button><button id="tutX" type="button" aria-label="לסגור את כפתור סרטון ההדרכה">✕</button></div>
   <button data-c="מילה אחת" data-i="א"><b>תשבץ של מילה אחת</b><span>הגדרה, ומילה אחת בקוביות</span></button>
   <button data-c="ביטויים" data-i="ב"><b>תשבץ של ביטויים</b><span>ביטויים, ברכות ופתגמים בשלוש רמות</span></button>
   <button data-c="קפד ראשו" data-i="ק"><b>חידון קפד ראשו</b><span>האות הראשונה נופלת ונולדת מילה חדשה</span></button>
@@ -1386,6 +1387,43 @@ $("go").onclick = () => {
 markTiles();
 $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles(); $("cats").classList.add("on"); };
 </script>
+<div id="tut" role="dialog" aria-label="סרטון הדרכה">
+  <video id="tutVid" controls playsinline preload="none" src="tutorial_video/kubishbetz_tutorial.mp4"></video>
+  <button id="tutClose" type="button">✕ סגירה</button>
+</div>
+<style>
+  /* כפתור אדום לסרטון ההדרכה: רק למי שעוד לא שיחק. נעלם אחרי איקס או אחרי התחלת משחק */
+  #tutWrap { position: relative; display: none; width: min(70vw, 280px); }
+  #cats #tutBtn::before, #cats #tutX::before, #cats #tutBtn::after, #cats #tutX::after { content: none; display: none; }
+  #tutWrap.on { display: block; }
+  #tutWrap.used { visibility: hidden; }
+  #cats #tutBtn { display: block; width: 100%; min-height: 0; margin: 0; padding: 9px 34px 9px 12px; font: 700 18px Arial, sans-serif; text-align: center; border: 0; border-radius: 14px;
+                  background: linear-gradient(180deg, #c92a1b 0%, #9d170c 100%); color: #fff3df; box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -4px 0 rgba(0,0,0,.35), 0 5px 10px rgba(0,0,0,.45); }
+  #cats #tutX { display: block; position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; font: 700 14px Arial, sans-serif; line-height: 26px; text-align: center;
+                border: 0; border-radius: 50%; background: rgba(0,0,0,.3); color: #fff3df; box-shadow: none; }
+  @media (max-height: 500px) { #tutWrap { width: 240px; margin: 0 calc((100% - 240px) / 2); } #cats #tutBtn { padding: 4px 34px 4px 12px; font-size: 15px; } #cats #tutX { width: 22px; height: 22px; line-height: 22px; } }
+  #tut { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(5,14,10,.92); }
+  #tut.on { display: flex; }
+  #tutVid { max-width: 94vw; max-height: calc(100% - 70px); border-radius: 14px; background: #000; }
+  #tut #tutClose { padding: 8px 22px; font: 700 17px Arial, sans-serif; }
+  #rules #rulesVideo { margin-bottom: 8px; padding: 6px 16px; font-size: 16px; }
+</style>
+<script>
+  { const wrap = document.getElementById("tutWrap"), box = document.getElementById("tut"), vid = document.getElementById("tutVid");
+    const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    // מי שכבר התחיל משחק פעם (נשמרה בחירת משחקים) או סגר באיקס, לא רואה את הכפתור האדום. הסרטון נשאר בדף "איך משחקים"
+    if (get("kubi-tut-off") !== "1" && get("kubi-cats") === null) wrap.classList.add("on");
+    const open = () => { box.classList.add("on"); vid.currentTime = 0; const p = vid.play(); if (p && p.catch) p.catch(() => {}); };
+    const close = () => { vid.pause(); box.classList.remove("on"); };
+    document.getElementById("tutBtn").onclick = open;
+    document.getElementById("tutX").onclick = () => { wrap.classList.remove("on"); try { localStorage.setItem("kubi-tut-off", "1"); } catch (e) {} };
+    document.getElementById("tutClose").onclick = close;
+    box.onclick = e => { if (e.target === box) close(); };
+    vid.onended = close;
+    // בחירת משחק מעלימה את הכפתור בלי להזיז את הלוחות מתחת לאצבע
+    document.getElementById("cats").addEventListener("click", e => { if (e.target.closest("button[data-c], #go")) wrap.classList.add("used"); });
+    window.openTutorial = open; }
+</script>
 <button id="rulesBtn" aria-label="איך משחקים">?</button>
 <div id="rules">
   <div class="card">
@@ -1407,6 +1445,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     <p><b>ניקוד:</b> מתחילים ב־100 ויורדת נקודה בכל שנייה. רמז מוריד 10, טעות מורידה 20. מה שנשאר נוסף לסך הכול. הממוצע לחידה הוא המספר להשוואה בין חברים</p>
     <p><b>מה משותף:</b> נגיעה בתמונות מגלה את הצירופים עם מילה חסרה, בלי להוריד נקודות</p>
     <p><b>קפד ראשו:</b> פותרים את המילה לפי שתי ההגדרות. האות הראשונה נופלת ונשארת מילה חדשה</p>
+    <button id="rulesVideo" type="button">▶ סרטון הדרכה</button>
     <button id="rulesClose">הבנתי</button>
     <button id="rulesHide" type="button">להסתיר את סימן השאלה</button>
   </div>
@@ -1437,6 +1476,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     mark(off);
     hide.onclick = () => { off = !off; mark(off); try { localStorage.setItem("kubi-help-off", off ? "1" : "0"); } catch (e) {} set(false); };
     document.getElementById("rulesHome").onclick = () => set(true);
+    document.getElementById("rulesVideo").onclick = () => { set(false); window.openTutorial(); };
     document.getElementById("rulesBtn").onclick = () => set(true);
     box.onclick = e => { if (e.target === box || e.target.id === "rulesClose") set(false); }; }
 </script>
@@ -1874,6 +1914,7 @@ void main() {
     vec3 base = vec3(.925, .865, .705) * (.965 + .05 * lines);
     base = mix(base, vec3(.85, .75, .54), blotch * .28);
     base = mix(base, vec3(.76, .62, .40), smoothstep(.27, .5, rim) * .5);
+    base *= vec3(.815, .83, .79);
     float ndl = dot(n, L), wrap = clamp((ndl + .4) / 1.4, 0., 1.);
     float sh = ndl > 0. ? shadow(p + n * .012, L) : 0.;
     float ao = (.62 + .38 * smoothstep(.3, 1.3, p.y)) * (.55 + .45 * clamp(cubes(p + n * .1) / .1, 0., 1.));
@@ -2239,7 +2280,7 @@ void main() {
 <style id="porcelain">
   /* שפה אחת לכל המסכים: אריחי חרסינה כמו הקוביות. בולט = אפשר ללחוץ, שקוע = נבחר או מקום לכתוב */
   :root {
-    --ivory-glaze: linear-gradient(180deg, #fbedc4 0%, #efd795 100%);
+    --ivory-glaze: linear-gradient(180deg, #ead9a9 0%, #d8c38d 100%);
     --blue-glaze: linear-gradient(180deg, #1c3f8c 0%, #122a63 100%);
     --red-glaze: linear-gradient(180deg, #c92a1b 0%, #9d170c 100%);
     --raised: inset 0 2px 0 #fff6da, inset 0 -4px 0 #bd9a55, 0 5px 10px rgba(0,0,0,.45);
@@ -2314,7 +2355,7 @@ void main() {
   #rules th { font-weight: 800; }
   @media (max-height: 500px) { #cats button { grid-template-columns: 54px 1fr; padding: 2px 10px; } #cats button img { width: 54px; height: 54px; } #cats button b { font-size: 20px; } #cats button span { font-size: 13px; } }
   /* דף הפתיחה: לבן על לבן, והבובות יוצאות מהאריח */
-  #cats button:not([data-c="שאפל מיקס"]) { background: linear-gradient(180deg, #fbedc4 0%, #efd795 100%); box-shadow: inset 0 3px 0 #fff6da, inset 0 -5px 0 #bd9a55, 0 8px 16px rgba(0,0,0,.5); }
+  #cats button:not([data-c="שאפל מיקס"]) { background: linear-gradient(180deg, #ead9a9 0%, #d8c38d 100%); box-shadow: inset 0 3px 0 #f3e6bd, inset 0 -5px 0 #a98a4c, 0 8px 16px rgba(0,0,0,.5); }
   #cats button { overflow: visible; min-height: 84px; grid-template-columns: 92px 1fr; margin-inline: 8px; }
   #cats button img { width: 112px; height: 112px; margin: -22px -24px -12px 0; position: relative; justify-self: start;
                      filter: drop-shadow(0 1px 0 #fff) drop-shadow(-3px 10px 8px rgba(40,32,20,.45)); transition: transform .15s; }
@@ -2475,7 +2516,38 @@ const TZ_SONGS = [
   ["נס וסטילה", TZ_WHO, "צמד היפ הופ צעיר", "השיר: חרבו דרבו", "1rk3n9V-aQs", 66, "חרבו דרבו", "נס וסטילה", 2023],
   ["אילנית", TZ_WHO, "הזמרת הראשונה שייצגה אותנו באירוויזיון", "השיר: שיר של יום חולין", "_Sx3he4ABw0", 80, "שיר של יום חולין", "אילנית", 1976],
   ["אושיק לוי", TZ_WHO, "זמר ושחקן ותיק עם קול עמוק", "השיר: בלדה לשוטר", "rIowzrbKsuY", 64, "בלדה לשוטר", "אושיק לוי", 1971],
-  ["בני אמדורסקי", TZ_WHO, "חצי מצמד הדודאים", "השיר: אני גיטרה", "Uq04rNxtwYw", 18, "אני גיטרה", "בני אמדורסקי", 1993]
+  ["בני אמדורסקי", TZ_WHO, "חצי מצמד הדודאים", "השיר: אני גיטרה", "Uq04rNxtwYw", 18, "אני גיטרה", "בני אמדורסקי", 1993],
+  // תוספת להיטים, עם דגש על צעירים. השנה: תאריך הפרסום ביוטיוב, ובשירים הוותיקים מהזיכרון.
+  ["תל אביב", TZ_WHAT, "עומר אדם, העיר שלא עוצרת", "שר: עומר אדם, מארח את אריסה", "nMQw29nfzpg", 51, "תל אביב", "עומר אדם ואריסה", 2013],
+  ["עומר אדם", TZ_WHO, "התחיל בכוכב נולד והפך לזמר הכי מושמע", "השיר: שני משוגעים", "WLMmX17D2uw", 17, "שני משוגעים", "עומר אדם", 2018],
+  ["עדן בן זקן", TZ_WHO, "זמרת מקריית שמונה שפרצה באקס פקטור", "השיר: מלכת השושנים", "nwpLIXdrHS0", 19, "מלכת השושנים", "עדן בן זקן", 2015],
+  ["תזיזו", TZ_WHAT, "עדן בן זקן, קריאה לקום ולרקוד", "שרה: עדן בן זקן", "ryHLrr4J1M4", 22, "תזיזו", "עדן בן זקן", 2016],
+  ["אושר כהן", TZ_WHO, "זמר צעיר ששמו הפרטי הוא שמחה גדולה", "השיר: מנגן ושר", "AZMuSrWcsEg", 55, "מנגן ושר", "אושר כהן", 2024],
+  ["אגם בוחבוט", TZ_WHO, "זמרת פופ, שמה הפרטי הוא מקווה מים", "השיר: מגבות", "LJSKs-U31nw", 17, "מגבות", "אגם בוחבוט", 2021],
+  ["אנה זק", TZ_WHO, "כוכבת רשת שהפכה לכוכבת פופ", "השיר: הולה מאמאסיטה", "AFA2JtQ05s8", 136, "הולה מאמאסיטה", "אנה זק", 2019],
+  ["אודיה", TZ_WHO, "זמרת צעירה שמוכרת בשם פרטי בלבד", "השיר: אם הייתי צריכה", "cSkTzkGoot0", 43, "אם הייתי צריכה", "אודיה", 2021],
+  ["פאפית", TZ_WHAT, "אודיה, להיט חדש משנת אלפיים עשרים ושש", "שרה: אודיה", "jpwnBE_fqH8", 59, "פאפית", "אודיה", 2026],
+  ["נונו", TZ_WHO, "זמרת ויוצרת, שם במה של ארבע אותיות", "השיר: קיוט בוי", "_6qklnKfiUA", 58, "קיוט בוי", "נונו ושגיא קריב", 2022],
+  ["מרגי", TZ_WHO, "זמר ושחקן, מוכר מסדרת נוער", "השיר: לא יוצא למסיבות", "x3Cdx7FMxho", 44, "לא יוצא למסיבות", "מרגי", 2020],
+  ["טונה", TZ_WHO, "ראפר עם שם של דג", "השיר: גם זה יעבור", "3PJmE-ucx_o", 103, "גם זה יעבור", "טונה", 2015],
+  ["סהרה", TZ_WHAT, "טונה ויסמין מועלם, מדבר ענק באפריקה", "שרים: טונה ויסמין מועלם", "qALEkPoY-Hg", 46, "סהרה", "טונה ויסמין מועלם", 2022],
+  ["רביד פלוטניק", TZ_WHO, "ראפר שנקרא פעם נצ׳י נצ׳", "השיר: כל הזמן הזה", "Ey_K97x15ek", 177, "כל הזמן הזה", "רביד פלוטניק", 2017],
+  ["תמיד אוהב אותי", TZ_WHAT, "ששון איפרם שאולוב, להיט אמונה ענק", "שר: ששון איפרם שאולוב", "rgSvk335zis", 39, "תמיד אוהב אותי", "ששון איפרם שאולוב", 2024],
+  ["נטע ברזילי", TZ_WHO, "ניצחה באירוויזיון בליסבון", "השיר: טוי", "CziHrYYSyPc", 67, "טוי", "נטע ברזילי", 2018],
+  ["באסה סבבה", TZ_WHAT, "נטע ברזילי, שתי מילות סלנג הפוכות", "שרה: נטע ברזילי", "jV1sjm9Lz_Q", 19, "באסה סבבה", "נטע ברזילי", 2019],
+  ["עדן גולן", TZ_WHO, "ייצגה אותנו באירוויזיון במאלמו", "השיר: הוריקן", "QV_NQ5F_iXY", 113, "הוריקן", "עדן גולן", 2024],
+  ["יובל רפאל", TZ_WHO, "הגיעה למקום השני באירוויזיון בבאזל", "השיר: ניו דיי וויל רייז", "Q3BELu4z6-U", 135, "ניו דיי וויל רייז", "יובל רפאל", 2025],
+  ["זהב", TZ_WHAT, "סטטיק ובן אל, מתכת יקרה", "שרים: סטטיק ובן אל תבורי", "cRGrIn2VHTE", 35, "זהב", "סטטיק ובן אל תבורי", 2017],
+  ["אייל גולן", TZ_WHO, "זמר ים תיכוני מרחובות", "השיר: לעשות איתך שלום", "9PTH36lPuzg", 50, "לעשות איתך שלום", "אייל גולן", 2020],
+  ["הדג נחש", TZ_WHO, "להקת היפ הופ ירושלמית", "השיר: שירת הסטיקר", "QflL6R2-k-8", 30, "שירת הסטיקר", "הדג נחש", 2004],
+  ["ישי ריבו", TZ_WHO, "זמר ויוצר דתי שממלא אצטדיונים", "השיר: סיבת הסיבות", "T5Wf3gmF6Do", 49, "סיבת הסיבות", "ישי ריבו", 2021],
+  ["קומסי קומסה", TZ_WHAT, "סטפן לגר, ככה ככה בצרפתית", "שר: סטפן לגר", "PuDfh4F0aKc", 17, "קומסי קומסה", "סטפן לגר", 2018],
+  ["אליעד", TZ_WHO, "זמר ויוצר שמוכר בשם פרטי בלבד", "השיר: מסע", "zRIn7W-kXhs", 27, "מסע", "אליעד", 2019],
+  ["קרן שמש", TZ_WHAT, "בניה ברבי, אור שמגיע מלמעלה", "שר: בניה ברבי", "n5illsgvqKA", 23, "קרן שמש", "בניה ברבי", 2022],
+  ["קרן פלס", TZ_WHO, "זמרת, יוצרת ופסנתרנית", "השיר: מבול", "fXeGiSHfuI0", 82, "מבול", "קרן פלס", 2008],
+  ["כוורת", TZ_WHO, "הלהקה של דני סנדרסון וחבריו", "השיר: יו יה", "0L5ihXoFqYU", 24, "יו יה", "כוורת", 1973],
+  ["אביב גפן", TZ_WHO, "זמר רוק שהופיע עם איפור בשנות התשעים", "השיר: עכשיו מעונן", "EJ60iieMQAY", 144, "עכשיו מעונן", "אביב גפן", 1993],
+  ["דיווה", TZ_WHAT, "דנה אינטרנשיונל, ניצחון באירוויזיון", "שרה: דנה אינטרנשיונל", "pdZi84F-Fsk", 60, "דיווה", "דנה אינטרנשיונל", 1998]
 ];
 
 // צלילשבץ, פיילוט. הקוד הזה מוזרק לעותק של המשחק על ידי build_pilot.py. המשחק עצמו לא משתנה.
