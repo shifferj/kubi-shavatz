@@ -1172,7 +1172,7 @@ let seconds = 0;
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #scoreHelp.on, #intro")) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); }
+  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #intro")) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -1364,7 +1364,7 @@ if (document.fonts) document.fonts.ready.then(() => {
   <button data-c="מה משותף" data-i="ש"><b>חידון מה משותף</b><span>שלוש תמונות, ומילה אחת שמקשרת ביניהן</span></button>
   <button data-c="שירים" data-i="♪"><b>חידון שירים</b><span>שם של להיט, או מילה שחסרה בשורה מוכרת</span></button>
   <button id="go">מתחילים</button>
-  <button id="rulesHome" type="button">איך משחקים</button>
+  <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button></div>
 </div>
 <style>
   #cats { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; touch-action: pan-y; background: radial-gradient(#2b5143, #0b1a14); }
@@ -1458,6 +1458,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     <p><b>קפד ראשו:</b> פותרים את המילה לפי שתי ההגדרות. האות הראשונה נופלת ונשארת מילה חדשה</p>
     <button id="rulesVideo" type="button">▶ סרטון הדרכה</button>
     <button id="rulesClose">הבנתי</button>
+    <button id="talkRules" type="button">טעות? רעיון? כתבו לנו</button>
     <button id="rulesHide" type="button">להסתיר את סימן השאלה</button>
   </div>
 </div>
@@ -1493,6 +1494,73 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     document.getElementById("rulesVideo").onclick = () => { set(false); window.openTutorial(); };
     document.getElementById("rulesBtn").onclick = () => set(true);
     box.onclick = e => { if (e.target === box || e.target.id === "rulesClose" || e.target.id === "rulesX") set(false); }; }
+</script>
+<div id="talk" role="dialog" aria-modal="true" aria-labelledby="talkTitle">
+  <form class="card" id="talkForm">
+    <button id="talkX" type="button" aria-label="סגירה">×</button>
+    <h2 id="talkTitle">כתבו לנו</h2>
+    <p>מצאתם טעות? יש לכם רעיון או בקשה?</p>
+    <div id="talkKinds" role="group" aria-label="סוג ההודעה">
+      <button type="button" aria-pressed="true">הערה</button>
+      <button type="button" aria-pressed="false">טעות בחידה</button>
+      <button type="button" aria-pressed="false">בקשה</button>
+    </div>
+    <textarea id="talkText" maxlength="1000" rows="5" dir="rtl" aria-label="ההודעה שלכם" placeholder="כתבו כאן"></textarea>
+    <p id="talkMsg" role="status"></p>
+    <button id="talkSend" type="submit">שליחה</button>
+    <small>ההודעה נשלחת בלי שם. רוצים תשובה? השאירו בה דרך לחזור אליכם.<br>יחד איתה נשלחים החידה הפתוחה, הרמה וגודל המסך.</small>
+  </form>
+</div>
+<style>
+  #talk { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
+  #talk.on { display: flex; }
+  #talk .card { box-sizing: border-box; width: min(94vw, 420px); max-height: 94%; overflow: auto; padding: 14px 16px; text-align: center; color: #14100a; background: var(--ivory-glaze); border-radius: 22px; box-shadow: var(--raised), 0 18px 40px rgba(0,0,0,.6); font-family: Arial, "Assistant", sans-serif; }
+  #talk h2 { font-size: 24px; margin-bottom: 4px; }
+  #talk p { font-size: 16px; margin-bottom: 10px; }
+  #talk small { display: block; margin-top: 10px; font-size: 13px; line-height: 1.35; }
+  #talk #talkX { display: block; width: 40px; height: 40px; min-width: 0; padding: 0; margin: 0 auto -40px 0; border-radius: 50%; font: 700 26px/1 Arial, sans-serif; }
+  #talkKinds { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  #talk #talkKinds button { min-height: 40px; padding: 4px 12px; font-size: 15px; }
+  #talk #talkKinds button[aria-pressed="true"] { background: var(--blue-glaze); color: #f6ecd2; text-shadow: var(--carved-light); }
+  #talkText { box-sizing: border-box; display: block; width: 100%; padding: 10px; font: 400 17px/1.4 Arial, sans-serif; color: #14100a; background: #fff; border: 0; border-radius: 12px; box-shadow: var(--hole); resize: none; }
+  #talk #talkMsg { min-height: 20px; margin: 6px 0; font-size: 15px; font-weight: 700; }
+  #talk #talkSend { min-height: 44px; padding: 6px 34px; font-size: 18px; background: var(--red-glaze); color: #fff3df; box-shadow: var(--raised-dark); text-shadow: var(--carved-light); }
+  #talk #talkSend:disabled { opacity: .55; }
+  #homeRow { display: flex; justify-content: center; gap: 10px; }
+  #cats #talkHome { display: block; width: auto; min-height: 0; margin: 0; padding: 5px 18px; border-radius: 12px; font-size: 15px; font-weight: 400; text-align: center; }
+  #rules #talkRules { margin-top: 10px; padding: 6px 16px; font-size: 16px; }
+  body.noTalk #talkHome, body.noTalk #talkRules { display: none !important; }
+  @media (max-height: 500px) { #homeRow { flex-basis: 100%; } #talk .card { padding: 8px 12px; } #talk h2 { font-size: 18px; } #talk p { font-size: 14px; margin-bottom: 4px; } #talkText { height: 64px; } #talk small { margin-top: 4px; font-size: 12px; } #talkKinds { margin-bottom: 6px; } }
+</style>
+<script>
+{ // הערות שחקנים. הולכות לטופס גוגל של גיא: url הוא כתובת formResponse, ו־text ו־info הם שמות שני השדות. כל עוד url ריק, הכפתורים מוסתרים
+  const FEEDBACK = { url: "https://docs.google.com/forms/d/e/1FAIpQLScvsyHWcDlWvCgxjOy1vTIPPucWWjiKWfjmCkLZObidF5mbZg/formResponse", text: "entry.1024429643", info: "entry.2076652992" };
+  const box = $("talk"), text = $("talkText"), msg = $("talkMsg"), send = $("talkSend"), kinds = [...document.querySelectorAll("#talkKinds button")];
+  let kind = "הערה", back = null, sending = false;
+  document.body.classList.toggle("noTalk", !FEEDBACK.url);
+  const open = e => { back = e.currentTarget; $("rules").classList.remove("on"); msg.textContent = ""; box.classList.add("on"); text.focus(); };
+  const close = () => { box.classList.remove("on"); if (back && back.offsetParent) back.focus({ focusVisible: false }); };
+  $("talkHome").onclick = open; $("talkRules").onclick = open; $("talkX").onclick = close;
+  box.onclick = e => { if (e.target === box && !text.value.trim()) close(); };   // לחיצה בחוץ לא מוחקת הודעה שכבר התחילו לכתוב
+  box.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") close(); });   // המקשים שייכים לשדה, לא לקוביות
+  kinds.forEach(b => b.onclick = () => { kind = b.textContent; kinds.forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  const about = () => [kind, started && shown ? "חידה: " + shown.text + " | " + shown.clue.replace(/\s+/g, " ") : "ממסך הבית", document.querySelector("header h1").textContent, "רמה " + level, innerWidth + "x" + innerHeight].join(" · ");
+  $("talkForm").onsubmit = async e => {
+    e.preventDefault();
+    const words = text.value.trim();
+    if (sending) return;
+    if (!words) { msg.textContent = "עוד לא כתבתם כלום"; text.focus(); return; }
+    sending = send.disabled = true; msg.textContent = "שולחים…";
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
+    try {
+      // גוגל לא מאפשר לקרוא את התשובה, ולכן יודעים רק שהבקשה יצאה ולא נכשלה ברשת
+      await fetch(FEEDBACK.url, { method: "POST", mode: "no-cors", signal: stop.signal, body: new URLSearchParams({ [FEEDBACK.text]: words, [FEEDBACK.info]: about() }) });
+      text.value = ""; msg.textContent = "נשלח. תודה שעזרתם לשפר!";
+      setTimeout(() => { if (box.classList.contains("on") && !text.value) close(); }, 1800);
+    } catch (err) { msg.textContent = "לא הצלחנו לשלוח. ההודעה נשמרה כאן, נסו שוב"; }
+    clearTimeout(timer); sending = send.disabled = false;
+  };
+}
 </script>
 <div id="intro"><canvas id="introView"></canvas><small>נגיעה מדלגת</small></div>
 <script>
@@ -2495,6 +2563,15 @@ void main() {
   #intro .ghost { position: fixed; overflow: hidden; }
   #intro .ghost i { position: absolute; inset: 0; }
   @media (prefers-reduced-motion: reduce) { #cats.on button[data-c] { animation: none !important; } }
+  /* "מתחילים" לא נמעך אף פעם, ובטלפון נמוך האריחים מצטופפים כדי שייראה בלי גלילה */
+  #cats #go, #homeRow, #tutWrap { flex-shrink: 0; }
+  @media (max-height: 740px) and (min-height: 501px) and (max-width: 700px) {
+    #cats { gap: 7px; padding-top: 8px; padding-bottom: 8px; }
+    #cats button[data-c] { min-height: 0; padding-top: 5px; padding-bottom: 6px; }
+    #cats button[data-c] b { font-size: 19px; line-height: 1.15; }
+    #cats button[data-c] span { font-size: 13px; line-height: 1.2; }
+    #cats #go { padding: 8px; margin-top: 2px; }
+  }
 </style>
 
 </body>
