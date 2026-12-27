@@ -1086,13 +1086,24 @@ addEventListener("keydown", e => {
 /* ---------- "אני יודע": אומרים את התשובה בקול. ניסיון אחד לכל ביטוי ---------- */
 const plain = t => t.replace(/[^א-ת]/g, "").replace(/[ךםןףץ]/g, ch => REGULAR[ch]);
 // תשובה נכונה גם בכתיב אחר: עם ה' הידיעה או בלעדיה, כתיב מלא או חסר, ט במקום ת, בלי המילה "את", וצורות נוספות של שמות לועזיים
-const ALT = {"חוסטון":["יוסטון","הוסטון","יוסטן"],"ניזר":["ניגר"],"שנגחאי":["שנחאי"],"יאנגצה":["יאנגצי","ינגצי"],"ראוול":["ראבל","רבל"],"דוחא":["דוחה"],"אוטווה":["אוטבה"],"סאקה":["סאקי","סקי"],"סהרה":["סחרה"],"בזיליק":["בזיליקום"],"ירוואן":["ירבן","ירבאן"]};
+const ALT = {"חוסטון":["יוסטון","הוסטון","יוסטן"],"ניזר":["ניגר"],"שנגחאי":["שנגחי","שנחאי"],"יאנגצה":["יאנגצי","ינגצי"],"ראוול":["רוול","ראבל","רבל"],"דוחא":["דוחה"],"אוטווה":["אוטבה"],"סאקה":["סאקי","סקי"],"סהרה":["סחרה"],"בזיליק":["בזיליקום"],"ירוואן":["ירבן","ירבאן"],
+  "בגדאד":["בגדד"],"בלארוס":["בלרוס"],"גלאזגו":["גלזגו"],"דקאר":["דקר"],"דאלאס":["דלאס","דאלס","דלס"],"דקארט":["דקרט"],"ויימאר":["ויימר"],"סזאן":["סזן"],"סיאטל":["סיטל"],"עומאן":["עומן"],"פיקאסו":["פיקסו"],"פיראוס":["פירוס"],"קראקס":["קרקס"],"רבאט":["רבט"],"רנואר":["רנור"],"שאגאל":["שגאל","שאגל","שגל"],"שטראוס":["שטרוס"],"קינואה":["קינוה"],"פפאיה":["פפיה"],"קקאו":["קקו"],
+  "ירמיהו":["ירמיה"],"ישעיהו":["ישעיה"],"אליהו":["אליה"],"צדקיהו":["צדקיה"],"עובדיה":["עובדיהו"],"צפניה":["צפניהו"],"נאפולי":["נפולי"],"קאבול":["קבול"],"טאלין":["טלין"],"באקו":["בקו"],"מאלי":["מלי"],"הוואנה":["הוונה"],"קאנט":["קנט"],"מאפין":["מפין"],"טאבלט":["טבלט"],"גראפה":["גרפה"],"ואלס":["ולס"],"טקסס":["טקסאס"],"מוצרט":["מוצארט"],"וגנר":["ואגנר"],"ונקובר":["ואנקובר"],"טירנה":["טיראנה"],"סרייבו":["סראייבו"],"קרקוב":["קראקוב"],"קמפלה":["קמפאלה"],"בלגרד":["בלגראד"],"פקיסטן":["פקיסטאן"],"סומליה":["סומאליה"],"גבון":["גאבון"],"אמזונס":["אמאזונס"],"טוסקנה":["טוסקאנה"],"סוקרטס":["סוקראטס"],"דונטס":["דונאטס"],"לזניה":["לאזניה"],"זעפרן":["זעפראן"],"טרגון":["טראגון"],"אלינור":["אליאנור"]};   // שמות לועזיים שנכתבים גם בלי א. הכלל עצמו כבר לא מוותר על א
 const wordsOf = t => t.replace(/[^א-ת ]/g, "").replace(/[ךםןףץ]/g, ch => REGULAR[ch]).split(/\s+/).filter(x => x && x !== "את").map(x => x.length > 3 && x[0] === "ה" ? x.slice(1) : x);
-const loose = list => list.map(x => x[0] + x.slice(1).replace(/[ויא]/g, "")).join("").replace(/ת/g, "ט");
+// כתיב מלא מול חסר: המילה הארוכה היא הקצרה ועוד ו או י באמצע, לכל היותר שתיים. לא בהתחלה ולא בסוף, לא א, ולא במילה של פחות משלוש אותיות (בביטוי של כמה מילים מספיקות שתיים, בשביל כל וכול),
+// כדי שמילה אחרת לא תתקבל: תורה אינה תאורה, בת אינה בית, לב אינו לובי
+function fuller(s, l, min) {
+  if (s.length < min || l.length - s.length > 2 || s[0] !== l[0] || s[s.length - 1] !== l[l.length - 1]) return false;
+  let i = 0;
+  for (const ch of l) { if (ch === s[i]) i++; else if (ch !== "ו" && ch !== "י") return false; }
+  return i === s.length;
+}
+const sameWord = (a, b, min) => a === b || (a.length < b.length ? fuller(a, b, min) : a.length > b.length && fuller(b, a, min));
 function sameAnswer(a, b) {
-  const x = wordsOf(a), y = wordsOf(b), p = x.join(""), q = y.join("");
+  const x = wordsOf(a).map(w => w.replace(/ת/g, "ט")), y = wordsOf(b).map(w => w.replace(/ת/g, "ט")), p = x.join(""), q = y.join("");
   if (!p || !q) return false;
-  return p === q || p.replace(/ת/g, "ט") === q.replace(/ת/g, "ט") || (p.length !== q.length && loose(x) === loose(y));   // אותיות אם הקריאה נחשבות רק כשהאורך שונה, כדי ששיר לא יהיה שור
+  if (p === q) return true;
+  return x.length === y.length ? x.every((w, i) => sameWord(w, y[i], x.length > 1 ? 2 : 3)) : sameWord(p, q, 3);   // מספר מילים שונה: משווים את הרצף כולו, בשביל רווח חסר או מיותר
 }
 const right = typed => [shown.text, ...(ALT[shown.text] || [])].some(t => sameAnswer(typed, t));
 // ניקוד: כל חידה מתחילה ב־100. נקודה בכל שנייה, רמז 10, תשובה שגויה 20. מה שנשאר בפתרון נוסף לסך הכול
@@ -1420,6 +1431,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
 <button id="rulesBtn" aria-label="איך משחקים">?</button>
 <div id="rules">
   <div class="card">
+    <button id="rulesX" type="button" aria-label="סגירה">×</button>
     <h2>איך משחקים</h2>
     <table>
       <tr><th></th><th>טלפון</th><th>מקלדת</th></tr>
@@ -1458,6 +1470,9 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   #rules button { display: block; margin: 0 auto; color: #1d1a14; border-color: #1d1a14; }
   #rules #rulesHide { margin-top: 10px; padding: 3px 12px; font-size: 14px; font-weight: 400; opacity: .8; }
   #rulesBtn.off { display: none; }
+  /* איקס סגירה שנשאר בראש הכרטיס גם כשגוללים, כדי שתמיד יהיה איך לצאת */
+  #rules #rulesX { position: sticky; top: 4px; z-index: 1; display: block; width: 40px; height: 40px; min-width: 0; padding: 0; margin: 0 auto -40px 0; border-radius: 50%; font: 700 26px/1 Arial, sans-serif; }
+  @media (max-height: 500px) { #rules #rulesX { width: 32px; height: 32px; margin-bottom: -32px; font-size: 21px; } }
   #cats #rulesHome { display: block; width: auto; min-height: 0; margin: 0; padding: 5px 18px; border-radius: 12px; font-size: 15px; font-weight: 400; text-align: center; }
 </style>
 <script>
@@ -1471,7 +1486,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     document.getElementById("rulesHome").onclick = () => set(true);
     document.getElementById("rulesVideo").onclick = () => { set(false); window.openTutorial(); };
     document.getElementById("rulesBtn").onclick = () => set(true);
-    box.onclick = e => { if (e.target === box || e.target.id === "rulesClose") set(false); }; }
+    box.onclick = e => { if (e.target === box || e.target.id === "rulesClose" || e.target.id === "rulesX") set(false); }; }
 </script>
 <div id="intro"><canvas id="introView"></canvas><small>נגיעה מדלגת</small></div>
 <script>
@@ -2384,6 +2399,9 @@ void main() {
   #clock small { font-size: 14px; }
   #clock small i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--blue-glaze); color: #fff; font: 700 12px Arial, sans-serif; }
   @media (max-width: 440px) { header { padding-right: 126px; } header h1 { font-size: 13px; } }
+  /* הכותרת נשארת בין סימן השאלה לתיבת הניקוד, ובמסך צר מאוד יורדת לשתי שורות */
+  @media (max-width: 520px) { header { padding-left: 60px; padding-right: 161px; } }
+  @media (max-width: 350px) { header { box-sizing: border-box; height: calc(max(14px, env(safe-area-inset-top)) + 23px); position: relative; z-index: 1; } header h1 { white-space: normal; line-height: 15px; } }   /* גובה הכותרת קבוע, כדי שהשורה השנייה לא תקטין את הקוביות */
   #scoreHelp { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
   #scoreHelp.on { display: flex; }
   #scoreHelp .card { width: min(94vw, 400px); max-height: 94%; overflow: auto; touch-action: pan-y; padding: 16px 20px; text-align: right; font-family: Arial, sans-serif;
