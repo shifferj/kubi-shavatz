@@ -14,9 +14,9 @@
 <meta name="description" content="מאות חידות בעברית. מגלגלים קוביות, מרכיבים מילים וביטויים, צוברים ניקוד ומשווים עם חברים.">
 <meta name="claude:search" content="משחק מילים בעברית עם קוביות: מגלגלים אותיות כדי להרכיב מילה או ביטוי לפי הגדרה. אפשר לנחש, לקבל רמז, ולשחק במגע, בעכבר או במקלדת.">
 <!-- כשעוברים לדומיין משלנו: להחליף את הכתובת בשלוש השורות הבאות -->
-<meta property="og:url" content="https://shifferj.github.io/kubi-shavatz/">
-<meta property="og:image" content="https://shifferj.github.io/kubi-shavatz/share.jpg">
-<link rel="canonical" href="https://shifferj.github.io/kubi-shavatz/">
+<meta property="og:url" content="https://kubishbetz.app/">
+<meta property="og:image" content="https://kubishbetz.app/share.jpg">
+<link rel="canonical" href="https://kubishbetz.app/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
 <meta property="og:site_name" content="קובישבץ">
@@ -1103,7 +1103,7 @@ function sameAnswer(a, b) {
 }
 const right = typed => [shown.text, ...(ALT[shown.text] || [])].some(t => sameAnswer(typed, t));
 // ניקוד: כל חידה מתחילה ב־100. נקודה בכל שנייה, רמז 10, תשובה שגויה 20. מה שנשאר בפתרון נוסף לסך הכול
-const SITE = "https://shifferj.github.io/kubi-shavatz/";
+const SITE = "https://kubishbetz.app/";
 const stored = key => { try { return Number(localStorage.getItem(key)) || 0; } catch (e) { return 0; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 let total = stored("kubi-total"), fines = 0, scored = false, spent = false;   // spent: הנקודות של החידה נגמרו
