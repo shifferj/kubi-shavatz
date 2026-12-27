@@ -628,8 +628,9 @@ try {
 } catch (e) {}
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // מאיזה מאגר באה החידה הבאה: סוג אקראי מתוך מה שסומן, ובביטויים ובשירים לפי הרמה שנבחרה
+let dealtKind = "";   // הקטגוריה של החידה שעל הלוח, לספירה
 function source() {
-  const kind = pick(chosen);
+  const kind = dealtKind = pick(chosen);
   document.querySelector("header h1").textContent = "קובישבץ · " + kind;
   return kind === "ביטויים" ? level : kind === "שירים" ? "שירים " + level : kind;
 }
@@ -673,7 +674,7 @@ function deal() {   // קוביות לחידה חדשה, עדיין בלי לה�
     if (free.length && free.every(c => c.ring[c.at] === c.target)) setTo(free[0], (free[0].at + 1) % 4);
   });
   $("signText").classList.toggle("behead", !!LEVELS["קפד ראשו"].some(p => p[0] === text && p[1] === clue));
-  shown = { text, clue, extra, reveal, drop, names, more: false };
+  shown = { text, clue, extra, reveal, drop, names, more: false, kind: dealtKind, level: dealtKind === "ביטויים" || dealtKind === "שירים" ? level : "" };
   setSign(clue);
   arrange(cubes);
   $("signText").classList.remove("blink");
@@ -911,6 +912,7 @@ function spinNew(side = "left") {
   const old = cubes.filter(c => c.appear > 0), oldView = { ...view };   // בלי ראש שנפל
   const oldLetter = c => c.wrong || !c.letters[0] ? c.target : frontLetter(c);
   const fresh = deal(), newView = targetView();
+  trackPuzzle("start");
   $("signText").classList.add("blink");
   let k; do { k = Math.floor(Math.random() * STYLES.length); } while (k === lastStyle);
   lastStyle = k;
@@ -1140,6 +1142,23 @@ function fine(n) {
   box.dataset.minus = "-" + n;
   box.classList.remove("hit"); void box.offsetWidth; box.classList.add("hit");
 }
+/* ---------- ספירת שימוש אנונימית: כניסות וחידות, בלי שם ובלי פרטים מזהים. הדוח היומי: kubi_collect.gs ---------- */
+const STATS = "https://script.google.com/macros/s/AKfycbxMwcIm-2M3JW4AEZAqLploqDkqs4x5jRsOxpJyM8O2XAb37LO41M4_EqsjG_tZIPNq/exec";   // כתובת ה־Web app של הגיליון (מסתיימת ב־/exec). ריק = הספירה כבויה והודעת הפרטיות מוסתרת
+const statsOn = !!STATS && location.hostname === "kubishbetz.app" && !/bot|crawl|spider|facebookexternalhit/i.test(navigator.userAgent);   // רק מהאתר הציבורי, בלי סורקים
+let player = "";
+function track(type, more) {   // שולחים ולא מחכים. תקלה בשליחה אף פעם לא נוגעת במשחק
+  if (!statsOn) return;
+  try {
+    if (!player) {   // קוד אקראי, רק כדי לדעת אם אותו דפדפן חזר
+      try { player = localStorage.getItem("kubi-player") || ""; } catch (e) {}
+      if (!/^k[a-z0-9]{4,19}$/.test(player)) player = "k" + (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      store("kubi-player", player);
+    }
+    fetch(STATS, { method: "POST", mode: "no-cors", credentials: "omit", keepalive: true, body: JSON.stringify({ player, type, ...more }) }).catch(() => {});
+  } catch (e) {}
+}
+function trackPuzzle(type, more) { track(type, { category: shown.kind, level: shown.level, puzzle: shown.text, ...more }); }
+const effort = () => ({ seconds: Math.round(seconds), hints: cubes.filter(c => c.hinted).length + (shown.paid ? 1 : 0) });   // רמז אות ורמז מילולי
 function solved() {
   if (scored) return;
   scored = true;
@@ -1147,6 +1166,7 @@ function solved() {
   store("kubi-total", total); store("kubi-count", count); store("kubi-sum", sum);
   $("share").textContent = "שיתוף";
   showScore();
+  trackPuzzle("solved", { points: points(), ...effort() });
 }
 function resetScore() { seconds = 0; fines = 0; scored = false; spent = false; $("clock").classList.remove("hit", "spent"); showScore(); }
 (function clockToggle() {   // הסתרת תיבת הניקוד. הבחירה נשמרת, והניקוד ממשיך להיספר ברקע
@@ -1319,6 +1339,7 @@ $("giveUp").onclick = () => {
   if (won || spinning || cubes.some(c => c.busy || c.queue.length)) return;
   stopListening(); setKnow(false); wake();
   won = true; selected = null; gesture = null; clearTimeout(holdTimer);
+  trackPuzzle("gaveup", { points: 0, ...effort() });
   fines = 100; count++; store("kubi-count", count); showScore();
   const all = cubes;
   all.forEach(c => { c.guess = false; c.hint = false; });
@@ -1364,7 +1385,7 @@ if (document.fonts) document.fonts.ready.then(() => {
   <button data-c="מה משותף" data-i="ש"><b>חידון מה משותף</b><span>שלוש תמונות, ומילה אחת שמקשרת ביניהן</span></button>
   <button data-c="שירים" data-i="♪"><b>חידון שירים</b><span>שם של להיט, או מילה שחסרה בשורה מוכרת</span></button>
   <button id="go">מתחילים</button>
-  <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button></div>
+  <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button><p id="privLine" hidden>נשמרים נתוני שימוש אנונימיים לשיפור המשחק. <a id="privOpen" href="#priv" role="button">פרטיות</a></p></div>
 </div>
 <style>
   #cats { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; touch-action: pan-y; background: radial-gradient(#2b5143, #0b1a14); }
@@ -1391,7 +1412,7 @@ $("go").onclick = () => {
   if (busy() || !chosen.length) return;
   try { localStorage.setItem("kubi-cats", JSON.stringify(chosen)); } catch (e) {}
   $("cats").classList.remove("on"); $("go").blur(); markLevel(); wake();
-  shown = null; cubes.length && started ? spinNew("left") : build();
+  shown = null; if (cubes.length && started) spinNew("left"); else { build(); trackPuzzle("start"); }
   started = true;
 };
 markTiles();
@@ -1560,6 +1581,42 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     } catch (err) { msg.textContent = "לא הצלחנו לשלוח. ההודעה נשמרה כאן, נסו שוב"; }
     clearTimeout(timer); sending = send.disabled = false;
   };
+}
+</script>
+<div id="priv" role="dialog" aria-modal="true" aria-labelledby="privTitle">
+  <div class="card">
+    <h2 id="privTitle">פרטיות</h2>
+    <p>המשחק שומר נתוני שימוש אנונימיים, כדי שנדע מה עובד ומה כדאי לשפר.</p>
+    <p><b>מה נשמר:</b> כניסה למשחק, אילו חידות התחלתם, פתרתם או ויתרתם עליהן, הקטגוריה והרמה, הזמן, הנקודות ומספר הרמזים.</p>
+    <p><b>קוד אקראי:</b> נשמר בדפדפן שלכם, רק כדי לדעת אם חזרתם לשחק. הוא לא מקושר לשם שלכם, ומחיקת נתוני האתר בדפדפן מוחקת אותו.</p>
+    <p><b>מה לא נשמר:</b> שם, מייל, טלפון, מיקום או כתובת הרשת שלכם.</p>
+    <p>הנתונים נשלחים לגיליון פרטי בגוגל, שרק יוצר המשחק רואה. הודעה ב"כתבו לנו" נשלחת רק כשאתם לוחצים על שליחה.</p>
+    <button id="privClose" type="button">הבנתי</button>
+  </div>
+</div>
+<style>
+  #homeRow { flex-wrap: wrap; align-items: center; row-gap: 5px; }
+  #privLine { color: #f7e9c4; font: 400 13px/1.2 Arial, sans-serif; text-align: center; }   /* במסך רחב ליד הכפתורים, בטלפון בשורה מתחתיהם. כך מסך הבית לא נגלל */
+  #privLine[hidden] { display: none; }
+  #privLine a { color: #ffd36a; }
+  #priv { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
+  #priv.on { display: flex; }
+  #priv .card { width: min(94vw, 420px); max-height: 94%; overflow: auto; touch-action: pan-y; padding: 16px 20px; text-align: right; color: #14100a; background: var(--ivory-glaze); border-radius: 22px; box-shadow: var(--raised), 0 18px 40px rgba(0,0,0,.6); font: 400 16px/1.45 Arial, sans-serif; }
+  #priv h2 { text-align: center; font-size: 24px; margin-bottom: 8px; }
+  #priv p { margin-bottom: 10px; }
+  #priv button { display: block; margin: 0 auto; padding: 8px 30px; font-size: 18px; }
+  @media (max-height: 500px) { #priv .card { width: min(94vw, 620px); padding: 8px 14px; font-size: 14px; } #priv p { margin-bottom: 5px; } }
+</style>
+<script>
+{ // הודעת הפרטיות מופיעה רק כשהספירה מחוברת
+  const box = $("priv"), link = $("privOpen"), close = () => { box.classList.remove("on"); link.focus({ focusVisible: false }); };
+  $("privLine").hidden = !STATS;
+  link.onclick = e => { e.preventDefault(); box.classList.add("on"); $("privClose").focus({ focusVisible: false }); };
+  link.onkeydown = e => { if (e.key === " ") { e.preventDefault(); link.click(); } };
+  $("privClose").onclick = close;
+  box.onclick = e => { if (e.target === box) close(); };
+  box.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") close(); };
+  track("entry");
 }
 </script>
 <div id="intro"><canvas id="introView"></canvas><small>נגיעה מדלגת</small></div>
