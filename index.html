@@ -627,16 +627,22 @@ try {
   if (Array.isArray(saved) && saved.some(k => KINDS.includes(k))) chosen = KINDS.filter(k => saved.includes(k));
 } catch (e) {}
 const pick = list => list[Math.floor(Math.random() * list.length)];
-// מאיזה מאגר באה החידה הבאה: סוג אקראי מתוך מה שסומן, ובביטויים לפי הרמה שנבחרה
+// מאיזה מאגר באה החידה הבאה: סוג אקראי מתוך מה שסומן, ובביטויים ובשירים לפי הרמה שנבחרה
 function source() {
   const kind = pick(chosen);
   document.querySelector("header h1").textContent = "קובישבץ · " + kind;
-  return kind === "ביטויים" ? level : kind;
+  return kind === "ביטויים" ? level : kind === "שירים" ? "שירים " + level : kind;
 }
+// רמות בשירים: קל הוא השלמת מילה ולהיטים מוכרים מאוד, קשה הוא רמז עקיף, וכל השאר בינוני
+const EASY_SONGS = ["ירושלים של זהב","עוף גוזל","סע לאט","יושב על הגדר","אני ואתה","אבא","הללויה","טיפת מזל","שיר המכולת","גולית","בדד","מים לדוד המלך","כל הכבוד","לתת","אין לי ארץ אחרת","מחכים למשיח","תל אביב","טוי","תודה","טודו בום"];
+const HARD_SONGS = ["עגל הזהב","עיר מקלט","בלוז כנעני","יושבים בבית קפה","סמי וסומו","כשאני איתך אני כמו דג","כמה יוסי","עוד חוזר הניגון","רעש לבן","אינקובטור","פלונטר","נפלת חזק","מה שעובר עליי","השמיים הגבול","לשם","נובמבר","השקט שנשאר","זהב","כביש החוף","נמסטה","גם זה יעבור","רוק שלושים","סרט ערבי","סחרחורת"];
+const songLevel = p => HARD_SONGS.includes(p[0]) ? "קשה" : p[1].startsWith("השלימו") || EASY_SONGS.includes(p[0]) ? "קל" : "בינוני";
+const SONGS = { "שירים קל": [], "שירים בינוני": [], "שירים קשה": [] };
+LEVELS["שירים"].forEach(p => SONGS["שירים " + songLevel(p)].push(p));
 const bags = {};   // ביטוי לא חוזר עד שכל הרמה עברה
 function draw1() {
   const key = source();
-  if (!bags[key] || !bags[key].length) bags[key] = shuffle(LEVELS[key].filter(p => !shown || p[0] !== shown.text));
+  if (!bags[key] || !bags[key].length) bags[key] = shuffle((LEVELS[key] || SONGS[key]).filter(p => !shown || p[0] !== shown.text));
   return bags[key].pop();
 }
 function deal() {   // קוביות לחידה חדשה, עדיין בלי להציג
@@ -1327,7 +1333,7 @@ $("giveUp").onclick = () => {
 const levelButtons = [...document.querySelectorAll("#levels button")];
 const markLevel = () => {
   levelButtons.forEach(x => x.setAttribute("aria-pressed", x.textContent === level));
-  $("levels").style.visibility = chosen.includes("ביטויים") ? "" : "hidden";   // נשאר במקומו, כדי שגודל הקוביות לא ישתנה
+  $("levels").style.visibility = chosen.includes("ביטויים") || chosen.includes("שירים") ? "" : "hidden";   // נשאר במקומו, כדי שגודל הקוביות לא ישתנה
 };
 const busy = () => spinning || cubes.some(c => c.busy || c.queue.length);
 levelButtons.forEach(x => x.onclick = () => {
