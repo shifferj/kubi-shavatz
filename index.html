@@ -57,7 +57,7 @@
 </head>
 <body>
 <header><h1>קובישבץ · ביטויים</h1></header>
-<div id="clock"><small>נקודות בחידה <i>?</i></small><b id="points">100</b><small>סך הכול <span id="total">0</span></small><small id="avgRow" hidden>ממוצע לחידה <span id="avg">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div><button id="clockX" type="button" aria-label="הסתרת הניקוד">×</button></div>
+<div id="clock"><small>נקודות בחידה <i>?</i></small><b id="points">100</b><small id="goal"></small><small>סך הכול <span id="total">0</span></small><small id="avgRow" hidden>ממוצע לחידה <span id="avg">0</span></small><div id="result" hidden><button id="share" type="button">שיתוף</button></div><button id="clockX" type="button" aria-label="הסתרת הניקוד">×</button></div>
 <button id="clockBack" type="button" hidden>ניקוד</button>
 <div id="stage">
   <canvas id="view"></canvas>
@@ -70,7 +70,7 @@
 </form>
 <footer>
   <div id="msg" aria-live="polite"></div>
-  <div class="row"><button id="know">🎤 אני יודע · קול</button><button id="typeBtn">⌨️ אני יודע · הקלדה</button></div>
+  <div class="row"><button id="know">🎤 אני יודע · קול</button><button id="typeBtn">⌨️ אני יודע · הקלדה</button><button id="dare" type="button">אתגרו חבר</button></div>
   <div class="row"><button id="giveUp">מרים ידיים</button><button id="reset">חידה חדשה</button><button id="catsBtn">🏠 בית</button></div>
   <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
@@ -564,7 +564,9 @@ function buzz(p) { if (navigator.vibrate) navigator.vibrate(p); }
 /* ---------- ביטוי חדש ---------- */
 const VOWELS = "אהוי", FINALS = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
 const colOf = (i, n) => (n - 1) / 2 - i;
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// מספרים "אקראיים" שחוזרים על עצמם לפי זרע (mulberry32). אותו זרע ואותה חידה נותנים בדיוק אותו לוח, וכך חבר מקבל אותו אתגר
+const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const shuffle = (a, rnd = Math.random) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function makeCube(ring, col, row, locked, dir) {
   [...ring].forEach(ch => textures[ch] = textures[ch] || letterTexture(ch));
   return { ring, at: 0, letters: Array(6).fill(ring[0]), col, row, dir, m: IDENTITY, shown: IDENTITY, queue: [], busy: false, locked,
@@ -573,10 +575,10 @@ function makeCube(ring, col, row, locked, dir) {
            angles: FACES.map(f => uprightAngle(f, IDENTITY)), turn: [0,0,0,0,0,0] };
 }
 // ארבע פאות: האות הנכונה ועוד שלוש מאותו סוג (תנועה עם תנועות, עיצור עם עיצורים), בסדר אלף־בית מעגלי
-function ringOf(ch) {
+function ringOf(ch, rnd) {
   const fin = !!REGULAR[ch], base = REGULAR[ch] || ch;
   const group = VOWELS.includes(base) ? [...VOWELS] : [...ORDER].filter(x => !VOWELS.includes(x));
-  const decoys = shuffle(group.filter(x => x !== base)).slice(0, 3);
+  const decoys = shuffle(group.filter(x => x !== base), rnd).slice(0, 3);
   return [base, ...decoys].map(x => fin ? (FINALS[x] || x) : x).sort((x, y) => rank(x) - rank(y)).join("");
 }
 // לחיצה על ההגדרה מחליפה בינה לבין רמז נוסף
@@ -646,13 +648,24 @@ function draw1() {
   if (!bags[key] || !bags[key].length) bags[key] = shuffle((LEVELS[key] || SONGS[key]).filter(p => !shown || p[0] !== shown.text));
   return bags[key].pop();
 }
-function deal() {   // קוביות לחידה חדשה, עדיין בלי להציג
-  const [text, clue, extra, reveal, drop, names] = draw1();
+let duel = null;   // אתגר מחבר שמשוחק עכשיו. הקוד: duelUI
+const BOARDS = {   // לוחות שנקבעו ביד לחידות סרטון, לפי ביטוי ומספר לוח
+  // הטעות הטבעית היא "נחבא על", לכן ע על הקובייה. הצילום נפתח "יל", היד מגיעה ל־ע ושם הסרטון נגמר, והגולש ממשיך משם. מ־י מגלגלים ל־ע או ל־ו, ו־א בפאה הנגדית
+  "נחבא אל הכלים|25463": { word: 1, rings: ["עיוא", ""], film: "יל", open: "על", blue: [1] }
+};
+function deal(fixed) {   // קוביות לחידה חדשה, עדיין בלי להציג. fixed: חידה ולוח שהגיעו באתגר
+  if (shown && shown.taste && !duel && !fixed) duelUI.clearHash();
+  if (duel) { duel = null; document.body.classList.remove("duel"); duelUI.clearHash(); }
+  const seed = fixed ? fixed.seed : Math.floor(Math.random() * 4294967296), rnd = seeded(seed);
+  const [text, clue, extra, reveal, drop, names] = fixed ? fixed.puzzle : draw1();
+  const special = fixed && (fixed.last || fixed.film) && BOARDS[text + "|" + seed];
+  const byHand = (r, i, ring) => special && special.word === r && special.rings[i] || ring;
+  if (fixed) { dealtKind = fixed.kind; document.querySelector("header h1").textContent = (fixed.type ? "אתגר · " : "קובישבץ · ") + dealtKind; }
   cubes = [];
   text.split(" ").forEach((word, r) => [...word].forEach((ch, i) => {
-    const c = makeCube(ringOf(ch), colOf(i, word.length), r, false, "across");
+    const c = makeCube(byHand(r, i, ringOf(ch, rnd)), colOf(i, word.length), r, false, "across");
     c.target = ch; c.word = r; c.idx = i; c.len = word.length;
-    c.at = Math.floor(Math.random() * 4);
+    c.at = Math.floor(rnd() * 4);
     c.letters.fill(c.ring[c.at]);
     cubes.push(c);
   }));
@@ -666,7 +679,7 @@ function deal() {   // קוביות לחידה חדשה, עדיין בלי לה�
     const pick = apart.length ? apart : row.filter(c => !last || Math.abs(last.col - c.col) >= .5);
     // כשהרמז המילולי מגלה את האות הראשונה, הכחולה לא יושבת עליה, אחרת הרמז לא שווה כלום
     const pool = /^המילה מתחילה באות/.test(extra || "") && pick.some(c => c.idx > 0) ? pick.filter(c => c.idx > 0) : pick;
-    anchorCube = pool[Math.floor(Math.random() * pool.length)];
+    anchorCube = pool[Math.floor(rnd() * pool.length)];
     anchors.push(anchorCube);
     setTo(anchorCube, anchorCube.ring.indexOf(anchorCube.target));
     anchorCube.locked = true;
@@ -674,17 +687,20 @@ function deal() {   // קוביות לחידה חדשה, עדיין בלי לה�
     if (free.length && free.every(c => c.ring[c.at] === c.target)) setTo(free[0], (free[0].at + 1) % 4);
   });
   $("signText").classList.toggle("behead", !!LEVELS["קפד ראשו"].some(p => p[0] === text && p[1] === clue));
-  shown = { text, clue, extra, reveal, drop, names, more: false, kind: dealtKind, level: dealtKind === "ביטויים" || dealtKind === "שירים" ? level : "" };
+  shown = { text, clue, extra, reveal, drop, names, more: false, kind: dealtKind, level: fixed ? fixed.level : dealtKind === "ביטויים" || dealtKind === "שירים" ? level : "", seed, last: !!(fixed && fixed.last), film: !!(fixed && fixed.film) };
+  shown.taste = shown.last || shown.film;
+  if (special) rows()[special.word].forEach((c, i) => { c.locked = special.blue.includes(i); setTo(c, c.ring.indexOf(special[shown.film ? "film" : "open"][i])); });
+  if (shown.last) rows().slice(0, 1).forEach(row => row.forEach(c => { setTo(c, c.ring.indexOf(c.target)); c.locked = true; }));   // רק המילה הראשונה פתורה
   setSign(clue);
   arrange(cubes);
   $("signText").classList.remove("blink");
   return cubes;
 }
-function build() {
+function build(fixed) {
   timers.forEach(clearTimeout); timers = []; sparks = []; spinning = false;
   stopListening(); setKnow(true); setTimeout(resetScore, 0);
   selected = null; won = false; $("signText").blur();
-  deal();
+  deal(fixed);
   say("");
   cubes.forEach(c => c.appear = 0);
   Object.assign(view, targetView());
@@ -765,11 +781,13 @@ function next(c) {
 
 /* ---------- ניצחון: רק כשכל הביטוי נכון ---------- */
 const rows = () => [...new Set(cubes.map(c => c.word))].map(r => cubes.filter(c => c.word === r));   // מילה מילה
+const filming = () => shown && shown.film && cubes.some(c => !c.locked && c.word === cubes[0].word);
 function lockWords() {   // מילה שלמה ונכונה ננעלת בכחול מיד
   rows().forEach(row => {
     if (row.every(c => c.locked) || !row.every(c => !c.busy && !c.queue.length && frontLetter(c) === c.target)) return;
     row.forEach(c => { c.locked = true; c.guess = false; });
     if (selected && selected.locked) selected = null;
+    if (shown.film && !shown.opened && !filming()) { shown.opened = true; selected = cubes.find(c => !c.locked) || null; }
     latch(0); buzz([10, 20, 8]);
     [659, 988].forEach((f, k) => tone(f, k * .09, .35, .08));
     draw();
@@ -884,6 +902,7 @@ function party(dancers, wrong, after) {   // wrong: אותיות של תשובה
         [523, 659, 784, 1047, 1319, 1568].forEach((f, k) => tone(f, k * .09, .8, .09));
         say(shown.reveal ? "כל הכבוד! " + shown.reveal : "כל הכבוד!");
         if (shown.drop) later(() => behead(all), 1500);
+        if (duel) later(duelUI.reveal, shown.drop ? 3400 : 1900);
       }
     }
     draw();
@@ -906,6 +925,8 @@ let spinning = false, lastStyle = -1;
 const ease = k => k * k * (3 - 2 * k);
 function spinNew(side = "left") {
   if (spinning || cubes.some(c => c.busy || c.queue.length)) return;
+  if (duel && !duel.shown) { if (!duel.over) say("אתם באמצע אתגר. יציאה בכפתור הבית"); return; }
+  if (shown && shown.taste && !duel && !won) return shown.film ? undefined : say("קודם פותרים את הביטוי. מגלגלים למעלה או למטה");
   spinning = true; won = true; selected = null;
   timers.forEach(clearTimeout); timers = []; sparks = [];
   stopListening(); setKnow(false); say(""); $("signText").blur(); resetScore();
@@ -1051,7 +1072,7 @@ stage.addEventListener("pointercancel", endPress);
 stage.addEventListener("lostpointercapture", endPress);
 stage.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => {
-  if (document.getElementById("cats")?.classList.contains("on")) return;
+  if (document.getElementById("cats")?.classList.contains("on") || duelUI.isOpen()) return;
   if ($("typing").classList.contains("on")) { if (e.key === "Escape") closeTyping(); return; }   // בזמן הקלדה המקשים שייכים לשדה
   if (document.activeElement === $("typeBtn") && (e.key === " " || e.key === "Enter")) return;
   wake();
@@ -1126,7 +1147,7 @@ function runOut() {   // הנקודות נגמרו: לא עוצרים את הח�
   if (spent || scored || won) return;
   spent = true;
   $("clock").classList.add("spent");
-  say("נגמרו הנקודות. ממשיכים בלי לחץ, והרמזים בחינם");
+  if (!shown.taste || duel) say("נגמרו הנקודות. ממשיכים בלי לחץ, והרמזים בחינם");
 }
 function showScore() {
   $("points").textContent = points();
@@ -1134,6 +1155,12 @@ function showScore() {
   $("avgRow").hidden = !count;
   $("avg").textContent = count ? Math.round(sum / count) : 0;
   $("result").hidden = !scored;
+  document.body.classList.toggle("solved", duel ? duel.shown : scored);
+  $("dare").textContent = duel ? "לתוצאת האתגר" : "אתגרו חבר";
+  const taste = !!(shown && shown.taste);
+  document.body.classList.toggle("taste", taste);
+  document.body.classList.toggle("tasting", taste && !duel && !won);
+  $("reset").textContent = taste && !duel && won ? "עוד חידה" : "חידה חדשה";
 }
 function fine(n) {
   if (spent) return;
@@ -1144,7 +1171,7 @@ function fine(n) {
 }
 /* ---------- ספירת שימוש אנונימית: כניסות וחידות, בלי שם ובלי פרטים מזהים. הדוח היומי: kubi_collect.gs ---------- */
 const STATS = "https://script.google.com/macros/s/AKfycbxMwcIm-2M3JW4AEZAqLploqDkqs4x5jRsOxpJyM8O2XAb37LO41M4_EqsjG_tZIPNq/exec";   // כתובת ה־Web app של הגיליון (מסתיימת ב־/exec). ריק = הספירה כבויה והודעת הפרטיות מוסתרת
-const statsOn = !!STATS && location.hostname === "kubishbetz.app" && !/bot|crawl|spider|facebookexternalhit/i.test(navigator.userAgent);   // רק מהאתר הציבורי, בלי סורקים
+const statsOn = !!STATS && !/^#p(=|%3d)2/i.test(location.hash) && location.hostname === "kubishbetz.app" && !/bot|crawl|spider|facebookexternalhit/i.test(navigator.userAgent);   // רק מהאתר הציבורי, בלי סורקים
 let player = "";
 function track(type, more) {   // שולחים ולא מחכים. תקלה בשליחה אף פעם לא נוגעת במשחק
   if (!statsOn) return;
@@ -1157,16 +1184,20 @@ function track(type, more) {   // שולחים ולא מחכים. תקלה בש�
     fetch(STATS, { method: "POST", mode: "no-cors", credentials: "omit", keepalive: true, body: JSON.stringify({ player, type, ...more }) }).catch(() => {});
   } catch (e) {}
 }
-function trackPuzzle(type, more) { track(type, { category: shown.kind, level: shown.level, puzzle: shown.text, ...more }); }
+function trackPuzzle(type, more) {
+  if (shown.last && !duel) type = { start: "lastopen", solved: "lastsolved" }[type];
+  else if (shown.taste) return;
+  if (type) track(type, { category: shown.kind, level: shown.level, puzzle: shown.text, ...more }); }
 const effort = () => ({ seconds: Math.round(seconds), hints: cubes.filter(c => c.hinted).length + (shown.paid ? 1 : 0) });   // רמז אות ורמז מילולי
 function solved() {
   if (scored) return;
   scored = true;
-  total += points(); count++; sum += points();
+  if (!shown.taste) { total += points(); count++; sum += points(); }
   store("kubi-total", total); store("kubi-count", count); store("kubi-sum", sum);
   $("share").textContent = "שיתוף";
   showScore();
   trackPuzzle("solved", { points: points(), ...effort() });
+  if (duel) duelUI.over(false);
 }
 function resetScore() { seconds = 0; fines = 0; scored = false; spent = false; $("clock").classList.remove("hit", "spent"); showScore(); }
 (function clockToggle() {   // הסתרת תיבת הניקוד. הבחירה נשמרת, והניקוד ממשיך להיספר ברקע
@@ -1192,7 +1223,7 @@ let seconds = 0;
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && !listener && !$("typing").classList.contains("on") && !document.hidden && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #intro")) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); }
+  if (!won && (duel || !listener && !$("typing").classList.contains("on")) && !document.hidden && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #intro") && !(duel && duel.wait) && !filming()) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); if (duel) duelUI.save(); }
   tick = now;
 }, 250);
 function spinTo(run, letters, wrong, base, done) {   // הקוביות מסתובבות לכיוונים שונים ונוחתות על האותיות
@@ -1340,7 +1371,8 @@ $("giveUp").onclick = () => {
   stopListening(); setKnow(false); wake();
   won = true; selected = null; gesture = null; clearTimeout(holdTimer);
   trackPuzzle("gaveup", { points: 0, ...effort() });
-  fines = 100; count++; store("kubi-count", count); showScore();
+  fines = 100; if (!shown.taste) { count++; store("kubi-count", count); } showScore();
+  if (duel) duelUI.over(true);
   const all = cubes;
   all.forEach(c => { c.guess = false; c.hint = false; });
   say("");
@@ -1349,6 +1381,7 @@ $("giveUp").onclick = () => {
     draw();
     say("התשובה: " + (shown.drop ? shown.reveal : shown.text + (shown.reveal ? " · " + shown.reveal : "")));
     if (shown.drop) later(() => behead(all), 1500);
+    if (duel) later(duelUI.reveal, shown.drop ? 4200 : 3000);
   });
 };
 const levelButtons = [...document.querySelectorAll("#levels button")];
@@ -1374,6 +1407,7 @@ if (document.fonts) document.fonts.ready.then(() => {
   draw();
 });
 </script>
+<style>.direct #cats { visibility: hidden; }</style><script>if (/^#[cp](=|%3d)/i.test(location.hash)) document.documentElement.classList.add("direct");</script>
 <div id="cats" class="on" role="dialog" aria-label="בחירת קטגוריה">
   <div id="logo" aria-label="קובישבץ"><canvas id="logoView"></canvas></div>
   <h2>מה משחקים?</h2>
@@ -1384,6 +1418,7 @@ if (document.fonts) document.fonts.ready.then(() => {
   <button data-c="קפד ראשו" data-i="ק"><b>חידון קפד ראשו</b><span>האות הראשונה נופלת ונולדת מילה חדשה</span></button>
   <button data-c="מה משותף" data-i="ש"><b>חידון מה משותף</b><span>שלוש תמונות, ומילה אחת שמקשרת ביניהן</span></button>
   <button data-c="שירים" data-i="♪"><b>חידון שירים</b><span>שם של להיט, או מילה שחסרה בשורה מוכרת</span></button>
+  <button id="backToDuel" type="button">חזרה לאתגר</button>
   <button id="go">מתחילים</button>
   <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button><p id="privLine" hidden>נשמרים נתוני שימוש אנונימיים לשיפור המשחק. <a id="privOpen" href="#priv" role="button">פרטיות</a></p></div>
 </div>
@@ -1412,7 +1447,7 @@ $("go").onclick = () => {
   if (busy() || !chosen.length) return;
   try { localStorage.setItem("kubi-cats", JSON.stringify(chosen)); } catch (e) {}
   $("cats").classList.remove("on"); $("go").blur(); markLevel(); wake();
-  shown = null; if (cubes.length && started) spinNew("left"); else { build(); trackPuzzle("start"); }
+  duelUI.leave(); duelUI.clearHash(); shown = null; if (cubes.length && started) spinNew("left"); else { build(); trackPuzzle("start"); }
   started = true;
 };
 markTiles();
@@ -1985,7 +2020,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   const kind = new URLSearchParams(location.search).get("intro");
   if (kind && kind !== "safe") return;
   let seenToday = false;
-  try { const today = new Date().toDateString(); seenToday = kind !== "safe" && localStorage.getItem("kubi-intro-day") === today; localStorage.setItem("kubi-intro-day", today); } catch (e) {}
+  try { const today = new Date().toDateString(); seenToday = kind !== "safe" && localStorage.getItem("kubi-intro-day") === today; if (/^#[cp](=|%3d)/i.test(location.hash)) seenToday = true; else localStorage.setItem("kubi-intro-day", today); } catch (e) {}
   const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return;
   const NAME = [..."קובישבץ"], PITCH = 1.3, CLOSE = 1.08;   // בזמן הגלגול יש רווח בין הקוביות, ובסוף הן נצמדות כדי שהשם יהיה גדול ככל האפשר
@@ -2409,6 +2444,362 @@ void main() {
   $("clock").addEventListener("click", e => { if (!e.target.closest("#share")) open(true); });
   box.onclick = e => { if (e.target === box || e.target.id === "scoreClose") open(false); }; }
 </script>
+<!-- duel: אתגר לחבר. בלי שרת: כל האתגר נמצא בקישור, אחרי הסולמית -->
+<div id="duel" role="dialog" aria-modal="true" aria-labelledby="duelTitle"><div class="card">
+  <button id="duelX" type="button" aria-label="סגירה">×</button>
+  <h2 id="duelTitle"></h2>
+  <p id="duelSub"></p>
+  <div id="duelScores"></div>
+  <p id="duelWhy"></p>
+  <label id="duelNameRow">השם שלכם, לא חובה<input id="duelName" type="text" dir="auto" maxlength="14" autocomplete="off" enterkeyhint="done"></label>
+  <textarea id="duelCopy" readonly rows="4" dir="rtl" aria-label="ההודעה להעתקה"></textarea>
+  <p id="duelMsg" role="status"></p>
+  <div id="duelButtons"></div>
+</div></div>
+<style>
+  #duel { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.78); touch-action: pan-y; }
+  #duel.on { display: flex; }
+  #tut { z-index: 12; }   /* הסרטון נפתח מעל ההזמנה */
+  #duel.full { background: radial-gradient(#2b5143, #0b1a14); }   /* הזמנה: מכסה את מסך הבית לגמרי */
+  #duel .card { width: min(94vw, 400px); max-height: 96%; overflow: auto; padding: 16px 18px 18px; text-align: center; color: #14100a; background: var(--ivory-glaze); border-radius: 22px; box-shadow: var(--raised), 0 18px 40px rgba(0,0,0,.6); font-family: Arial, "Assistant", sans-serif; }
+  #duel .card > :empty, #duel [hidden] { display: none; }
+  #duel h2 { font-size: 30px; line-height: 1.15; margin: 0 40px 4px; overflow-wrap: anywhere; }
+  #duel p { font-size: 18px; line-height: 1.35; margin-bottom: 10px; overflow-wrap: anywhere; }
+  #duel p { white-space: pre-line; }
+  #duel.full #duelSub { font-size: 22px; font-weight: 700; margin-top: 10px; }
+  #duel #duelX { display: block; width: 38px; height: 38px; min-width: 0; padding: 0; margin: 0 auto -38px 0; border-radius: 50%; font: 700 25px/1 Arial, sans-serif; }
+  #duelScores { display: flex; gap: 10px; margin: 6px 0 10px; }
+  #duelScores div { flex: 1; min-width: 0; padding: 8px 6px 10px; border-radius: 14px; background: #fff; box-shadow: var(--hole); }
+  #duelScores div.win { background: var(--blue-glaze); color: #fff3df; box-shadow: var(--raised-dark); }
+  #duelScores span, #duelScores b, #duelScores i, #duelScores small { display: block; font-style: normal; }
+  #duelScores span { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #duelScores b { font-size: 50px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #duelScores b.word { font-size: 25px; line-height: 52px; white-space: nowrap; }
+  #duelScores i { font-size: 15px; font-weight: 700; }
+  #duelScores small { font-size: 16px; font-weight: 700; margin-top: 3px; }
+  #duel #duelWhy { font-size: 16px; font-weight: 700; color: #9d170c; }
+  #duelNameRow { display: block; font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+  #duelName { display: block; width: 100%; margin-top: 4px; padding: 9px; font: 700 20px Arial, sans-serif; text-align: center; color: #14100a; background: #fff; border: 0; border-radius: 12px; box-shadow: var(--hole); user-select: text; -webkit-user-select: text; }
+  #duelCopy { display: block; width: 100%; margin-bottom: 8px; padding: 8px; font: 400 15px/1.35 Arial, sans-serif; color: #14100a; background: #fff; border: 0; border-radius: 12px; box-shadow: var(--hole); resize: none; user-select: text; -webkit-user-select: text; }
+  #duel #duelMsg { font-size: 16px; font-weight: 700; color: #1c3f8c; }
+  #duelButtons { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  #duelButtons button { width: 100%; min-height: 46px; font-size: 18px; }
+  #duelButtons button.main, #dare { background: var(--red-glaze); color: #fff3df; box-shadow: var(--raised-dark); }
+  #duelButtons button.main { font-size: 22px; min-height: 54px; }
+  /* אחרי פתרון כפתורי "אני יודע" כבור ממילא. במקומם, באותו גובה, "אתגרו חבר" */
+  #dare { display: none; }
+  footer #dare { font-size: 17px; min-width: 220px; }
+  body.solved #dare { display: inline-block; }
+  body.solved #know, body.solved #typeBtn { display: none; }
+  /* בזמן אתגר: היעד מחליף את הסך הכול והממוצע בתיבת הניקוד, והתיבה תמיד גלויה */
+  #clock #goal { display: none; }
+  body.duel #clock #goal { display: block; color: #1c3f8c; }
+  body.duel #clock #goal.late { color: #9d170c; }
+  body.duel #clock.off { display: block; }
+  body.duel #clockBack, body.duel #clock #clockX, body.duel #clock b ~ small:not(#goal) { display: none; }
+  body.duel:not(.solved) #levels { visibility: hidden !important; }
+  body.duel:not(.solved) #reset { display: none; }
+  /* חידה שהמילה הראשונה שלה כבר פתורה: בלי סך הכול וממוצע, כי היא לא נספרת בהם */
+  /* בחידות הסרטונים אין נקודות וזמן על המסך. הם נמדדים בשקט, בשביל האתגר לחבר. אצל חבר שקיבל אתגר התיבה נשארת */
+  body.taste:not(.duel) #clock, body.taste:not(.duel) #clockBack { display: none !important; }
+  body.taste #clock b ~ small:not(#goal), body.taste #result, body.taste #rotateTip { display: none; }
+  @media (max-height: 500px) { body.taste header { height: 0; padding: 0; } body.taste header h1 { display: inline-block; position: fixed; z-index: 4; top: 9px; left: 48px; padding: 3px 7px; font-size: 12px; white-space: nowrap; } }   /* גם לרוחב רואים שזה ביטוי */
+  body.tasting #levels { visibility: hidden !important; }
+  body.tasting #reset { display: none; }
+  #nudge { position: absolute; pointer-events: none; line-height: 1; animation: nudge 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+  @keyframes nudge { 0% { transform: translate(-50%, 110%); opacity: 0; } 20% { opacity: 1; } 70% { transform: translate(-50%, 35%); opacity: 1; } 100% { transform: translate(-50%, 25%); opacity: 0; } }
+  #cats button#backToDuel { display: none; width: min(70vw, 280px); min-height: 0; padding: 9px; font: 700 18px Arial, sans-serif; text-align: center; background: var(--blue-glaze); color: #f6ecd2; box-shadow: var(--raised-dark); }
+  body.duel:not(.solved) #cats #backToDuel { display: block; flex-shrink: 0; }
+  @media (max-height: 500px) {
+    #duel .card { width: min(94vw, 620px); padding: 8px 16px 10px; }
+    #duel h2 { font-size: 23px; } #duel p { font-size: 15px; margin-bottom: 5px; } #duel.full #duelSub { font-size: 18px; margin-top: 4px; }
+    #duelScores { margin: 3px 0 6px; } #duelScores div { padding: 3px 6px 5px; } #duelScores b { font-size: 34px; } #duelScores b.word { font-size: 21px; line-height: 36px; }
+    #duelNameRow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; } #duelName { width: 200px; margin: 0; padding: 5px; }
+    #duelCopy { height: 58px; }
+    #duelButtons { flex-direction: row; justify-content: center; } #duelButtons button { min-height: 40px; font-size: 16px; } #duelButtons button.main { min-height: 40px; font-size: 18px; }
+    footer #dare { font-size: 14px; }
+  }
+</style>
+<script>
+"use strict";
+const duelUI = (() => {
+  // ---- זיהוי חידה: טביעה של התוכן ולא מקום ברשימה, כדי שהוספת חידות לא תשבור קישורים ----
+  function print(text) {   // טביעה של 53 ביט (cyrb53)
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (const ch of text) { const n = ch.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  const idOf = (kind, text, clue, extra) => print([kind, text, clue, extra || ""].join("|"));   // הרמז המילולי משפיע על בחירת הכחולה, ולכן הוא חלק מהזיהוי
+  let index = null;
+  function find(id) {
+    if (!index) {
+      index = new Map();
+      Object.keys(LEVELS).forEach(key => {
+        const kind = PHRASE_LEVELS.includes(key) ? "ביטויים" : key;
+        LEVELS[key].forEach(p => index.set(idOf(kind, p[0], p[1], p[2]), { puzzle: p, kind, level: kind === "ביטויים" ? key : kind === "שירים" ? songLevel(p) : "" }));
+      });
+    }
+    return index.get(id);
+  }
+
+  // ---- הקישור: ‎#c=גרסה.סוג.חידה.לוח.שניות.נקודות.רמזים.שם.ביקורת ----
+  // להעלות את V אם משנים את ringOf או את סדר ההגרלות ב־deal: לוח ישן כבר לא יצא אותו דבר
+  // גרסה 1: החידה השלמה. גרסה 2: אותה חידה כשהמילה הראשונה כבר פתורה
+  const V = "1", V_LAST = "2", MARK = "kubishbetz-duel";
+  const clean = name => [...String(name || "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()].slice(0, 14).join("").trim();   // בלי תווי בקרה והיפוך כיוון
+  const hex = text => [...new TextEncoder().encode(text)].map(b => b.toString(16).padStart(2, "0")).join("") || "x";
+  function unhex(h) {
+    if (h === "x") return "";
+    if (!/^([0-9a-f]{2}){1,56}$/.test(h)) throw 0;
+    return clean(new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(h.match(/../g), x => parseInt(x, 16))));
+  }
+  // סוג: c אתגר, r תשובה לאתגר, g תשובה של מי שהרים ידיים
+  function encode(o) {
+    const body = [o.last ? V_LAST : V, o.type, o.id, o.seed.toString(36), o.s, o.p, o.h, hex(clean(o.n))].join(".");
+    return "#c=" + body + "." + print(MARK + body).slice(-6);
+  }
+  const keyOf = (id, seed, last) => id + "." + seed.toString(36) + (last ? ".m" : "");
+  // קישור לסרטון או לפוסט: ‎#p=1.חידה.לוח.ביקורת. נפתח ישר ללוח, ורק המילה הראשונה כבר פתורה
+  // ‎#p=2 הוא קישור הצילום: אותו לוח, אבל אף מילה עוד לא פתורה
+  function encodeLast(id, seed, film) { const body = [film ? "2" : "1", id, seed.toString(36)].join("."); return "#p=" + body + "." + print(MARK + "p" + body).slice(-6); }
+  function decodeLast(hash) {
+    try {
+      const f = decodeURIComponent(hash).toLowerCase().match(/^#p=([a-z0-9.]+)/)[1].replace(/\.+$/, "").split("."), check = f.pop();
+      if (f.length !== 3 || !/^[12]$/.test(f[0]) || !/^[a-z0-9]{1,7}$/.test(f[2]) || print(MARK + "p" + f.join(".")).slice(-6) !== check) return null;
+      const hit = find(f[1]), seed = parseInt(f[2], 36);
+      return hit && seed <= 4294967295 && hit.puzzle[0].includes(" ") ? { ...hit, last: f[0] === "1", film: f[0] === "2", id: f[1], seed } : null;
+    } catch (e) { return null; }
+  }
+  function decode(hash) {   // קישור לא אמין: כל שדה נבדק ונחתך, וכל תקלה מחזירה null
+    try {
+      const raw = decodeURIComponent(hash).toLowerCase().match(/^#c=([a-z0-9.]+)/)[1].replace(/\.+$/, ""), f = raw.split(".");
+      const check = f.pop();
+      if (f.length !== 8 || (f[0] !== V && f[0] !== V_LAST) || !/^[crg]$/.test(f[1]) || print(MARK + f.join(".")).slice(-6) !== check) return null;
+      const num = (x, top) => { if (!/^\d{1,6}$/.test(x)) throw 0; return Math.min(top, Number(x)); };
+      const seed = parseInt(f[3], 36), hit = find(f[2]);
+      if (!hit || !/^[a-z0-9]{1,7}$/.test(f[3]) || seed > 4294967295) return null;
+      const last = f[0] === V_LAST;
+      if (last && !hit.puzzle[0].includes(" ")) return null;
+      return { ...hit, last, type: f[1], id: f[2], seed, key: keyOf(f[2], seed, last), s: num(f[4], 5999), p: num(f[5], 100), h: num(f[6], 40), n: unhex(f[7]), g: f[1] === "g" };
+    } catch (e) { return null; }
+  }
+
+  // ---- זיכרון: הניסיון הראשון במכשיר קובע, וסגירה באמצע ממשיכה מאותו זמן ----
+  let memory = {};
+  try { memory = JSON.parse(localStorage.getItem("kubi-duels")) || {}; } catch (e) {}
+  function keep(key, rec) {
+    memory[key] = { ...rec, t: Date.now() };
+    const keys = Object.keys(memory).sort((a, b) => (memory[b].t || 0) - (memory[a].t || 0));
+    keys.slice(80).forEach(k => delete memory[k]);
+    store("kubi-duels", JSON.stringify(memory));
+  }
+
+  // ---- מי ניצח: יותר נקודות; בתיקו, פחות זמן. מ־10 ומטה הזמן קובע, כי מי שפותר אחרי שהנקודות נגמרו מקבל 10 ---
+  const worth = r => r.g ? -1 : Math.max(LAST, r.p);
+  function judge(me, them) {
+    const a = worth(me), b = worth(them);
+    if (a !== b) return { win: Math.sign(a - b), why: me.g || them.g ? "מי שמרים ידיים מפסיד" : "" };
+    if (me.g) return { win: 0, why: "שני הצדדים הרימו ידיים" };
+    if (me.s === them.s) return { win: 0, why: "אותו זמן" + (me.p === them.p ? " ואותן נקודות" : "") };
+    return { win: me.s < them.s ? 1 : -1, why: me.p === them.p ? "אותן נקודות, והזמן הקצר מנצח" : "מ־" + LAST + " נקודות ומטה הזמן הקצר מנצח" };
+  }
+
+  // ---- הכרטיס ----
+  const box = $("duel"), el = (tag, text, cls) => { const x = document.createElement(tag); x.textContent = text; if (cls) x.className = cls; return x; };
+  const secs = n => n === 1 ? "שנייה אחת" : n + " שניות", inSecs = n => n === 1 ? "בשנייה אחת" : "ב־" + secs(n);
+  const pts = n => n === 1 ? "נקודה אחת" : n + " נקודות", hints = n => n === 0 ? "בלי רמזים" : n === 1 ? "רמז אחד" : n + " רמזים";
+  let onX = null;
+  function card(o) {
+    box.classList.toggle("full", !!o.full);
+    $("duelTitle").textContent = o.title;
+    $("duelSub").textContent = o.sub || "";
+    $("duelWhy").textContent = o.why || "";
+    $("duelMsg").textContent = "";
+    $("duelNameRow").hidden = !o.name; $("duelCopy").hidden = true;
+    $("duelScores").replaceChildren(...(o.scores || []).map(r => {
+      const d = el("div", "", r.win ? "win" : "");
+      if (r.who) d.append(el("span", r.who));
+      if (r.g) d.append(el("b", "ויתור", "word"), el("i", "הרימו ידיים"));
+      else d.append(el("b", r.p), el("i", r.p === 1 ? "נקודה" : "נקודות"));
+      d.append(el("small", secs(r.s)), el("small", hints(r.h)));
+      return d;
+    }));
+    $("duelButtons").replaceChildren(...o.buttons.map(([text, fn, main]) => { const b = el("button", text, main ? "main" : ""); b.type = "button"; b.onclick = fn; return b; }));
+    onX = o.close || close;
+    stopListening();
+    box.classList.add("on");
+    box.firstElementChild.scrollTop = 0;
+    const first = $("duelButtons").firstElementChild; if (first) first.focus({ preventScroll: true, focusVisible: false });
+  }
+  function close() { box.classList.remove("on", "full"); if (box.contains(document.activeElement)) document.activeElement.blur(); }
+  $("duelX").onclick = () => onX();
+  box.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") onX(); };   // המקשים שייכים לכרטיס, לא לקוביות
+  $("duelName").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("duelButtons").firstElementChild.click(); } };
+  const clearHash = () => { if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} };
+
+  const feat = last => last ? "השלמתי את חידת הקובישבץ הזו " : "פתרתי את חידת הקובישבץ הזו ";
+
+  // בחידת סרטון לא רואים נקודות. מי שהשתהה עד שנגמרו שולח הזמנה בלי מספרים. נקבע לפי התוצאה שבקישור, ולכן מבנה הקישור לא השתנה
+  const plain = r => !!r.last && !r.g && r.p <= LAST, PLAIN = "פתרתי את חידת הקובישבץ הזו. תצליחו גם אתם?";
+
+  // ---- שליחה ----
+  const base = () => location.hostname === "kubishbetz.app" ? SITE : location.href.split(/[?#]/)[0];
+  const saved = () => { try { return clean(localStorage.getItem("kubi-name")); } catch (e) { return ""; } };
+  // r: התוצאה שלי. type: אתגר חדש או תשובה
+  function send(r, reply, back) {
+    const type = !reply ? "c" : r.g ? "g" : "r";
+    const words = type === "g" ? "הרמתי ידיים בחידה הזאת בקובישבץ. תצליחו יותר ממני?"
+      : type === "r" ? "עניתי לאתגר בקובישבץ: " + pts(r.p) + ", " + inSecs(r.s) + ". לחצו לראות מי ניצח:"
+      : plain(r) ? PLAIN
+      : feat(r.last) + inSecs(r.s) + ", עם " + pts(r.p) + ". חושבים שאתם יותר חכמים ממני? נסו לפתור את אותה חידה:";
+    const make = () => {
+      const n = clean($("duelName").value);
+      store("kubi-name", n);
+      keep(r.key, { d: 1, s: r.s, p: r.p, h: r.h, g: r.g ? 1 : 0, sent: type, n });
+      return base() + encode({ ...r, type, n });
+    };
+    const done = text => { $("duelMsg").textContent = text; };
+    const copy = async () => {
+      const text = words + "\n" + make();
+      try { await navigator.clipboard.writeText(text); done("הועתק. עכשיו הדביקו בהודעה לחבר"); }
+      catch (e) {   // דפדפן שחוסם העתקה: מציגים את ההודעה מסומנת
+        const t = $("duelCopy"); t.hidden = false; t.value = text; t.focus(); t.select();
+        let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
+        done(ok ? "הועתק. עכשיו הדביקו בהודעה לחבר" : "סמנו את ההודעה, העתיקו ושלחו לחבר");
+      }
+    };
+    const share = async () => {
+      if (!navigator.share) return copy();
+      try { await navigator.share({ text: words, url: make() }); done("אפשר לשלוח גם לעוד חברים"); }
+      catch (e) { if (e.name !== "AbortError") copy(); }
+    };
+    card({ title: reply ? "החזירו אתגר" : "אתגרו חבר", sub: reply ? "החבר יראה את התוצאה שלכם מול שלו" : "החבר יקבל אותה חידה, עם אותן אותיות בהתחלה. התשובה לא נחשפת",
+      scores: !reply && plain(r) ? [] : [r], name: true, close: back || close, buttons: [["שליחה לחבר", share, true], ["העתקת הקישור", copy]] });
+    $("duelName").value = saved();
+  }
+
+  // ---- קבלה ----
+  const them = l => ({ who: l.n || "החבר", s: l.s, p: l.p, h: l.h, g: l.g });
+  function arrive() {   // קישור שנפתח, בכניסה או כשהמשחק כבר פתוח
+    if (/^#p(=|%3d)/i.test(location.hash)) { const l = decodeLast(location.hash); return l ? lastWord(l) : clearHash(); }   // קישור שבור: פשוט המשחק הרגיל
+    if (!/^#c(=|%3d)/i.test(location.hash)) return;
+    const l = decode(location.hash);
+    if (!l) {
+      const go = () => { clearHash(); close(); };
+      return card({ full: true, title: "האתגר לא נפתח", sub: "אולי הקישור נחתך בדרך, או שהחידה השתנתה מאז. בקשו מהחבר קישור חדש, ובינתיים אפשר לשחק", close: go, buttons: [["לשחק בינתיים", go, true]] });
+    }
+    if (duel && !duel.over && duel.link.key === l.key) return close();   // אותו אתגר כבר פתוח
+    const rec = memory[l.key];
+    if (rec && rec.d) {
+      const own = rec.sent === l.type && rec.s === l.s && rec.p === l.p && rec.h === l.h && (rec.n || "") === l.n;
+      if (!own) return result(l, rec, true);
+      const go = () => { clearHash(); close(); };
+      return card({ full: true, title: "זה הקישור ששלחתם", sub: "עכשיו תור החבר. כשתחזור תשובה תראו כאן מי ניצח", scores: plain(l) ? [] : [them({ ...l, n: "התוצאה שלכם" })], close: go, buttons: [["לשחק בינתיים", go, true]] });
+    }
+    const isNew = !rec && newcomer();
+    card({ full: true, title: l.n ? "אתגר מאת " + l.n : "קיבלתם אתגר", sub: rec ? "כבר התחלתם. ממשיכים מ־" + secs(Math.floor(rec.s || 0)) : l.g ? "הרמתי ידיים בחידת הקובישבץ הזו. תצליחו יותר ממני?" : plain(l) ? PLAIN : feat(l.last) + inSecs(l.s) + ", עם " + pts(l.p) + ".\nחושבים שאתם יותר חכמים ממני?",   // גוף ראשון: מתאים לכל שם, בלי לנחש זכר או נקבה
+      scores: rec && !plain(l) ? [{ ...them(l), who: "" }] : [],
+      why: rec ? "" : "לחצו על מתחילים ונסו לפתור מהר יותר.\nהשעון מתחיל בלחיצה, והניסיון הראשון קובע",
+      close: () => { clearHash(); close(); }, buttons: [[rec ? "ממשיכים" : "מתחילים", () => start(l, rec), true], ...(isNew ? [["▶ סרטון הדרכה · דקה אחת", () => window.openTutorial()]] : [])] });   // הסרטון רק למי שעוד לא שיחק; השעון לא רץ בזמן הצפייה
+  }
+  const newcomer = () => !stored("kubi-count") && (() => { try { return localStorage.getItem("kubi-cats") === null; } catch (e) { return true; } })();
+  function lastWord(l) {   // ישר ללוח, בלי פתיח, מסך בית או כרטיס. אותו לוח בכל פתיחה
+    close(); leave();
+    ["cats", "rules", "talk", "scoreHelp", "priv"].forEach(id => $(id).classList.remove("on"));
+    spinning = false;
+    build(l);
+    started = true;
+    timers.forEach(clearTimeout); timers = [];   // הקוביות כבר במקום, מוכנות לסיבוב מיד
+    cubes.forEach(c => c.appear = 1);
+    Object.assign(view, targetView());
+    select(cubes.find(c => !c.locked));
+    trackPuzzle("start");   // קישור צילום לא נספר
+    if (!l.film && newcomer()) nudge();
+  }
+  function nudge() {   // מי שעוד לא שיחק: אצבע קטנה שמראה את התנועה על הקובייה המסומנת, עד הסיבוב הראשון
+    const hand = el("div", "👆"), mine = shown, at = cubes.map(c => c.at).join();
+    hand.id = "nudge"; hand.setAttribute("aria-hidden", "true"); stage.append(hand);
+    say("מגלגלים קובייה באצבע, למעלה או למטה");
+    const timer = setInterval(place, 150); place();
+    function place() {
+      if (shown !== mine || won || cubes.some(c => c.busy) || cubes.map(c => c.at).join() !== at) { clearInterval(timer); hand.remove(); if (shown === mine && !won) say(""); return; }
+      const c = selected || cubes.find(x => !x.locked);
+      hand.style.left = screenX(c) + "px"; hand.style.top = screenY(c) + "px"; hand.style.fontSize = view.u * 1.1 + "px";
+    }
+  }
+  function leave() { duel = null; document.body.classList.remove("duel"); }   // יציאה מאתגר. מה שכבר שוחק נשמר
+  function start(l, rec) {
+    close(); wake();
+    ["cats", "rules", "talk", "scoreHelp", "priv"].forEach(id => $(id).classList.remove("on"));
+    spinning = false; duel = null;
+    build(l);
+    started = true;
+    duel = { link: l, key: l.key, wait: true, over: false, shown: false };
+    document.body.classList.add("duel");
+    const line = $("goal"); line.textContent = l.g ? "לנצח: לפתור" : plain(l) ? "לנצח: לפתור מהר" : "לנצח: " + l.p + " · " + l.s + " שנ׳"; line.classList.remove("late");
+    setTimeout(() => {   // אחרי resetScore של build
+      if (rec) {   // ממשיכים ניסיון שנקטע: אותו זמן, אותם קנסות, והרמזים שכבר נקנו גלויים
+        seconds = rec.s || 0; fines = rec.f || 0; shown.paid = !!rec.w;
+        (rec.r || []).forEach(i => { const c = cubes[i]; if (c && !c.locked) { c.hinted = c.locked = true; c.at = c.ring.indexOf(c.target); c.letters.fill(c.target); c.drawn = ""; } });
+      }
+      showScore(); save();
+    }, 0);
+    const mine = duel;
+    later(() => { mine.wait = false; if (cubes.every(c => frontLetter(c) === c.target)) check(); }, 380 + cubes.length * 70);   // השעון מתחיל כשהקוביות נחתו
+    trackPuzzle("start");
+  }
+  function save() {   // נקרא מהשעון
+    if (!duel || duel.over) return;
+    $("goal").classList.toggle("late", !duel.link.g && points() < duel.link.p);
+    const s = Math.floor(seconds), stamp = s + "/" + fines + "/" + cubes.filter(c => c.hinted).length;
+    if (stamp === duel.stamp) return;
+    duel.stamp = stamp;
+    keep(duel.key, { s: seconds, f: fines, w: shown.paid ? 1 : 0, r: cubes.flatMap((c, i) => c.hinted ? [i] : []) });
+  }
+  function over(gaveUp) {   // נפתר, או הרימו ידיים
+    if (!duel || duel.over) return;
+    duel.over = true;
+    duel.rec = { d: 1, s: Math.floor(seconds), p: gaveUp ? 0 : points(), h: effort().hints, g: gaveUp ? 1 : 0 };
+    keep(duel.key, duel.rec);
+    $("goal").classList.toggle("late", judge(duel.rec, duel.link).win < 0);
+    clearHash();
+  }
+  function reveal() { if (duel && duel.over && !duel.shown) result(duel.link, memory[duel.key] || duel.rec); }
+  function result(l, rec, reopened) {
+    if (duel) { duel.shown = true; showScore(); }
+    const me = { who: "אתם", s: rec.s, p: rec.p, h: rec.h, g: !!rec.g }, foe = them(l), j = judge(me, foe);
+    const again = () => result(l, memory[l.key] || rec, reopened);
+    const fresh = () => {
+      clearHash(); close(); $("cats").classList.remove("on"); markLevel(); wake();
+      if (started && !busy()) spinNew("left"); else { spinning = false; build(); trackPuzzle("start"); }
+      started = true;
+      say("פותרים, ואז אפשר לאתגר חבר");
+    };
+    const buttons = [["חידה חדשה לחבר", fresh]];
+    if (rec.sent !== "c") buttons.unshift([rec.sent ? "לשלוח שוב את התוצאה" : rec.g ? "שליחת התוצאה לחבר" : "החזירו אתגר", () => send({ ...me, who: "", key: l.key, id: l.id, seed: l.seed, last: l.last }, true, again), true]);
+    else buttons[0][2] = true;
+    card({ full: reopened, title: ["הפסדתם הפעם", "תיקו!", "ניצחתם!"][j.win + 1], why: j.why,
+      sub: !reopened ? "" : rec.sent === "c" ? "חזרה תשובה לאתגר שלכם" : "כבר שיחקתם באתגר הזה, והניסיון הראשון קובע",
+      scores: [{ ...me, win: j.win > 0 }, { ...foe, win: j.win < 0 }], close: () => { clearHash(); close(); }, buttons });
+  }
+
+  // ---- הכפתור שמופיע אחרי פתרון ----
+  $("dare").onclick = () => {
+    $("dare").blur();
+    if (duel) return duel.over && result(duel.link, memory[duel.key] || duel.rec);
+    if (!scored) return;
+    const id = idOf(shown.kind, shown.text, shown.clue, shown.extra);
+    send({ key: keyOf(id, shown.seed, shown.taste), id, seed: shown.seed, last: shown.taste, s: Math.floor(seconds), p: points(), h: effort().hints, g: false });
+  };
+  $("backToDuel").onclick = () => $("cats").classList.remove("on");
+  addEventListener("hashchange", arrive);
+  try { arrive(); } finally { document.documentElement.classList.remove("direct"); }
+  return { leave, encodeLast, decodeLast, save, over, reveal, clearHash, encode, decode, idOf, judge, isOpen: () => box.classList.contains("on") };
+})();
+</script>
+<!-- /duel -->
 <div id="rotateTip">🔄 סובב את המסך לרוחב, זה נוח יותר</div>
 <style>
   #rotateTip { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap; pointer-events: none;
