@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עברית שפה יפה · הוראות המשחק</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: "Segoe UI", Arial, sans-serif; background: radial-gradient(circle at 50% 30%, #2f6b4a, #143524); color: #fdf6e3; padding: 24px 14px 40px; }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 30px; margin: 0 0 4px; text-align: center; }
+  .sub { text-align: center; font-size: 18px; margin: 0 0 20px; }
+  section { background: #fdf6e3; color: #2a2418; border-radius: 14px; padding: 14px 18px; margin-bottom: 12px; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  p { font-size: 18px; line-height: 1.5; margin: 0; }
+  .cubes { display: flex; gap: 6px; margin: 10px 0 4px; }
+  .cubes span { width: 46px; height: 46px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 27px; background: linear-gradient(180deg, #fbf1cf, #e3cf98); box-shadow: 0 4px 0 #9c8450; }
+  .cubes .open { background: linear-gradient(180deg, #4f8fe0, #2f6dbd); box-shadow: 0 4px 0 #1f4a82; color: #fff; }
+  .cubes.blue span { background: linear-gradient(180deg, #eefbff, #a4e6ff); box-shadow: 0 4px 0 #7cc8e8, 0 0 14px #a4e6ff; color: #0d3a5c; }
+  .back { display: block; width: fit-content; margin: 20px auto 0; background: #c0432f; color: #fff; border-radius: 30px; padding: 12px 26px; font-size: 19px; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>הוראות המשחק</h1>
+  <p class="sub">עברית שפה יפה: מוצאים את המילה, ולא נופלים בבלוף</p>
+
+  <section>
+    <h2>המטרה</h2>
+    <p>למעלה כתובה הגדרה. גלגלו את הקוביות עד שתמצאו את התשובה.</p>
+  </section>
+
+  <section>
+    <h2>מגלגלים</h2>
+    <p>גררו קוביה למעלה או למטה, או לחצו עליה. הקוביה הכחולה כבר נכונה, והיא לא זזה.</p>
+    <div class="cubes"><span>ע</span><span>מ</span><span>ט</span><span class="open">ה</span></div>
+  </section>
+
+  <section>
+    <h2>תכלת? לא למהר</h2>
+    <p>כשיוצאת מילה אמיתית, הקוביות נצבעות בתכלת. זה לא אומר שהיא התשובה.</p>
+    <div class="cubes blue"><span>ח</span><span>ר</span><span>ד</span><span>ה</span></div>
+  </section>
+
+  <section>
+    <h2>בטוחים?</h2>
+    <p>אם כן, לחצו "כן, זו התשובה". אם לא, המשיכו לגלגל. המילה נשמרת למטה, ואפשר לחזור אליה בלחיצה. מי שכבר יודע יכול גם להקליד את התשובה או לומר אותה.</p>
+  </section>
+
+  <section>
+    <h2>טעיתם?</h2>
+    <p>אחרי טעות ראשונה ממשיכים לשחק. טעות שנייה מסיימת את החידה, ואז רואים את התשובה הנכונה.</p>
+  </section>
+
+  <section>
+    <h2>רמז</h2>
+    <p>מקבלים משפט עם מילה חסרה, ועוד אות אחת נכונה.</p>
+  </section>
+
+  <section>
+    <h2>ניקוד</h2>
+    <p>מתחילים עם 100 נקודות. כל שנייה מורידה נקודה, רמז מוריד 10, וטעות ראשונה מורידה 30. אחרי טעות שנייה מקבלים 0.</p>
+  </section>
+  <a class="back" id="back" href="./">חזרה למשחק</a>
+</main>
+<script>
+// הדף נפתח בלשונית נפרדת כדי שהחידה תחכה. סוגרים אותה, ורק אם אי אפשר עוברים לדף המשחק
+document.getElementById("back").onclick = e => { if (window.opener) { e.preventDefault(); window.close(); setTimeout(() => { location.href = e.target.href; }, 300); } };
+</script>
+</body>
+</html>

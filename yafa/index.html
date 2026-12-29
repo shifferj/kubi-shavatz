@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עברית שפה יפה</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: "Segoe UI", Arial, sans-serif; background: radial-gradient(circle at 50% 30%, #2f6b4a, #143524); color: #fdf6e3; text-align: center; padding: 14px 12px 40px; }
+  header { display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto 12px; font-size: 15px; }
+  #score { background: #0004; border-radius: 10px; padding: 4px 14px; font-size: 22px; font-weight: 700; }
+  #def { max-width: 480px; margin: 0 auto 22px; background: #fdf6e3; color: #2a2418; border-radius: 14px; padding: 14px 16px; font-size: 21px; line-height: 1.4; min-height: 78px; display: flex; flex-direction: column; justify-content: center; }
+  #hintLine { font-size: 17px; color: #7a5a1e; margin-top: 6px; }
+  #cubes { display: flex; justify-content: center; gap: 8px; margin: 0 auto 10px; }
+  .cube { width: min(68px, 17vw); height: min(68px, 17vw); border: 0; border-radius: 12px; font: 700 min(40px, 10vw)/1 "Segoe UI", Arial, sans-serif; color: #2a2418; background: linear-gradient(180deg, #fbf1cf, #e3cf98); box-shadow: 0 6px 0 #9c8450, 0 10px 14px #0006; cursor: pointer; transition: transform .12s; }
+  .cube { padding: 0; user-select: none; }
+  #cubes { touch-action: none; }
+  .cube.rolling { background: none !important; box-shadow: 0 12px 14px #0005 !important; perspective: 420px; }
+  .inner { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9px; backface-visibility: hidden; color: #2a2418; background: linear-gradient(180deg, #fbf1cf, #e3cf98); }
+  .cube.anchor { background: linear-gradient(180deg, #4f8fe0, #2f6dbd); color: #fff; box-shadow: 0 6px 0 #1f4a82, 0 10px 14px #0006; cursor: default; }
+  .blue .cube { background: linear-gradient(180deg, #eefbff, #a4e6ff); box-shadow: 0 6px 0 #7cc8e8, 0 0 26px 4px #bdefff; color: #0d3a5c; }
+  .win .cube { background: linear-gradient(180deg, #8fd97a, #4fae3f); box-shadow: 0 6px 0 #2f7325, 0 0 20px #8fd97a; color: #fff; }
+  .lose .cube { background: linear-gradient(180deg, #f08a78, #cc4a38); box-shadow: 0 6px 0 #8a2c20; color: #fff; }
+  .tip { font-size: 14px; opacity: .75; margin: 14px 0; min-height: 20px; }
+  button.act { border: 0; border-radius: 30px; padding: 12px 22px; margin: 5px; font: 700 18px "Segoe UI", Arial, sans-serif; cursor: pointer; background: #fdf6e3; color: #2a2418; }
+  button.red { background: #c0432f; color: #fff; }
+  button.lock { background: #c9f1ff; color: #0d3a5c; }
+  #askText { font-size: 21px; font-weight: 700; margin: 4px 0 6px; }
+  #chips { min-height: 40px; margin-top: 8px; }
+  .chip { border: 1px solid #a9d8f7; background: transparent; color: #cfe9fb; border-radius: 20px; padding: 5px 12px; margin: 3px; font-size: 16px; cursor: pointer; }
+  .chip.bad { border-color: #f08a78; color: #ffb9ac; text-decoration: line-through; cursor: default; }
+  #typeRow input { font-size: 20px; padding: 10px; border-radius: 10px; border: 0; width: 190px; text-align: center; }
+  #heard { font-size: 20px; margin: 10px; }
+  #result { display: none; max-width: 480px; margin: 14px auto; background: #fdf6e3; color: #2a2418; border-radius: 14px; padding: 16px; }
+  #result .word { font-size: 40px; font-weight: 700; }
+  #result p { margin: 8px 0; font-size: 18px; }
+  .rules { display: inline-block; border: 2px solid #fdf6e3; border-radius: 30px; padding: 10px 22px; color: #fdf6e3; font-size: 18px; font-weight: 700; text-decoration: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><span>עברית שפה יפה <b id="num"></b></span><span id="score">100</span></header>
+<div id="def"><div id="defText"></div><div id="hintLine"></div></div>
+<div id="cubes"></div>
+<div class="tip" id="tip">גררו קוביה למעלה או למטה כדי לגלגל. אפשר גם בגלגלת או בלחיצה</div>
+<div id="ask" hidden><div id="askText"></div><button class="act lock" id="lock">כן, זו התשובה</button><button class="act" id="keep">לא, ממשיכים לגלגל</button></div>
+<div id="controls">
+  <button class="act red" id="voice">אני יודע · קול</button>
+  <button class="act red" id="typeBtn">אני יודע · הקלדה</button>
+  <button class="act" id="hint">רמז</button>
+  <div id="typeRow" hidden><input id="answer" autocomplete="off"> <button class="act" id="send">זו התשובה</button></div>
+  <div id="heard" hidden></div>
+</div>
+<div id="chips"></div>
+<div id="result"></div>
+<div><button class="act" id="again">את החידה מהתחלה</button><button class="act" id="next">לחידה הבאה</button></div>
+<p><a class="rules" href="hanchayot.html" target="_blank" rel="opener">הוראות המשחק</a></p>
+
+<script>
+// words = כל המילים האמיתיות שזוהו ביד מתוך הפאות. רשימה חלקית.
+const PUZZLES = [
+ {"word": "תוגה", "nikud": "תּוּגָה", "sentence": "___ חרישית ירדה עליו כשהרכבת התרחקה.", "anchor": 3, "faces": ["תחד", "ומרא", "גדמ", "ה"], "words": "תוגה תודה תרמה תאמה חוגה חודה חומה חמדה חממה חרגה חרדה דודה דומה דממה דאגה דרגה דרמה", "def": "עצב שקט ועמוק"},
+ {
+  "word": "ערגה",
+  "nikud": "עֶרְגָּה",
+  "def": "געגוע חזק",
+  "sentence": "חש ___ עזה לבית שעזב.",
+  "anchor": 3,
+  "faces": [
+   "עחדט",
+   "רמאס",
+   "גדלט",
+   "ה"
+  ],
+  "words": "ערגה ערלה עמדה עמלה חרגה חרדה חרטה חמדה חמלה דרגה דאגה טרדה"
+ },
+ {
+  "word": "הילה",
+  "nikud": "הִלָּה",
+  "def": "עיגול של אור סביב הירח",
+  "sentence": "בלילה הערפילי הקיפה את הירח ___ חיוורת.",
+  "anchor": 3,
+  "faces": [
+   "הנא",
+   "יהו",
+   "לרג",
+   "ה"
+  ],
+  "words": "הילה הורה הוגה נהרה נורה נהגה נוגה אילה אורה אירה"
+ },
+ {
+  "word": "נקיק",
+  "nikud": "נָקִיק",
+  "def": "עמק צר ועמוק בין סלעים",
+  "sentence": "המים חצבו בסלע ___ צר, והשמש בקושי נכנסה אליו.",
+  "anchor": 3,
+  "faces": [
+   "נאמע",
+   "קפצ",
+   "יו",
+   "ק"
+  ],
+  "words": "נקיק אפיק מצוק עקיק מפיק מציק נפיק נציק אציק אצוק"
+ },
+ {
+  "word": "עגור",
+  "nikud": "עָגוּר",
+  "def": "ציפור גדולה, ארוכת רגליים וצוואר, שחולפת כאן בנדידה",
+  "sentence": "___ אפור נחת בשדה ופרש כנפיים רחבות.",
+  "anchor": 3,
+  "faces": [
+   "עדזנ",
+   "גרמל",
+   "ויפל",
+   "ר"
+  ],
+  "words": "עגור דרור זמיר עמיר ערור נגור נמיר"
+ },
+ {
+  "word": "חדווה",
+  "nikud": "חֶדְוָה",
+  "def": "שמחה גדולה",
+  "sentence": "___ מילאה את הבית כשכולם חזרו.",
+  "anchor": 4,
+  "faces": [
+   "חתשג",
+   "דקלא",
+   "וי",
+   "וזג",
+   "ה"
+  ],
+  "words": "חדווה תקווה שלווה גאווה תאווה תלווה חלווה"
+ },
+ {"word": "אבוקה", "nikud": "אֲבוּקָה", "def": "לפיד בוער", "sentence": "הם צעדו בחושך, ובראשם ___ בוערת.", "anchor": 4, "faces": ["מאת", "דבנ", "ולצ", "רק", "ה"], "words": "אבוקה מדורה מנורה אדוקה מנוקה תדלקה"},
+ {"word": "חרון", "nikud": "חָרוֹן", "def": "כעס גדול ובוער", "sentence": "___ עצור נשמע בקולו.", "anchor": 3, "faces": ["חיזק", "רגדל", "וג", "נ"], "words": "חרונ חלונ יגונ ידונ ילונ זדונ קרונ קלונ ירונ"},
+ {"word": "שאון", "nikud": "שָׁאוֹן", "def": "רעש חזק שלא נפסק", "sentence": "מעל ___ הגלים היה קשה לשמוע אותה.", "anchor": 3, "faces": ["שחרה", "אמזצ", "וג", "נ"], "words": "שאונ חזונ רצונ רזונ המונ"},
+ {"word": "שביב", "nikud": "שְׁבִיב", "def": "ניצוץ קטן", "sentence": "נשאר בו ___ אחרון של תקווה.", "anchor": 2, "faces": ["שנסא", "בתח", "י", "לב"], "words": "שביב שביל שתיל נתיב נחיל סביל סביב אביב אחיל"},
+ {"word": "רסיס", "nikud": "רְסִיס", "def": "שבר זעיר וחד", "sentence": "___ של זכוכית נצנץ על הרצפה.", "anchor": 2, "faces": ["רפג", "סתב", "י", "סתשר"], "words": "רסיס פתית גביש גביר פתיר גתית גבית רבית"},
+ {"word": "גלימה", "nikud": "גְּלִימָה", "def": "בגד ארוך ורחב שלובשים מעל הבגדים", "sentence": "הקוסם הניף את ה___ ונעלם.", "anchor": 4, "faces": ["גחקש", "לטמ", "יז", "מפכ", "ה"], "words": "גלימה גליפה חליפה חטיפה חמימה קליפה קטיפה קטימה שליפה שטיפה שמיכה שמימה חלימה"},
+ {"word": "קמרון", "nikud": "קִמְרוֹן", "def": "תקרה בצורת קשת", "sentence": "קולם הדהד תחת ה___ הגבוה.", "anchor": 4, "faces": ["קאפח", "מרע", "רמט", "וג", "נ"], "words": "קמרונ ארמונ פעמונ חרמונ קרטונ אמרגנ"},
+ {"word": "יבבה", "nikud": "יְבָבָה", "def": "בכי חלש ומקוטע", "sentence": "מהחדר הסגור נשמעה ___ חרישית.", "anchor": 3, "faces": ["יאז", "בנע", "בחק", "ה"], "words": "יבבה אנחה אנקה זעקה אבקה ינחה ינקה זנחה זבחה אבחה"},
+ {"word": "תרועה", "nikud": "תְּרוּעָה", "def": "קול חזק של חצוצרה או שופר", "sentence": "___ של שופר פילחה את הדממה.", "anchor": 4, "faces": ["מתש", "מהר", "וז", "למע", "ה"], "words": "תרועה מהולה מהומה מרומה תרומה שמועה שרועה"},
+ {"word": "בקעה", "nikud": "בִּקְעָה", "def": "שטח נמוך ורחב בין הרים", "sentence": "מן ההר ראו את כל ה___ הירוקה.", "anchor": 3, "faces": ["גבש", "בקפ", "על", "ה"], "words": "בקעה גבעה שפלה שבעה שקעה שקלה גבלה שפעה"},
+ {"word": "יובל", "nikud": "יוּבַל", "def": "נחל קטן שנשפך לנהר גדול", "sentence": "גשר עץ קטן עובר מעל ה___ הצפוני.", "anchor": 1, "faces": ["יאח", "ו", "בהפ", "לר"], "words": "יובל אוהל אופל חובל חובר חופר יופל יופר"},
+ {"word": "ענווה", "nikud": "עֲנָוָה", "def": "צניעות, בלי להתנשא על אחרים", "sentence": "אף שזכתה בפרס, דיברה ב___.", "anchor": 4, "faces": ["עגתש", "נאלק", "וי", "וזג", "ה"], "words": "ענווה עלווה גאווה תאווה תלווה תקווה שלווה ענוגה עליזה גנוזה גניזה"},
+ {"word": "תהום", "nikud": "תְּהוֹם", "def": "עומק עצום שלא רואים את סופו", "sentence": "הם עמדו על שפת ה___ והביטו למטה.", "anchor": 3, "faces": ["תמיח", "הרקל", "וז", "מ"], "words": "תהומ תרומ תקומ מרומ מקומ יהומ ירומ יקומ חרומ חלומ"},
+ {"word": "איגרת", "nikud": "אִגֶּרֶת", "def": "מכתב, במילה ישנה וחגיגית", "sentence": "השליח הביא ___ חתומה מהמלך.", "anchor": 4, "faces": ["מא", "חיזס", "בגכת", "רצ", "ת"], "words": "איגרת מחברת מזכרת מחתרת מיגרת מסגרת איכרת איתרת אזכרת מסברת"},
+ {"word": "מבוע", "nikud": "מַבּוּעַ", "def": "מעיין, מקום שמים פורצים בו מהאדמה", "sentence": "הם שתו מים קרים מן ה___.", "anchor": 2, "faces": ["מגנ", "בדח", "ו", "עלכ"], "words": "מבוע מבול מבוכ מדוע מחול מחוכ גבול גדול גדוע נבוכ נחול"},
+ {"word": "אדווה", "nikud": "אַדְוָה", "def": "גל קטן על פני המים", "sentence": "אבן קטנה נפלה לאגם, ו___ עדינה התפשטה סביבה.", "anchor": 4, "faces": ["אחשע", "דלנ", "וי", "וג", "ה"], "words": "אדווה אלווה חדווה חלווה שלווה ענווה עלווה ענוגה"},
+ {"word": "כמיהה", "nikud": "כְּמִיהָה", "def": "געגוע עמוק למשהו רחוק", "sentence": "___ ישנה משכה אותו אל הים.", "anchor": 4, "faces": ["כנשת", "משת", "יג", "הקמ", "ה"], "words": "כמיהה תמיהה תמימה נשיקה נשימה שתיקה נתיקה"},
+ {"word": "דוגית", "nikud": "דּוּגִית", "def": "סירת דייגים קטנה", "sentence": "ה___ חזרה לחוף עם רשת מלאה.", "anchor": 1, "faces": ["דצחז", "ו", "גפל", "יז", "תצ"], "words": "דוגית צופית חופית חולית זוגית"},
+ {"word": "משכן", "nikud": "מִשְׁכָּן", "def": "בית, מקום מגורים, במילה חגיגית", "sentence": "הארמון הישן הוא ה___ של המשפחה.", "anchor": 0, "faces": ["מ", "חקפש", "סלכ", "הטנ"], "words": "משכנ משכה משלה משלט משסה מחסה מחסנ מחלה מחכה מקלט מקלה מקלנ מפלט מפלה מפכה"},
+ {"word": "מצולה", "nikud": "מְצוּלָה", "def": "המקום העמוק ביותר בים", "sentence": "הספינה הטבועה נחה ב___ החשוכה.", "anchor": 0, "faces": ["מ", "צנד", "וז", "לדקח", "הג"], "words": "מצולה מצודה מצוקה מנודה מנוקה מנוחה מדודה"}
+];
+
+const FIN = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
+const plain = s => s.replace(/[^א-ת]/g, "").replace(/[ךםןףץ]/g, c => ({ "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" })[c]);
+const shown = w => { const p = plain(w), l = p.slice(-1); return p.slice(0, -1) + (FIN[l] || l); };
+const $ = id => document.getElementById(id);
+
+const WRONG_FINE = 30;   // מחיר הטעות הראשונה. הטעות השנייה מסיימת את החידה
+let wrong = [], hinted = -1, n = 0, P, idx, set, found, done, seconds, fines, timer, rec;
+
+const current = () => idx.map((i, c) => P.faces[c][i]).join("");
+
+function load(k) {
+  n = (k + PUZZLES.length) % PUZZLES.length;
+  P = PUZZLES[n];
+  set = new Set(P.words.split(" ").map(plain));
+  hinted = -1; found = []; wrong = []; done = false; seconds = 0; fines = 0;
+  const sol = plain(P.word);
+  let tries = 0;
+  do {
+    idx = P.faces.map((f, c) => c === P.anchor ? 0 : Math.floor(Math.random() * f.length));
+  } while (set.has(current()) && ++tries < 200);
+  if (idx.some((i, c) => P.faces[c].indexOf(sol[c]) < 0)) console.error("missing solution letter", P.word);
+  $("num").textContent = (n + 1) + " מתוך " + PUZZLES.length;
+  $("defText").textContent = P.def;
+  $("hintLine").textContent = "";
+  $("result").style.display = "none";
+  $("controls").hidden = false;
+  $("typeRow").hidden = $("heard").hidden = true;
+  $("answer").value = "";
+  $("hint").disabled = false;
+  clearInterval(timer);
+  timer = setInterval(() => { if (!done && !document.hidden) { seconds++; score(); } }, 1000);
+  draw(); score();
+}
+
+const points = () => Math.max(0, 100 - seconds - fines);
+function score() { if (!done) $("score").textContent = points(); }
+
+function draw() {
+  const box = $("cubes"), focus = [...box.children].indexOf(document.activeElement);
+  gen++; busy = {};
+  box.innerHTML = "";
+  P.faces.forEach((f, c) => {
+    const b = document.createElement("button");
+    b.className = "cube" + (c === P.anchor || c === hinted ? " anchor" : "");
+    const l = f[idx[c]];
+    b.textContent = c === P.faces.length - 1 ? (FIN[l] || l) : l;
+    b.onclick = e => { if (!e.detail) roll(c, 1); };   // מקלדת בלבד; עכבר ומגע מטופלים למטה
+    box.appendChild(b);
+  });
+  if (focus >= 0 && !done) box.children[focus]?.focus({ preventScroll: true });
+  const w = current(), real = set.has(w);
+  if (!done) {
+    const bad = wrong.includes(w);
+    box.className = bad ? "lose" : real ? "blue" : "";
+    $("ask").hidden = !real || bad;
+    $("askText").textContent = "האם אתם בטוחים שהתשובה הנכונה היא " + shown(w) + "?";
+    if (real && !found.includes(w)) found.push(w);
+    $("tip").textContent = bad ? "זו לא התשובה. המשיכו לגלגל, נשאר ניסיון אחד" : real ? "זו מילה אמיתית, אבל לא בטוח שזו התשובה" : "גררו קוביה למעלה או למטה כדי לגלגל. אפשר גם בגלגלת או בלחיצה";
+  }
+  $("chips").innerHTML = "";
+  if (!done) wrong.forEach(x => {
+    const b = document.createElement("span");
+    b.className = "chip bad"; b.textContent = shown(x);
+    $("chips").appendChild(b);
+  });
+  if (!done) found.filter(x => x !== w && !wrong.includes(x) && (hinted < 0 || x[hinted] === plain(P.word)[hinted])).forEach(x => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = shown(x);
+    b.onclick = () => { idx = P.faces.map((f, c) => Math.max(0, f.indexOf(x[c]))); draw(); };
+    $("chips").appendChild(b);
+  });
+}
+
+/* גלגול: הקוביה מסתובבת סביב צירה והאות הבאה עולה מהפאה הסמוכה */
+let gen = 0, busy = {};
+const free = c => !done && c >= 0 && c !== P.anchor && c !== hinted;
+const letterAt = (c, i) => { const l = P.faces[c][i]; return c === P.faces.length - 1 ? (FIN[l] || l) : l; };
+function roll(c, step) {   // 1 = למעלה, -1 = למטה
+  if (!free(c)) return;
+  if (busy[c]) { if (busy[c].length < 3) busy[c].push(step); return; }
+  busy[c] = [];
+  const box = $("cubes"), len = P.faces[c].length;
+  box.className = ""; $("ask").hidden = true;
+  const spin = () => {
+    const b = box.children[c], half = b.offsetHeight / 2, to = (idx[c] + step + len) % len;
+    b.className = "cube rolling"; b.textContent = "";
+    const inner = document.createElement("span"); inner.className = "inner";
+    [[idx[c], 0], [to, -90 * step]].forEach(([i, a]) => {
+      const f = document.createElement("span"); f.className = "face"; f.textContent = letterAt(c, i);
+      f.style.transform = `rotateX(${a}deg) translateZ(${half}px)`; inner.appendChild(f);
+    });
+    b.appendChild(inner);
+    const mine = gen, z = `translateZ(${-half}px) `;
+    inner.animate([{ transform: z + "rotateX(0deg)" }, { transform: z + `rotateX(${90 * step}deg)` }],
+      { duration: 280, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+    setTimeout(() => {   // טיימר ולא onfinish: מסתיים בזמן גם כשהדפדפן מדלג על תמונות
+      if (mine !== gen) return;
+      idx[c] = to;
+      if (busy[c].length) { step = busy[c].shift(); return spin(); }
+      delete busy[c];
+      if (Object.keys(busy).length) { b.className = "cube"; b.textContent = letterAt(c, to); }   // קוביה אחרת עוד באוויר
+      else draw();
+    }, 285);
+  };
+  spin();
+}
+{
+  const box = $("cubes"); let g = null, wheelAt = 0;
+  const at = e => [...box.children].findIndex(b => b.contains(e.target));
+  box.addEventListener("pointerdown", e => { const c = at(e); if (e.button || !free(c)) return; g = { c, y: e.clientY, id: e.pointerId }; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", e => { if (!g || e.pointerId !== g.id) return; const dy = e.clientY - g.y; if (Math.abs(dy) > 18) { const c = g.c; g = null; roll(c, dy < 0 ? 1 : -1); } });
+  box.addEventListener("pointerup", e => { if (g && e.pointerId === g.id) { const c = g.c; g = null; roll(c, 1); } });
+  box.addEventListener("pointercancel", () => { g = null; });
+  box.addEventListener("wheel", e => { const c = at(e); if (c < 0) return; e.preventDefault(); if (e.timeStamp - wheelAt < 120 || Math.abs(e.deltaY) < 4) return; wheelAt = e.timeStamp; roll(c, e.deltaY > 0 ? -1 : 1); }, { passive: false });
+  box.addEventListener("keydown", e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); roll(at(e), d); } });
+}
+
+function answer(text) {
+  if (done) return;
+  const sol = plain(P.word);
+  let a = plain(text);
+  if (!a) return;
+  const ok = a === sol || (!set.has(a) && a[0] + a.slice(1).replace(/[וי]/g, "") === sol[0] + sol.slice(1).replace(/[וי]/g, ""));
+  if (!ok && wrong.includes(a)) { $("tip").textContent = "את המילה הזאת כבר ניסיתם"; return; }
+  if (!ok && !wrong.length) {   // טעות ראשונה: המילה יורדת למטה וממשיכים
+    wrong.push(a); fines += WRONG_FINE;
+    $("typeRow").hidden = $("heard").hidden = true; $("answer").value = "";
+    score(); draw();
+    $("tip").textContent = shown(a) + " היא לא התשובה. המשיכו לגלגל, נשאר ניסיון אחד";
+    return;
+  }
+  const pts = ok ? Math.max(10, points()) : 0;
+  done = true; clearInterval(timer);
+  $("score").textContent = pts;
+  idx = P.faces.map((f, c) => Math.max(0, f.indexOf(sol[c])));
+  draw();
+  $("cubes").className = ok ? "win" : "lose";
+  $("ask").hidden = true; $("controls").hidden = true;
+  $("tip").textContent = ok ? "נכון! " + pts + " נקודות" : "לא הפעם. עניתם: " + shown(a);
+  const r = $("result");
+  r.innerHTML = "";
+  const add = (tag, cls, t) => { const e = document.createElement(tag); e.className = cls; e.textContent = t; r.appendChild(e); };
+  if (!ok) add("p", "", "התשובה הנכונה היא:");
+  add("div", "word", P.nikud);
+  add("p", "", P.def);
+  add("p", "", P.sentence.replace("___", shown(sol)));
+  r.style.display = "block";
+}
+
+$("lock").onclick = () => { if (!Object.keys(busy).length) answer(current()); };
+$("keep").onclick = () => { $("ask").hidden = true; $("tip").textContent = "המילה נשמרה למטה. אפשר לחזור אליה בלחיצה";
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = shown(current()); b.onclick = draw; $("chips").appendChild(b); };
+$("hint").onclick = () => { if (done) return; fines += 10; score(); $("hintLine").textContent = P.sentence; $("hint").disabled = true; hinted = P.anchor === 0 ? 1 : 0; idx[hinted] = P.faces[hinted].indexOf(plain(P.word)[hinted]); draw(); };
+$("typeBtn").onclick = () => { $("typeRow").hidden = false; $("answer").focus(); };
+$("send").onclick = () => answer($("answer").value);
+$("answer").onkeydown = e => { if (e.key === "Enter") answer($("answer").value); };
+$("next").onclick = () => { if (rec) rec.abort(); load(n + 1); };
+$("again").onclick = () => { if (rec) rec.abort(); load(n); };
+
+function say(msg, word) {
+  const h = $("heard");
+  h.hidden = false; h.innerHTML = "";
+  h.appendChild(document.createTextNode(msg + " "));
+  if (word) {
+    const yes = document.createElement("button"); yes.className = "act lock"; yes.textContent = "כן, התשובה היא " + shown(word); yes.onclick = () => answer(word);
+    const no = document.createElement("button"); no.className = "act"; no.textContent = "לא אמרתי את זה"; no.onclick = () => { h.hidden = true; };
+    h.append(yes, no);
+  }
+}
+
+$("voice").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return say("בדפדפן הזה אין זיהוי קולי. אפשר להקליד.");
+  if (rec) rec.abort();
+  rec = new SR();
+  rec.lang = "he-IL"; rec.maxAlternatives = 5;
+  let got = false;
+  rec.onresult = e => {
+    got = true;
+    const alts = [...e.results[0]].map(a => plain(a.transcript)).filter(Boolean);
+    if (!alts.length) return say("לא הבנתי. נסו שוב.");
+    say("שמעתי:", alts.find(a => a === plain(P.word)) || alts[0]);
+  };
+  rec.onerror = () => { got = true; say("לא שמעתי. בדקו שהמיקרופון מאושר ונסו שוב."); };
+  rec.onend = () => { if (!got) say("לא שמעתי כלום. נסו שוב."); };
+  say("מקשיב...");
+  rec.start();
+};
+
+load(0);
+</script>
+</body>
+</html>
