@@ -9,7 +9,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; font-family: "Segoe UI", Arial, sans-serif; background: radial-gradient(circle at 50% 30%, #2f6b4a, #143524); color: #fdf6e3; text-align: center; padding: 14px 12px 40px; }
   header { display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto 12px; font-size: 15px; }
-  #score { background: #0004; border-radius: 10px; padding: 4px 14px; font-size: 22px; font-weight: 700; }
+  .pts { background: #0004; border-radius: 10px; padding: 4px 14px; }
+  #score { font-size: 22px; font-weight: 700; }
   #def { max-width: 480px; margin: 0 auto 22px; background: #fdf6e3; color: #2a2418; border-radius: 14px; padding: 14px 16px; font-size: 21px; line-height: 1.4; min-height: 78px; display: flex; flex-direction: column; justify-content: center; }
   #hintLine { font-size: 17px; color: #7a5a1e; margin-top: 6px; }
   #cubes { display: flex; justify-content: center; gap: 8px; margin: 0 auto 10px; }
@@ -23,7 +24,7 @@
   .blue .cube { background: linear-gradient(180deg, #eefbff, #a4e6ff); box-shadow: 0 6px 0 #7cc8e8, 0 0 26px 4px #bdefff; color: #0d3a5c; }
   .win .cube { background: linear-gradient(180deg, #8fd97a, #4fae3f); box-shadow: 0 6px 0 #2f7325, 0 0 20px #8fd97a; color: #fff; }
   .lose .cube { background: linear-gradient(180deg, #f08a78, #cc4a38); box-shadow: 0 6px 0 #8a2c20; color: #fff; }
-  .tip { font-size: 14px; opacity: .75; margin: 14px 0; min-height: 20px; }
+  .tip { font-size: 17px; margin: 14px 0; min-height: 20px; }
   button.act { border: 0; border-radius: 30px; padding: 12px 22px; margin: 5px; font: 700 18px "Segoe UI", Arial, sans-serif; cursor: pointer; background: #fdf6e3; color: #2a2418; }
   button.red { background: #c0432f; color: #fff; }
   button.lock { background: #c9f1ff; color: #0d3a5c; }
@@ -41,16 +42,16 @@
 </style>
 </head>
 <body>
-<header><span>עברית שפה יפה <b id="num"></b></span><span id="score">100</span></header>
+<header><span>עברית שפה יפה <b id="num"></b></span><span class="pts"><span id="score">100</span> נקודות</span></header>
 <div id="def"><div id="defText"></div><div id="hintLine"></div></div>
 <div id="cubes"></div>
-<div class="tip" id="tip">גררו קוביה למעלה או למטה כדי לגלגל. אפשר גם בגלגלת או בלחיצה</div>
+<div class="tip" id="tip">לחצו על קוביה או גררו אותה כדי להחליף אות. האות הכחולה כבר במקומה</div>
 <div id="ask" hidden><div id="askText"></div><button class="act lock" id="lock">כן, זו התשובה</button><button class="act" id="keep">לא, ממשיכים לגלגל</button></div>
 <div id="controls">
   <button class="act red" id="voice">אני יודע · קול</button>
   <button class="act red" id="typeBtn">אני יודע · הקלדה</button>
-  <button class="act" id="hint">רמז</button>
-  <div id="typeRow" hidden><input id="answer" autocomplete="off"> <button class="act" id="send">זו התשובה</button></div>
+  <button class="act" id="hint">רמז (מוריד 10 נקודות)</button>
+  <div id="typeRow" hidden><input id="answer" autocomplete="off"> <button class="act" id="send">זו התשובה</button> <button class="act" id="cancel">ביטול</button></div>
   <div id="heard" hidden></div>
 </div>
 <div id="chips"></div>
@@ -93,7 +94,7 @@ const PUZZLES = [
  {
   "word": "נקיק",
   "nikud": "נָקִיק",
-  "def": "עמק צר ועמוק בין סלעים",
+  "def": "סדק או מעבר צר ועמוק בסלע",
   "sentence": "המים חצבו בסלע ___ צר, והשמש בקושי נכנסה אליו.",
   "anchor": 3,
   "faces": [
@@ -135,7 +136,7 @@ const PUZZLES = [
  },
  {"word": "אבוקה", "nikud": "אֲבוּקָה", "def": "לפיד בוער", "sentence": "הם צעדו בחושך, ובראשם ___ בוערת.", "anchor": 4, "faces": ["מאת", "דבנ", "ולצ", "רק", "ה"], "words": "אבוקה מדורה מנורה אדוקה מנוקה תדלקה"},
  {"word": "חרון", "nikud": "חָרוֹן", "def": "כעס גדול ובוער", "sentence": "___ עצור נשמע בקולו.", "anchor": 3, "faces": ["חיזק", "רגדל", "וג", "נ"], "words": "חרונ חלונ יגונ ידונ ילונ זדונ קרונ קלונ ירונ"},
- {"word": "שאון", "nikud": "שָׁאוֹן", "def": "רעש חזק שלא נפסק", "sentence": "מעל ___ הגלים היה קשה לשמוע אותה.", "anchor": 3, "faces": ["שחרה", "אמזצ", "וג", "נ"], "words": "שאונ חזונ רצונ רזונ המונ"},
+ {"word": "שאון", "nikud": "שָׁאוֹן", "def": "רעש חזק והמולה", "sentence": "מעל ___ הגלים היה קשה לשמוע אותה.", "anchor": 3, "faces": ["שחר", "אמזצ", "וג", "נ"], "words": "שאונ חזונ רצונ רזונ"},
  {"word": "שביב", "nikud": "שְׁבִיב", "def": "ניצוץ קטן", "sentence": "נשאר בו ___ אחרון של תקווה.", "anchor": 2, "faces": ["שנסא", "בתח", "י", "לב"], "words": "שביב שביל שתיל נתיב נחיל סביל סביב אביב אחיל"},
  {"word": "רסיס", "nikud": "רְסִיס", "def": "שבר זעיר וחד", "sentence": "___ של זכוכית נצנץ על הרצפה.", "anchor": 2, "faces": ["רפג", "סתב", "י", "סתשר"], "words": "רסיס פתית גביש גביר פתיר גתית גבית רבית"},
  {"word": "גלימה", "nikud": "גְּלִימָה", "def": "בגד ארוך ורחב שלובשים מעל הבגדים", "sentence": "הקוסם הניף את ה___ ונעלם.", "anchor": 4, "faces": ["גחקש", "לטמ", "יז", "מפכ", "ה"], "words": "גלימה גליפה חליפה חטיפה חמימה קליפה קטיפה קטימה שליפה שטיפה שמיכה שמימה חלימה"},
@@ -143,16 +144,16 @@ const PUZZLES = [
  {"word": "יבבה", "nikud": "יְבָבָה", "def": "בכי חלש ומקוטע", "sentence": "מהחדר הסגור נשמעה ___ חרישית.", "anchor": 3, "faces": ["יאז", "בנע", "בחק", "ה"], "words": "יבבה אנחה אנקה זעקה אבקה ינחה ינקה זנחה זבחה אבחה"},
  {"word": "תרועה", "nikud": "תְּרוּעָה", "def": "קול חזק של חצוצרה או שופר", "sentence": "___ של שופר פילחה את הדממה.", "anchor": 4, "faces": ["מתש", "מהר", "וז", "למע", "ה"], "words": "תרועה מהולה מהומה מרומה תרומה שמועה שרועה"},
  {"word": "בקעה", "nikud": "בִּקְעָה", "def": "שטח נמוך ורחב בין הרים", "sentence": "מן ההר ראו את כל ה___ הירוקה.", "anchor": 3, "faces": ["גבש", "בקפ", "על", "ה"], "words": "בקעה גבעה שפלה שבעה שקעה שקלה גבלה שפעה"},
- {"word": "יובל", "nikud": "יוּבַל", "def": "נחל קטן שנשפך לנהר גדול", "sentence": "גשר עץ קטן עובר מעל ה___ הצפוני.", "anchor": 1, "faces": ["יאח", "ו", "בהפ", "לר"], "words": "יובל אוהל אופל חובל חובר חופר יופל יופר"},
+ {"word": "יובל", "nikud": "יוּבָל", "def": "נחל שזורם אל נהר אחר", "sentence": "גשר עץ קטן עובר מעל ה___ הצפוני.", "anchor": 1, "faces": ["יאח", "ו", "בהפ", "לר"], "words": "יובל אוהל אופל חובל חובר חופר יופל יופר"},
  {"word": "ענווה", "nikud": "עֲנָוָה", "def": "צניעות, בלי להתנשא על אחרים", "sentence": "אף שזכתה בפרס, דיברה ב___.", "anchor": 4, "faces": ["עגתש", "נאלק", "וי", "וזג", "ה"], "words": "ענווה עלווה גאווה תאווה תלווה תקווה שלווה ענוגה עליזה גנוזה גניזה"},
  {"word": "תהום", "nikud": "תְּהוֹם", "def": "עומק עצום שלא רואים את סופו", "sentence": "הם עמדו על שפת ה___ והביטו למטה.", "anchor": 3, "faces": ["תמיח", "הרקל", "וז", "מ"], "words": "תהומ תרומ תקומ מרומ מקומ יהומ ירומ יקומ חרומ חלומ"},
- {"word": "איגרת", "nikud": "אִגֶּרֶת", "def": "מכתב, במילה ישנה וחגיגית", "sentence": "השליח הביא ___ חתומה מהמלך.", "anchor": 4, "faces": ["מא", "חיזס", "בגכת", "רצ", "ת"], "words": "איגרת מחברת מזכרת מחתרת מיגרת מסגרת איכרת איתרת אזכרת מסברת"},
+ {"word": "איגרת", "nikud": "אִגֶּרֶת", "def": "מכתב רשמי או חגיגי", "sentence": "השליח הביא ___ חתומה מהמלך.", "anchor": 4, "faces": ["מא", "חיזס", "בגכת", "רצ", "ת"], "words": "איגרת מחברת מזכרת מחתרת מיגרת מסגרת איכרת איתרת אזכרת מסברת"},
  {"word": "מבוע", "nikud": "מַבּוּעַ", "def": "מעיין, מקום שמים פורצים בו מהאדמה", "sentence": "הם שתו מים קרים מן ה___.", "anchor": 2, "faces": ["מגנ", "בדח", "ו", "עלכ"], "words": "מבוע מבול מבוכ מדוע מחול מחוכ גבול גדול גדוע נבוכ נחול"},
  {"word": "אדווה", "nikud": "אַדְוָה", "def": "גל קטן על פני המים", "sentence": "אבן קטנה נפלה לאגם, ו___ עדינה התפשטה סביבה.", "anchor": 4, "faces": ["אחשע", "דלנ", "וי", "וג", "ה"], "words": "אדווה אלווה חדווה חלווה שלווה ענווה עלווה ענוגה"},
- {"word": "כמיהה", "nikud": "כְּמִיהָה", "def": "געגוע עמוק למשהו רחוק", "sentence": "___ ישנה משכה אותו אל הים.", "anchor": 4, "faces": ["כנשת", "משת", "יג", "הקמ", "ה"], "words": "כמיהה תמיהה תמימה נשיקה נשימה שתיקה נתיקה"},
+ {"word": "כמיהה", "nikud": "כְּמִיהָה", "def": "געגוע עמוק", "sentence": "___ ישנה משכה אותו אל הים.", "anchor": 4, "faces": ["כנשת", "משת", "יג", "הקמ", "ה"], "words": "כמיהה תמיהה תמימה נשיקה נשימה שתיקה נתיקה"},
  {"word": "דוגית", "nikud": "דּוּגִית", "def": "סירת דייגים קטנה", "sentence": "ה___ חזרה לחוף עם רשת מלאה.", "anchor": 1, "faces": ["דצחז", "ו", "גפל", "יז", "תצ"], "words": "דוגית צופית חופית חולית זוגית"},
  {"word": "משכן", "nikud": "מִשְׁכָּן", "def": "בית, מקום מגורים, במילה חגיגית", "sentence": "הארמון הישן הוא ה___ של המשפחה.", "anchor": 0, "faces": ["מ", "חקפש", "סלכ", "הטנ"], "words": "משכנ משכה משלה משלט משסה מחסה מחסנ מחלה מחכה מקלט מקלה מקלנ מפלט מפלה מפכה"},
- {"word": "מצולה", "nikud": "מְצוּלָה", "def": "המקום העמוק ביותר בים", "sentence": "הספינה הטבועה נחה ב___ החשוכה.", "anchor": 0, "faces": ["מ", "צנד", "וז", "לדקח", "הג"], "words": "מצולה מצודה מצוקה מנודה מנוקה מנוחה מדודה"}
+ {"word": "מצולה", "nikud": "מְצוּלָה", "def": "מעמקי הים", "sentence": "הספינה הטבועה נחה ב___ החשוכה.", "anchor": 0, "faces": ["מ", "צנד", "וז", "לדקח", "הג"], "words": "מצולה מצודה מצוקה מנודה מנוקה מנוחה מדודה"}
 ];
 
 const FIN = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
@@ -161,7 +162,7 @@ const shown = w => { const p = plain(w), l = p.slice(-1); return p.slice(0, -1) 
 const $ = id => document.getElementById(id);
 
 const WRONG_FINE = 30;   // מחיר הטעות הראשונה. הטעות השנייה מסיימת את החידה
-let wrong = [], hinted = -1, n = 0, P, idx, set, found, done, seconds, fines, timer, rec;
+let paused = false, wrong = [], hinted = -1, n = 0, P, idx, set, found, done, seconds, fines, timer, rec;
 
 const current = () => idx.map((i, c) => P.faces[c][i]).join("");
 
@@ -185,7 +186,7 @@ function load(k) {
   $("answer").value = "";
   $("hint").disabled = false;
   clearInterval(timer);
-  timer = setInterval(() => { if (!done && !document.hidden) { seconds++; score(); } }, 1000);
+  timer = setInterval(() => { if (!done && !paused && !document.hidden) { seconds++; score(); } }, 1000);
   draw(); score();
 }
 
@@ -212,7 +213,7 @@ function draw() {
     $("ask").hidden = !real || bad;
     $("askText").textContent = "האם אתם בטוחים שהתשובה הנכונה היא " + shown(w) + "?";
     if (real && !found.includes(w)) found.push(w);
-    $("tip").textContent = bad ? "זו לא התשובה. המשיכו לגלגל, נשאר ניסיון אחד" : real ? "זו מילה אמיתית, אבל לא בטוח שזו התשובה" : "גררו קוביה למעלה או למטה כדי לגלגל. אפשר גם בגלגלת או בלחיצה";
+    $("tip").textContent = bad ? "זו לא התשובה. המשיכו לגלגל, נשאר ניסיון אחד" : real ? "זו מילה אמיתית, אבל לא בטוח שזו התשובה" : "לחצו על קוביה או גררו אותה כדי להחליף אות. האות הכחולה כבר במקומה";
   }
   $("chips").innerHTML = "";
   if (!done) wrong.forEach(x => {
@@ -309,6 +310,10 @@ $("keep").onclick = () => { $("ask").hidden = true; $("tip").textContent = "המ
   const b = document.createElement("button"); b.className = "chip"; b.textContent = shown(current()); b.onclick = draw; $("chips").appendChild(b); };
 $("hint").onclick = () => { if (done) return; fines += 10; score(); $("hintLine").textContent = P.sentence; $("hint").disabled = true; hinted = P.anchor === 0 ? 1 : 0; idx[hinted] = P.faces[hinted].indexOf(plain(P.word)[hinted]); draw(); };
 $("typeBtn").onclick = () => { $("typeRow").hidden = false; $("answer").focus(); };
+$("cancel").onclick = () => { $("answer").value = ""; $("typeRow").hidden = true; };
+// השעון נעצר בזמן קריאת ההוראות, וממשיך כשחוזרים לדף או נוגעים בו
+document.querySelector(".rules").addEventListener("click", () => { paused = true; });
+["focus", "pageshow", "pointerdown", "keydown"].forEach(t => window.addEventListener(t, () => { paused = false; }));
 $("send").onclick = () => answer($("answer").value);
 $("answer").onkeydown = e => { if (e.key === "Enter") answer($("answer").value); };
 $("next").onclick = () => { if (rec) rec.abort(); load(n + 1); };
