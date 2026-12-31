@@ -68,6 +68,8 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 .chain b{font:700 52px/.8 Karantina,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
 #send .stage{height:min(27dvh,215px)}#send canvas{height:64px}
+.say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
+.pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
 .grow{flex:1}
 .party .fig{animation:hop .5s ease-in-out infinite alternate}
 @keyframes hop{from{translate:-9px 0;rotate:-4deg}to{translate:9px -12px;rotate:4deg}}
@@ -101,13 +103,13 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   </section>
 
   <section id="send" hidden>
-    <h2>מי יזמזם את זה?</h2>
+    <h2>איזו דמות תזמזם בקול שלך?</h2>
     <div data-stage></div>
     <button class="main" data-play>השמע</button>
     <div class="judge" id="j1" aria-live="polite"></div>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
     <button class="main wa" id="share">שלח לחבר</button>
-    <p class="msg" style="font-size:16px">ההקלטה לא נשמרת. נשלחים רק המנגינה וגוון הקול.</p>
+    <p class="msg" style="font-size:16px">החבר ישמע את ההקלטה שלך. היא נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
     <p class="msg" id="shareMsg" role="status"></p>
     <div class="center"><button class="quiet" id="again">זמזם מחדש</button></div>
   </section>
@@ -118,7 +120,20 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <div data-stage></div>
     <button class="main" data-play>השמע</button>
     <p class="msg" id="gMsg" role="status">איזה שיר זה?</p>
-    <div class="opts" id="opts"></div>
+    <form class="say" id="ask"><input type="text" id="ans" placeholder="שם השיר או הזמר" aria-label="שם השיר או הזמר" autocomplete="off" enterkeyhint="done"><button class="main">בדיקה</button></form>
+    <div class="pair"><button class="soft" id="speak">להגיד בקול</button><button class="soft" id="croon">לשיר את המילים</button></div>
+    <div id="duet" hidden>
+      <p class="msg" id="dMsg" role="status"></p>
+      <div id="dOut" hidden>
+        <button class="main" id="dPlay">לשמוע את שנינו יחד</button>
+        <div class="pair"><button class="soft" id="dEarly">להקדים את הקול שלי</button><button class="soft" id="dLate">לאחר את הקול שלי</button></div>
+        <button class="main wa" id="dSend">לשלוח את ההקלטה החדשה</button>
+        <p class="msg" style="font-size:16px">ההקלטה המשותפת נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
+      </div>
+    </div>
+    <div class="pair" id="rule" hidden><button class="main" id="yes">נכון, זה השיר</button><button class="soft" id="no">לא זה השיר</button></div>
+    <div class="center"><button class="quiet" id="hint">רמז: לבחור מתוך ארבעה שירים</button></div>
+    <div class="opts" id="opts" hidden></div>
     <div id="after" hidden>
       <div class="judge" id="j2"></div>
       <div class="chain" id="aChain" hidden><b></b><span></span></div>
@@ -138,7 +153,9 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 
 <script src="songs.js?2"></script>
 <script src="tunes.js?1"></script>
-<script src="hum.js?4"></script>
+<script src="hum.js?5"></script>
+<script src="voice.js?4"></script>
+<script src="answer.js?1"></script>
 <script src="judge.js?1"></script>
 <script>
 'use strict';
@@ -149,10 +166,10 @@ const CAST = [
   { name: 'ברוך', art: `<svg viewBox="0 0 240 260" aria-hidden="true"><path d="M20 260c4-52 40-70 100-70s96 18 100 70z" fill="#23344a"/><path d="M96 180h48v30l-24 16-24-16z" fill="#c98f68"/><path d="M60 92c0-50 28-76 60-76s60 26 60 76v34c0 44-28 72-60 72s-60-28-60-72z" fill="#dca37b"/><path d="M60 124c4 60 28 88 60 88s56-28 60-88c-12 14-22 12-32 8-10-6-46-6-56 0-10 4-20 6-32-8z" fill="#3a2a22"/><path d="M54 84c0-46 30-74 66-74s66 28 66 74l-12-22c-30 8-78 8-108 0z" fill="#3a2a22"/><path d="M76 86c8-8 22-8 30 0M134 86c8-8 22-8 30 0" stroke="#3a2a22" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="92" cy="104" r="6" fill="#17130f"/><circle cx="148" cy="104" r="6" fill="#17130f"/><path d="M120 100c-10 18-12 26 0 28" stroke="#a86f4c" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 142c10-14 28-12 36-4 8-8 26-10 36 4-14 8-26 6-36 2-10 4-22 6-36-2z" fill="#241812"/><ellipse class="mouth" cx="120" cy="160" rx="17" ry="13" fill="#7a1f1a"/></svg>` },
   { name: 'פיצקי', art: `<svg viewBox="0 0 240 260" aria-hidden="true"><path d="M58 260c4-36 26-48 62-48s58 12 62 48z" fill="#fff7e2"/><path d="M70 236h100M66 250h108" stroke="#c2321f" stroke-width="7"/><path d="M44 134c0-52 34-84 76-84s76 32 76 84-34 86-76 86-76-34-76-86z" fill="#f0bd95"/><path d="M46 116c-4-50 38-82 78-76 34-4 74 28 70 78-14-30-34-40-52-42 6 8 8 14 8 20-20-14-34-18-50-18-22 4-44 14-54 38z" fill="#b5521c"/><path d="M118 42c-8-20 4-34 20-34-8 8-6 18 0 32z" fill="#b5521c"/><circle cx="90" cy="130" r="13" fill="#fff"/><circle cx="150" cy="130" r="13" fill="#fff"/><circle cx="92" cy="132" r="7" fill="#17130f"/><circle cx="148" cy="132" r="7" fill="#17130f"/><path d="M70 152h4M80 158h4M160 152h4M154 160h4" stroke="#b5521c" stroke-width="5" stroke-linecap="round"/><path d="M114 148q6 6 12 0" stroke="#c07f55" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse class="mouth" cx="120" cy="180" rx="21" ry="19" fill="#8c1f1a"/></svg>` },
   { name: 'רובוט', art: `<svg viewBox="0 0 240 260" aria-hidden="true"><path d="M62 260v-34h116v34z" fill="#5d6a66"/><path d="M104 206h32v24h-32z" fill="#2c3533"/><path d="M120 18v34" stroke="#2c3533" stroke-width="7"/><circle cx="120" cy="16" r="11" fill="#c2321f"/><rect x="42" y="50" width="156" height="158" rx="22" fill="#c9d3cf"/><rect x="26" y="106" width="18" height="46" rx="6" fill="#5d6a66"/><rect x="196" y="106" width="18" height="46" rx="6" fill="#5d6a66"/><rect x="62" y="78" width="116" height="52" rx="14" fill="#1d2826"/><circle cx="92" cy="104" r="12" fill="#f3d35b"/><circle cx="148" cy="104" r="12" fill="#f3d35b"/><rect x="74" y="146" width="92" height="44" rx="8" fill="#1d2826"/><rect class="mouth" x="82" y="154" width="76" height="28" rx="4" fill="#f3d35b"/></svg>` },
-  { name: 'המקור', art: `<svg viewBox="0 0 240 260" aria-hidden="true"><path d="M112 176h16v66h-16z" fill="#17130f"/><path d="M70 260c0-16 22-22 50-22s50 6 50 22z" fill="#17130f"/><path d="M52 104v10c0 40 30 66 68 66s68-26 68-66v-10" fill="none" stroke="#17130f" stroke-width="12" stroke-linecap="round"/><rect x="72" y="10" width="96" height="148" rx="48" fill="#fff7e2"/><path d="M72 58c0-28 20-48 48-48s48 20 48 48z" fill="#c2321f"/><circle cx="102" cy="82" r="7" fill="#17130f"/><circle cx="138" cy="82" r="7" fill="#17130f"/><ellipse class="mouth" cx="120" cy="116" rx="19" ry="17" fill="#8c1f1a"/></svg>` }
+  { name: 'מיקרופון', art: `<svg viewBox="0 0 240 260" aria-hidden="true"><path d="M112 176h16v66h-16z" fill="#17130f"/><path d="M70 260c0-16 22-22 50-22s50 6 50 22z" fill="#17130f"/><path d="M52 104v10c0 40 30 66 68 66s68-26 68-66v-10" fill="none" stroke="#17130f" stroke-width="12" stroke-linecap="round"/><rect x="72" y="10" width="96" height="148" rx="48" fill="#fff7e2"/><path d="M72 58c0-28 20-48 48-48s48 20 48 48z" fill="#c2321f"/><circle cx="102" cy="82" r="7" fill="#17130f"/><circle cx="138" cy="82" r="7" fill="#17130f"/><ellipse class="mouth" cx="120" cy="116" rx="19" ry="17" fill="#8c1f1a"/></svg>` }
 ];
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let song = null, hum = null, char = 0, link = null, playing = null, ctx = null, chain = null, verdict = null;
+let song = null, hum = null, char = 0, link = null, playing = null, ctx = null, chain = null, verdict = null, rec = null, duo = null;   // rec = {d, lead}: ההקלטה עצמה
 
 /* ---------- זיכרון במכשיר ---------- */
 const TEACH = new URLSearchParams(location.search).has('teach');
@@ -164,7 +181,8 @@ chain = box.get('chain', null);                      // {n, name}: הרצף שמ
 const setChain = c => { chain = c; box.set('chain', c); };
 function chainLine(id, n, words) { const d = $(id); d.hidden = !n; d.querySelector('b').textContent = n; d.querySelector('span').textContent = words; }
 
-/* ---------- השופט ---------- */
+/* ---------- השופט (כבוי כרגע לבקשת גיא; true מחזיר אותו) ---------- */
+const JUDGE = false; if (!JUDGE) ['j1', 'j2'].forEach(i => $(i).hidden = true);
 const FACE = `<svg viewBox="0 0 150 166" aria-hidden="true"><path d="M6 166c4-34 30-44 69-44s65 10 69 44z" fill="#17130f"/><path d="M52 124l23 26 23-26z" fill="#fff7e2"/><ellipse cx="75" cy="74" rx="42" ry="50" fill="#e6b592"/><path d="M26 92C8 84 6 52 22 38 30 10 58 4 75 8c17-4 45 2 53 30 16 14 14 46-4 54 0-24-8-42-24-52-14 8-36 8-50 0-16 10-24 28-24 52z" fill="#eceae4"/><g fill="#fff"><ellipse cx="57" cy="76" rx="13" ry="11"/><ellipse cx="93" cy="76" rx="13" ry="11"/></g><g fill="#17130f"><circle cx="57" cy="79" r="5"/><circle cx="93" cy="79" r="5"/></g><g class="lid" fill="#d39c78"><path d="M43 76c0-16 28-16 28 0zM79 76c0-16 28-16 28 0z"/></g><path d="M44 92q12 7 25 0M81 92q12 7 25 0" stroke="#b77e5c" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M70 84q-6 14 6 14" stroke="#b77e5c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 111q15-8 30 0" stroke="#7a1f1a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
 ['j1', 'j2'].forEach(i => $(i).innerHTML = FACE + '<p></p>');
 const say = (id, t, think) => { $(id).querySelector('p').textContent = t; $(id).classList.toggle('think', !!think); };
@@ -172,8 +190,11 @@ const one = a => a[Math.floor(Math.random() * a.length)], nameOf = id => (S.find
 const ear = () => box.get('ear', {});
 function known() { const e = ear(); return S.map(s => ({ id: s.id, t: [...(window.TUNES[s.id] || []), ...(e[s.id] || [])] })).filter(k => k.t.length); }
 function learn(id, h) { const e = ear(); e[id] = [Judge.sketch(h), ...(e[id] || [])].slice(0, 2); box.set('ear', e); }
-let court = [];
+let court = [], answer = null, talk = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function stopTalk() { const t = talk; talk = null; if (t) { try { t.abort(); } catch (e) {} } const b = $('speak'); b.classList.remove('on'); b.textContent = 'להגיד בקול'; }
 function judge() {
+  if (!JUDGE) { verdict = 0; return; }
   court.forEach(clearTimeout); court = [];
   const r = Judge.listen(hum, known()), ok = r.sure > 0 && r.id === song.id, g = nameOf(r.id), g2 = nameOf(r.second); verdict = ok ? 2 : 1;
   const mid = r.why === 'new' ? 'שקט באולם. זה התיק הראשון שלי.' : r.sure ? one(['רגע, זה מוכר לי...', 'אני מכיר את זה. מאיפה אני מכיר את זה?']) : one(['המממ. שוב, בראש שלי.', 'זה בטח משהו. הכול משהו.']);
@@ -193,7 +214,7 @@ const rank = n => RANKS.filter(r => n >= r[0]).pop(), nextRank = n => RANKS.find
 
 /* ---------- מסכים ---------- */
 function show(id) {
-  halt(); clearPlayers(); court.forEach(clearTimeout);
+  halt(); stopTalk(); if (duo && duo.stop) duo.stop(true); clearPlayers(); court.forEach(clearTimeout);
   ['pick', 'sing', 'send', 'guess', 'broken'].forEach(x => $(x).hidden = x !== id);
   $('home').hidden = id === 'pick'; scrollTo(0, 0);
 }
@@ -222,7 +243,7 @@ const YT_HOST = 'https://www.youtube.com';
 function player(box, s, auto) {
   if (FILE) { const a = document.createElement('a'); a.href = `https://www.youtube.com/watch?v=${s.yt}&t=${s.start}s`; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.style.cssText = 'color:#fff7e2;width:100%;height:100%;text-decoration:underline'; a.textContent = 'לשמוע את הקטע ביוטיוב'; $(box).replaceChildren(a); return; }
   const f = document.createElement('iframe');
-  f.src = `${YT_HOST}/embed/${s.yt}?start=${s.start}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `${YT_HOST}/embed/${s.yt}?start=${s.start}&end=${s.start + 25}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
   f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'השיר ביוטיוב';
   $(box).replaceChildren(f);
 }
@@ -232,6 +253,7 @@ function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); 
 
 /* ---------- זמזום ---------- */
 function sing(s) {
+  link = null; document.querySelectorAll('[data-play]').forEach(b => b.disabled = false);
   song = s; show('sing'); $('singTitle').textContent = s.title; $('singArtist').textContent = s.artist;
   $('msg').textContent = ''; $('bar').style.width = 0; player('p1', s);
 }
@@ -265,7 +287,8 @@ async function take(blob) {
     const h = Hum.analyze(ab.getChannelData(0).subarray(0, n), ab.sampleRate);
     if (!h) { $('msg').textContent = 'לא שמעתי זמזום ברור. אפשר לנסות שוב, קרוב יותר לטלפון.'; return; }
     if (TEACH) { const t = box.get('teach', {}); t[song.id] = Judge.sketch(h); box.set('teach', t); show('pick'); pick(); return; }
-    hum = h; show('send'); $('shareMsg').textContent = ''; cast(char); play(); judge();
+    rec = await Voice.trim(ab, h.from, h.to, h);
+    hum = h; show('send'); $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; cast(char); play(); judge();
   } catch (e) { $('msg').textContent = 'ההקלטה לא נפתחה. אפשר לנסות שוב.'; }
 }
 
@@ -288,13 +311,14 @@ function line(at) {
   const X = i => 8 + i / Math.max(1, n - 1) * (w - 16), Y = p => h - 12 - (p - lo) / (hi - lo) * (h - 24);
   for (let i = 0; i < n; i++) { if (hum.p[i] == null) continue; const j = hum.p[i + 1] != null ? i + 1 : i; g.strokeStyle = i < at ? '#17130f' : '#fff7e2'; g.lineWidth = 5 + hum.e[i] * 9; g.beginPath(); g.moveTo(X(i), Y(hum.p[i])); g.lineTo(X(j) + .01, Y(hum.p[j])); g.stroke(); }
 }
-function play() {
+function play(which) {
+  const src = which || rec;
   halt(); pauseVideo(); const ac = audio(), out = ac.createDynamicsCompressor(), vol = ac.createGain(); vol.gain.value = 1.5; vol.connect(out); out.connect(ac.destination);
   const me = { raf: 0, voice: null, timer: 0 }; playing = me;
   const go = () => {
     if (playing !== me) return;
-    me.voice = Hum.perform(ac, vol, hum, char);
-    const root = here(), fig = root.querySelector('.fig'), btn = root.querySelector('[data-play]'); btn.textContent = 'עצור';
+    me.voice = src ? Voice.play(ac, vol, src.d, src.lead) : Hum.perform(ac, vol, hum, char);
+    const root = here(), fig = root.querySelector('.fig'), btn = which ? $('dPlay') : root.querySelector('[data-play]'); btn.textContent = 'עצור';
     const base = hum.p.filter(x => x != null).reduce((a, b, _, z) => a + b / z.length, 0);
     const step = () => { const t = (ac.currentTime - me.voice.t0) * Hum.RATE, k = Math.floor(t), on = k >= 0 && hum.p[k] != null; if (!reduce) { fig.style.setProperty('--m', on ? hum.e[k].toFixed(2) : 0); if (on) fig.style.setProperty('--r', Math.max(-6, Math.min(6, (hum.p[k] - base) * .8)).toFixed(1)); } line(t); me.raf = requestAnimationFrame(step); };
     step(); me.timer = setTimeout(() => { if (playing === me) halt(); }, (me.voice.dur + .3) * 1000);
@@ -304,15 +328,16 @@ function play() {
 function halt() {
   if (playing) { cancelAnimationFrame(playing.raf); clearTimeout(playing.timer); playing.voice && playing.voice.stop(); playing = null; }
   document.querySelectorAll('[data-play]').forEach(b => b.textContent = 'השמע'); document.querySelectorAll('.fig').forEach(f => { f.style.setProperty('--m', 0); f.style.setProperty('--r', 0); });
+  $('dPlay').textContent = 'לשמוע את שנינו יחד';
   if (hum) line(1e9);
 }
-document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playing ? halt() : play());
+document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playing ? halt() : link && link.id && !rec ? fetchVoice(link).then(() => rec && play()) : play());
 
 /* ---------- שליחה ---------- */
 const NAME = 'sintifun-name'; try { $('name').value = localStorage.getItem(NAME) || ''; } catch (e) {}
-const makeLink = () => { const h = Hum.encode({ song: song.id, char, name: $('name').value.trim(), hum, streak: chain ? chain.n : 0, verdict: verdict || 0 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
+const makeLink = id => { const h = Hum.encode({ id, song: song.id, char, name: $('name').value.trim(), hum, streak: chain ? chain.n : 0, verdict: verdict || 0 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
 async function send(text, url, msg, sent) {
-  if (navigator.share) { try { await navigator.share(url ? { text, url } : { text }); $(msg).textContent = sent; return true; } catch (e) { if (e.name === 'AbortError') return false; } }
+  if (navigator.share) { try { await navigator.share(url ? { text, url } : { text }); $(msg).textContent = sent; return true; } catch (e) { if (e.name === 'AbortError') return false; if (e.name === 'NotAllowedError' && msg !== 'bragMsg' && msg !== 'teachMsg') return 'tap'; } }
   const all = url ? text + '\n' + url : text;
   try { await navigator.clipboard.writeText(all); $(msg).textContent = 'הועתק. מדביקים בווטסאפ.'; return true; }
   catch (e) { location.href = 'https://wa.me/?text=' + encodeURIComponent(all); return true; }
@@ -321,16 +346,38 @@ $('share').onclick = async () => {
   if (FILE) { $('shareMsg').textContent = 'אפשר לשלוח רק אחרי שהמשחק יעלה לאתר.'; return; }
   try { localStorage.setItem(NAME, $('name').value.trim()); } catch (e) {}
   const text = chain ? `הרצף שלנו בהזמזמן: ${chain.n}. לא לשבור אותו עכשיו. איזה שיר זה?`
+    : !verdict ? 'זמזמתי לך שיר בהזמזמן. מזהים אותו?'
     : verdict === 1 ? 'השופט של הזמזמן לא זיהה את הזמזום שלי. נשאר רק להציל אותי. איזה שיר זה?'
     : 'השופט של הזמזמן זיהה את הזמזום שלי. מעניין אם גם אצלך זה ילך. איזה שיר זה?';
-  if (await send(text, makeLink(), 'shareMsg', 'אם נשלח, עכשיו מחכים לזמזום בחזרה.')) box.set('chain', null);
+  if (await ship('share', 'שלח לחבר', 'shareMsg', rec, () => rec, makeLink, text)) box.set('chain', null);
 };
+/* שומר הקלטה ופותח את השיתוף. what.id = כבר נשמרה */
+async function ship(id, label, msg, what, still, link, text) {
+  const btn = $(id);
+  if (!what.id) {
+    if (!window.STORE) { $(msg).textContent = 'השליחה עוד לא מחוברת.'; return false; }
+    btn.disabled = true; $(msg).textContent = 'שומר את ההקלטה...';
+    try { what.id = await Voice.save(what.d); if (still() !== what) return false; $(msg).textContent = ''; }
+    catch (e) { $(msg).textContent = 'ההקלטה לא נשמרה. בודקים את האינטרנט ולוחצים שוב.'; return false; }
+    finally { btn.disabled = false; }
+  }
+  btn.textContent = label;
+  const r = await send(text, link(what.id), msg, 'אם נשלח, עכשיו מחכים לתשובה.');
+  if (r === 'tap') { btn.textContent = 'ההקלטה מוכנה. לשלוח'; return false; }   // חלק מהטלפונים דורשים לחיצה נוספת אחרי המתנה
+  return r;
+}
 $('brag').onclick = () => { const n = box.get('ears', 0), r = rank(n); send(`${r ? `התואר שלי בהזמזמן: ${r[1]}. ` : ''}זיהיתי כבר ${n === 1 ? 'זמזום אחד' : n + ' זמזומים'}. בואו לזמזם לי משהו קשה.`, location.origin + location.pathname, 'bragMsg', ''); };
 $('teachSend').onclick = () => send('ZIMZUM ' + JSON.stringify(box.get('teach', {})), '', 'teachMsg', '');
 
 /* ---------- ניחוש ---------- */
+async function fetchVoice(d) {
+  const bs = document.querySelectorAll('[data-play]'); bs.forEach(b => { b.disabled = true; b.textContent = 'מביא את ההקלטה...'; });
+  try { const v = await Voice.load(d.id); if (link === d) { rec = { d: v, lead: .12 }; d.failed = false; } }
+  catch (e) { if (link === d) { d.failed = true; $('gMsg').textContent = e.message === 'gone' ? 'ההקלטה כבר נמחקה. בקשו זמזום חדש.' : 'ההקלטה לא נטענה. לוחצים על השמע כדי לנסות שוב.'; } }
+  if (link === d) { bs.forEach(b => { b.disabled = false; b.textContent = 'השמע'; }); }
+}
 function guess(d, key) {
-  link = d; hum = d.hum; song = S.find(s => s.id === d.song); show('guess'); link.next = null;
+  rec = null; link = d; hum = d.hum; song = S.find(s => s.id === d.song); show('guess'); link.next = null;
   const state = linkState(key), mine = state === 'mine';
   $('gTitle').textContent = d.name ? 'זמזום מאת ' + d.name : 'זמזמו לך שיר';
   chainLine('gChain', d.streak, 'ברצף שלכם. זיהוי נכון מעלה אותו, טעות מאפסת.');
@@ -338,12 +385,16 @@ function guess(d, key) {
   $('after').hidden = true; cast(CAST[d.char] ? d.char : 0);
   $('gMsg').textContent = mine ? 'זה הזמזום ששלחת. כך רואים אותו בצד השני.' : d.verdict === 1 ? 'השופט כבר נכשל בזמזום הזה. עכשיו תורך.' : d.verdict === 2 ? 'השופט כבר זיהה. עכשיו תורך.' : 'לוחצים על השמע, ומנחשים.';
   let x = d.seed * 7919 + d.song; const rnd = () => (x = (x * 16807 + 11) % 2147483647) / 2147483647;
-  const four = shuffle([song, ...shuffle(S.filter(s => s.id !== song.id && s.he === song.he), rnd).slice(0, 3)], rnd); let tries = 0;
+  /* שירה שחזרה אלינו: מקשיבים וקובעים אם זה השיר */
+  const duet = d.verdict === 3, who = d.name || 'החבר'; duo = null; $('duet').hidden = $('dOut').hidden = true; $('dMsg').textContent = ''; $('ans').value = '';
+  const parts = on => { $('ask').hidden = $('hint').hidden = !on; $('speak').hidden = !on || !SR; $('croon').hidden = duet || !d.id; $('opts').hidden = true; $('rule').hidden = !duet || !on; if (duet) $('ask').hidden = $('hint').hidden = $('speak').hidden = true; };
+  parts(true); if (duet) { $('gTitle').textContent = `${who} על הזמזום`; $('gMsg').textContent = mine ? 'זו ההקלטה המשותפת ששלחת.' : 'מקשיבים למילים. זה השיר?'; $('rule').hidden = mine; chainLine('gChain', 0, ''); }
+  const four = shuffle([song, ...shuffle(S.filter(s => s.id !== song.id && s.he === song.he), rnd).slice(0, 3)], rnd); let tries = 0, spoken = 0;
   const end = (ok, again) => {
-    halt(); [...$('opts').children].forEach((o, i) => { o.disabled = true; if (four[i].id === song.id) o.className = 'yes'; });
+    halt(); stopTalk(); parts(false); if (tries) $('opts').hidden = false; [...$('opts').children].forEach((o, i) => { o.disabled = true; if (four[i].id === song.id) o.className = 'yes'; });
     let n = box.get('ears', 0); const before = rank(n);
-    if (!mine && !again) { keepLink(key, ok ? 'ok' : 'no'); learn(song.id, hum); if (ok) box.set('ears', ++n); }
-    $('gMsg').textContent = again ? 'כבר ניחשת את הזמזום הזה.' : ok ? (tries === 1 ? 'זיהוי מיידי!' : 'זיהית בניסיון השני!') : 'הפעם זה חמק. זה השיר:';
+    if (!mine && !again) { keepLink(key, ok ? 'ok' : 'no'); learn(song.id, hum); if (ok && !duet) box.set('ears', ++n); }
+    $('gMsg').textContent = again ? 'כבר ניחשת את הזמזום הזה.' : ok ? (duet ? 'יפה! זה השיר.' : tries === 0 ? 'זיהוי בלי רמזים!' : tries === 1 ? 'נכון! זה השיר.' : 'זיהית בניסיון השני!') : duet ? 'לא הפעם. זה השיר שזמזמו:' : 'הפעם זה חמק. זה השיר:';
     if (ok) document.querySelector('#guess .stage').classList.add('party');
     say('j2', ok ? (d.verdict === 1 ? `אני לא זיהיתי, ואצלך זה הצליח. אולי הגיע הזמן שאפרוש.` : d.verdict === 2 ? 'גם אני ידעתי. נחלוק בתהילה.' : 'יפה. יש פה אוזן.')
       : d.verdict === 1 ? 'גם אני לא זיהיתי. אולי הבעיה בזמזום.' : d.verdict === 2 ? 'אני דווקא ידעתי. לא נעים.' : 'קורה. גם לי, הרבה.');
@@ -361,8 +412,57 @@ function guess(d, key) {
       end(ok);
     }; return b;
   }));
+  $('hint').onclick = () => { $('opts').hidden = false; $('hint').hidden = true; };
+  answer = text => {
+    if (!text.trim()) return; const hit = Answer.check(text, song);
+    if (hit) { end(true); return; }
+    spoken++; $('ans').value = ''; $('gMsg').textContent = spoken < 3 ? `"${text.trim().slice(0, 40)}"? לא זה. עוד ניסיון.` : 'לא זה. אולי הרמז יעזור.'; if (spoken >= 3 && !$('hint').hidden) $('hint').click();
+  };
+  $('yes').onclick = () => end(true); $('no').onclick = () => end(false);
+  if (d.id) fetchVoice(d);
   if (state === 'ok' || state === 'no') end(state === 'ok', true);
 }
+/* ---------- תשובה בקול ---------- */
+$('ask').onsubmit = e => { e.preventDefault(); $('ans').blur(); answer && answer($('ans').value); };
+$('speak').onclick = () => {
+  if (talk) { stopTalk(); return; } halt(); const t = talk = new SR(), btn = $('speak'); t.lang = 'he-IL'; t.maxAlternatives = 5; t.interimResults = false;
+  btn.classList.add('on'); btn.textContent = 'מקשיב...'; let got = false;
+  t.onresult = e => { got = true; const all = [...e.results[0]].map(x => x.transcript), good = all.find(x => Answer.check(x, song)); if (talk === t) { stopTalk(); answer(good || all[0]); } };
+  t.onerror = e => { if (talk === t) { $('gMsg').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'אין אישור למיקרופון. אפשר לכתוב את התשובה.' : 'לא שמעתי. אפשר לנסות שוב או לכתוב.'; got = true; stopTalk(); } };
+  t.onend = () => { if (talk === t) { if (!got) $('gMsg').textContent = 'לא שמעתי. אפשר לנסות שוב או לכתוב.'; stopTalk(); } };
+  try { t.start(); } catch (e) { stopTalk(); }
+};
+/* ---------- לשיר מעל הזמזום ---------- */
+async function croon() {
+  if (duo && duo.stop) { duo.stop(); return; }
+  if (link && link.id && !rec) await fetchVoice(link); if (!rec) return;
+  halt(); stopTalk(); pauseVideo(); const ac = audio(), btn = $('croon'), at = link, base = rec; $('duet').hidden = false; $('dOut').hidden = true; let stream;
+  duo = { stop: () => {} };
+  try { session('play-and-record'); stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }); }
+  catch (e) { duo = null; session('playback'); $('dMsg').textContent = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.'; return; }
+  if (link !== at || $('guess').hidden) { stream.getTracks().forEach(t => t.stop()); duo = null; return; }
+  const src = ac.createMediaStreamSource(stream), sp = ac.createScriptProcessor(4096, 1, 1), parts = []; let t0 = 0, drop = false, over;
+  const done = new Promise(r => over = r); duo = { stop: x => { drop = !!x; over(); } };
+  sp.onaudioprocess = e => { if (!t0) t0 = ac.currentTime - 4096 / ac.sampleRate; parts.push(e.inputBuffer.getChannelData(0).slice()); }; src.connect(sp); sp.connect(ac.destination);
+  btn.classList.add('on'); btn.textContent = 'סיימתי לשיר'; $('dMsg').textContent = 'עם אוזניות יוצא הכי טוב. מתחילים...';
+  await Promise.race([done, new Promise(r => setTimeout(r, 900))]);
+  let started = 0;
+  if (!drop && t0) { play(); started = playing && playing.voice ? playing.voice.t0 - base.lead : 0; $('dMsg').textContent = 'עכשיו לשיר את המילים.'; await Promise.race([done, new Promise(r => setTimeout(r, (base.d.length / Voice.SR + .5) * 1000))]); }
+  halt(); sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback'); btn.classList.remove('on'); btn.textContent = 'לשיר את המילים'; duo = null;
+  if (drop || link !== at) return;
+  const n = parts.length * 4096, loud = parts.slice(Math.ceil(.9 * ac.sampleRate / 4096)).some(p => p.some(v => Math.abs(v) > .02));
+  if (!started || !loud) { $('dMsg').textContent = 'לא שמעתי שירה. אפשר לנסות שוב, קרוב יותר לטלפון.'; return; }
+  const ab = ac.createBuffer(1, n, ac.sampleRate), ch = ab.getChannelData(0); parts.forEach((p, i) => ch.set(p, i * 4096));
+  const sung = (await Voice.trim(ab, .12, ab.duration)).d; if (link !== at) return;
+  duo = { base, sung, skip: started - t0 + (ac.outputLatency || ac.baseLatency || .02) + .03, nudge: 0 }; blend(); $('dOut').hidden = false; $('dMsg').textContent = 'יצאה הקלטה חדשה של שניכם.'; $('dSend').textContent = 'לשלוח את ההקלטה החדשה'; play(duo.out);
+}
+function blend() { duo.out = { d: Voice.mix(duo.base.d, duo.sung, duo.skip + duo.nudge), lead: duo.base.lead }; }
+const nudge = x => { if (!duo || !duo.out) return; duo.nudge = Math.max(-.6, Math.min(.6, duo.nudge + x)); blend(); $('dSend').textContent = 'לשלוח את ההקלטה החדשה'; play(duo.out); };
+$('croon').onclick = croon; $('dEarly').onclick = () => nudge(.06); $('dLate').onclick = () => nudge(-.06);
+$('dPlay').onclick = () => playing ? halt() : duo && duo.out && play(duo.out);
+$('dSend').onclick = () => { const o = duo && duo.out, d = link; if (!o) return;
+  const make = id => { const h = Hum.encode({ id, song: d.song, char, name: $('name').value.trim(), hum, streak: d.streak, verdict: 3 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
+  ship('dSend', 'לשלוח את ההקלטה החדשה', 'dMsg', o, () => duo && duo.out, make, 'שרתי את המילים על הזמזום. זה השיר?'); };
 $('rec').onclick = record; $('more').onclick = pick; $('home').onclick = $('fresh').onclick = start; $('solo').onclick = () => { setChain(null); pick(); };
 $('again').onclick = () => sing(song); $('back').onclick = () => { setChain(link && link.next); start(); };
 $('up').onclick = () => $('file').click(); $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) take(f); };

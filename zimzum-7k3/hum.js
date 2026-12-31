@@ -62,7 +62,7 @@
     const c = []; let peak = -200;
     for (let i = 0; i < p.length; i += 2) { const v = p[i] ?? p[i + 1]; if (v == null) { c.push(null); continue; } const f = F[a + (p[i] != null ? i : i + 1)]; const k = colour(pcm, f.at, sr, 440 * 2 ** ((v - 69) / 12)); peak = Math.max(peak, ...k); c.push(k); }
     const q = c.map(k => k ? k.map(d => Math.max(0, Math.min(15, Math.round(15 + (d - peak) / STEP)))) : new Array(B).fill(0));
-    return finish(p, q);
+    return { ...finish(p, q), from: a / RATE, to: (a + p.length) / RATE };
   }
   function finish(p, c) { const l = c.map(k => Math.max(...k)); return { p, c, e: p.map((v, i) => v == null ? 0 : Math.max(.08, 10 ** ((l[i >> 1] - 15) * STEP / 30))) }; }
 
@@ -71,22 +71,26 @@
   const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   /* ערבוב קל, רק כדי שלא יהיה אפשר לראות את התשובה בקישור. זו לא הצפנה */
   const mask = (u, k) => u.map((x, i) => i ? x ^ ((k * 31 + i * 73 + (i * i) % 251) & 255) : x);
-  function encode({ song, char, name, hum, streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה
-    const nm = new TextEncoder().encode((name || '').slice(0, 14)), n = hum.c.length, key = 1 + Math.floor(Math.random() * 254);
-    const o = [key, 3, song, char, nm.length, ...nm, Math.min(255, streak), verdict, n];
-    for (let i = 0; i < n; i++) {
-      const a = hum.p[2 * i], b = hum.p[2 * i + 1]; [a, b].forEach(v => o.push(v == null ? 0 : Math.max(1, Math.min(255, Math.round((v - 36) * 5) + 1))));
-      if (a != null || b != null) for (let k = 0; k < B; k += 2) o.push(hum.c[i][k] << 4 | hum.c[i][k + 1]);
-    }
+  /* גרסה 4: ההקלטה עצמה במחסן, ובקישור רק המספר שלה וקו המנגינה לציור */
+  function encode({ song, char, name, hum, id, streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה
+    const nm = new TextEncoder().encode((name || '').slice(0, 14)), n = Math.ceil(hum.p.length / 4), key = 1 + Math.floor(Math.random() * 254);
+    const o = [key, 4, song, char, nm.length, ...nm, Math.min(255, streak), verdict, ...id.match(/../g).map(h => parseInt(h, 16)), n];
+    for (let i = 0; i < n; i++) { const v = med(hum.p.slice(4 * i, 4 * i + 4).filter(x => x != null)), e = Math.max(...hum.e.slice(4 * i, 4 * i + 4)); o.push(v ? Math.max(1, Math.min(255, Math.round((v - 36) * 5) + 1)) : 0, Math.round(e * 255)); }
     return b64(mask(Uint8Array.from(o), key));
   }
   function decode(s) {
     try {
       const raw = unb64(s), u = mask(raw, raw[0]), ver = u[1]; let i = 2;
-      if (!(ver >= 1 && ver <= 3)) return null;
+      if (!(ver >= 1 && ver <= 4)) return null;
       const song = u[i++], char = u[i++], ln = u[i++]; if (ln > 60) return null;
       const name = new TextDecoder().decode(u.slice(i, i + ln)); i += ln;
-      const streak = ver === 3 ? u[i++] : 0, verdict = ver === 3 ? u[i++] : 0;
+      const streak = ver >= 3 ? u[i++] : 0, verdict = ver >= 3 ? u[i++] : 0;
+      if (ver === 4) {
+        const id = Array.from(u.slice(i, i + 16), x => x.toString(16).padStart(2, '0')).join(''); i += 16;
+        const n = u[i++], p = [], e = []; if (!(n >= 5) || u.length !== i + 2 * n) return null;
+        for (; i < u.length; i += 2) for (let k = 0; k < 4; k++) { p.push(u[i] ? (u[i] - 1) / 5 + 36 : null); e.push(u[i + 1] / 255); }
+        return { song, char, name, id, hum: { p, e }, seed: raw[0], streak, verdict };
+      }
       const n = u[i++], p = [], c = []; if (n < 5) return null;
       if (ver === 1) {                               // קישורים מהגרסה הראשונה
         if (u.length !== i + n + Math.ceil(n / 2)) return null;
