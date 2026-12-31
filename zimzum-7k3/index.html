@@ -159,7 +159,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 
 <script src="songs.js?2"></script>
 <script src="tunes.js?1"></script>
-<script src="hum.js?6"></script>
+<script src="hum.js?7"></script>
 <script src="voice.js?4"></script>
 <script src="answer.js?1"></script>
 <script src="master.js?2"></script>
@@ -295,7 +295,7 @@ function sing(s) {
 }
 const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
-const LIMIT = 9; let run = null;
+const LIMIT = 7; let run = null;
 async function record() {
   if (run) { run.stop && run.stop(); return; }
   const btn = $('rec'), ac = audio(), along = $('with').checked && !FILE;

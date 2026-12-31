@@ -2,7 +2,7 @@
    ההקלטה עצמה לא נשמרת ולא נשלחת. בקישור יש רק את גובה הצליל ואת גוון הקול לאורך הזמן,
    ומהם בונים את הקול מחדש. לכן הדמות נשמעת כמו אדם, ושיר שנשמע ברקע לא עובר לקישור. */
 (function (root) {
-  const RATE = 50, MAX = 8 * RATE;                    // 50 נקודות גובה בשנייה; גוון קול בכל נקודה שנייה
+  const RATE = 50, MAX = 6 * RATE, OLD = 8 * RATE;                    // 50 נקודות גובה בשנייה; גוון קול בכל נקודה שנייה
   const BANDS = [120, 220, 350, 520, 750, 1050, 1500, 2200, 3200, 4500], B = BANDS.length, STEP = 3, LOGB = BANDS.map(Math.log);
   const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 
@@ -101,7 +101,7 @@
         for (let k = 0; k < N; k += 2) c.push([14, 14, 12, 9, 7, 6, 5, 4, 2, 0]);
         return { song, char, name, hum: finish(p, c), seed: raw[0], streak, verdict };
       }
-      if (n > MAX / 2) return null;
+      if (n > OLD / 2) return null;
       for (let k = 0; k < n; k++) {
         const a = u[i++], b = u[i++]; if (b === undefined) return null;
         p.push(a ? (a - 1) / 5 + 36 : null, b ? (b - 1) / 5 + 36 : null);
