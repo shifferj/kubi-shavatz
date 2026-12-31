@@ -63,5 +63,5 @@
     if (mx > .95) for (let i = 0; i < d.length; i++) d[i] *= .95 / mx;
     return { rec: { d, lead: rec.lead }, hum: { ...hum, p: hum.p.map((v, i) => v == null ? v : v + sm[i]) } };
   }
-  root.Master = { notes, plan, listen, polish, shift };
+  root.Master = { mid: med, notes, plan, listen, polish, shift };
 })(typeof window === 'undefined' ? globalThis : window);
