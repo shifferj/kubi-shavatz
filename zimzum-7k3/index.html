@@ -70,6 +70,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 #send .stage{height:min(27dvh,215px)}#send canvas{height:64px}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
+#cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
 .grow{flex:1}
 .party .fig{animation:hop .5s ease-in-out infinite alternate}
 @keyframes hop{from{translate:-9px 0;rotate:-4deg}to{translate:9px -12px;rotate:4deg}}
@@ -109,6 +110,8 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <div class="judge" id="j1" aria-live="polite"></div>
     <div class="judge" id="coach" aria-live="polite"></div>
     <div class="pair"><button class="soft" id="fix">לשפץ את הזמזום</button><button class="soft" id="again">להקליט שוב</button></div>
+    <div class="center"><button class="quiet" id="cutOpen" aria-expanded="false">נפלטו מילים? חותכים אותן כאן</button></div>
+    <div id="cut" hidden><label>לחתוך מההתחלה <input type="range" id="cutA" min="0" step="0.1" value="0"></label><label>לחתוך מהסוף <input type="range" id="cutB" min="0" step="0.1" value="0"></label><p class="msg" id="cutMsg" role="status"></p></div>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
     <button class="main wa" id="share">שלח לחבר</button>
     <p class="msg" style="font-size:16px">החבר ישמע את ההקלטה שלך. היא נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
@@ -133,7 +136,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
       </div>
     </div>
     <div class="pair" id="rule" hidden><button class="main" id="yes">נכון, זה השיר</button><button class="soft" id="no">לא זה השיר</button></div>
-    <div class="center"><button class="quiet" id="hint">רמז: לבחור מתוך ארבעה שירים</button></div>
+    <div class="center"><button class="quiet" id="hint">רמז: לבחור מתוך ארבעה שירים</button><button class="quiet" id="foul">שומעים מילים? לפסול את הזמזום</button></div>
     <div class="opts" id="opts" hidden></div>
     <div id="after" hidden>
       <div class="judge" id="j2"></div>
@@ -213,16 +216,32 @@ function judge() {
 /* ---------- המומחה המוזיקלי: עצה ושיפוץ לפני השליחה ---------- */
 let raw0 = null, fixed = null;                       // raw0 = ההקלטה כפי שנקלטה, fixed = אחרי שיפוץ
 function coach(level) {
-  raw0 = { rec, hum }; fixed = null; const r = Master.listen(hum, level);
+  raw0 = { rec, hum }; fixed = null; polished = false; $('cut').hidden = true; $('cutOpen').setAttribute('aria-expanded', false); $('cutMsg').textContent = ''; ['cutA', 'cutB'].forEach(i => { $(i).max = Math.max(0, hum.p.length / 50 - 1.5).toFixed(1); $(i).value = 0; }); const r = Master.listen(hum, level);
   say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
     tune: r.off > .27 ? 'הרבה צלילים ברחו. אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.' : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]);
   $('fix').textContent = 'לשפץ את הזמזום'; $('fix').hidden = !r.fixable || r.say === 'quiet' || r.say === 'flat';
 }
+/* מה שנשמע ונשלח = המקור או המשופץ, אחרי החיתוך. מה שנחתך לא נשמר ולא נשלח */
+let polished = false;
+function apply() {
+  const src = polished ? fixed : raw0, len = src.hum.p.length / 50, a = +$('cutA').value, b = +$('cutB').value; halt();
+  if (!a && !b) ({ rec, hum } = src);
+  else {
+    const i = Math.round(a * 50), j = src.hum.p.length - Math.round(b * 50), from = a ? Math.round((src.rec.lead + a) * Voice.SR) : 0, to = b ? Math.round((src.rec.lead + len - b) * Voice.SR) : src.rec.d.length, d = src.rec.d.slice(from, to), F = Voice.SR * .03;
+    if (a) for (let k = 0; k < F; k++) d[k] *= k / F; if (b) for (let k = 0; k < F; k++) d[d.length - 1 - k] *= k / F;
+    rec = { d, lead: a ? 0 : src.rec.lead }; hum = { p: src.hum.p.slice(i, j), e: src.hum.e.slice(i, j) };
+  }
+  $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; play();
+}
 $('fix').onclick = () => {
-  if (!raw0) return; halt(); const back = fixed && rec === fixed.rec; if (!fixed) fixed = Master.polish(raw0.rec, raw0.hum);
-  ({ rec, hum } = back ? raw0 : fixed); $('fix').textContent = back ? 'לשמוע את המשופץ' : 'לחזור למקור'; $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = '';
-  say('coach', back ? 'זו ההקלטה המקורית. מה ששומעים עכשיו הוא מה שיישלח.' : 'יישרתי את הצלילים, והקול נשאר שלך. מה ששומעים עכשיו הוא מה שיישלח.'); play();
+  if (!raw0) return; halt(); if (!fixed) fixed = Master.polish(raw0.rec, raw0.hum);
+  polished = !polished; $('fix').textContent = polished ? 'לחזור למקור' : 'לשמוע את המשופץ';
+  say('coach', polished ? 'יישרתי את הצלילים, והקול נשאר שלך. מה ששומעים עכשיו הוא מה שיישלח.' : 'זו ההקלטה המקורית. מה ששומעים עכשיו הוא מה שיישלח.'); apply();
 };
+$('cutOpen').onclick = () => { const h = $('cut').hidden = !$('cut').hidden; $('cutOpen').setAttribute('aria-expanded', !h); };
+['cutA', 'cutB'].forEach((id, n) => { const el = $(id), other = $(n ? 'cutA' : 'cutB');
+  el.oninput = () => { const len = raw0.hum.p.length / 50; if (+el.value > len - 1.5 - other.value) el.value = Math.max(0, len - 1.5 - other.value); $('cutMsg').textContent = `נשארו ${(len - $('cutA').value - $('cutB').value).toFixed(1)} שניות. החלק שנחתך לא יישלח.`; };
+  el.onchange = () => { el.oninput(); apply(); }; });
 /* ---------- תארים ---------- */
 const RANKS = [[3, 'אוזן חדה'], [7, 'זמזמן מוסמך'], [15, 'אוזן מוחלטת'], [30, 'אגדת זמזום']];
 const rank = n => RANKS.filter(r => n >= r[0]).pop(), nextRank = n => RANKS.find(r => n < r[0]);
@@ -403,21 +422,21 @@ function guess(d, key) {
   let x = d.seed * 7919 + d.song; const rnd = () => (x = (x * 16807 + 11) % 2147483647) / 2147483647;
   /* שירה שחזרה אלינו: מקשיבים וקובעים אם זה השיר */
   const duet = d.verdict === 3, who = d.name || 'החבר'; duo = null; $('duet').hidden = $('dOut').hidden = true; $('dMsg').textContent = ''; $('ans').value = '';
-  const parts = on => { $('ask').hidden = $('hint').hidden = !on; $('speak').hidden = !on || !SR; $('croon').hidden = duet || !d.id; $('opts').hidden = true; $('rule').hidden = !duet || !on; if (duet) $('ask').hidden = $('hint').hidden = $('speak').hidden = true; };
+  const parts = on => { $('ask').hidden = $('hint').hidden = !on; $('speak').hidden = !on || !SR; $('croon').hidden = duet || !d.id; $('foul').hidden = !on || duet || mine; $('opts').hidden = true; $('rule').hidden = !duet || !on; if (duet) $('ask').hidden = $('hint').hidden = $('speak').hidden = true; };
   parts(true); if (duet) { $('gTitle').textContent = `${who} על הזמזום`; $('gMsg').textContent = mine ? 'זו ההקלטה המשותפת ששלחת.' : 'מקשיבים למילים. זה השיר?'; $('rule').hidden = mine; chainLine('gChain', 0, ''); }
   const four = shuffle([song, ...shuffle(S.filter(s => s.id !== song.id && s.he === song.he), rnd).slice(0, 3)], rnd); let tries = 0, spoken = 0;
-  const end = (ok, again) => {
+  const end = (ok, again, foul) => {
     halt(); stopTalk(); parts(false); if (tries) $('opts').hidden = false; [...$('opts').children].forEach((o, i) => { o.disabled = true; if (four[i].id === song.id) o.className = 'yes'; });
     let n = box.get('ears', 0); const before = rank(n);
     if (!mine && !again) { keepLink(key, ok ? 'ok' : 'no'); learn(song.id, hum); if (ok && !duet) box.set('ears', ++n); }
-    $('gMsg').textContent = again ? 'כבר ניחשת את הזמזום הזה.' : ok ? (duet ? 'יפה! זה השיר.' : tries === 0 ? 'זיהוי בלי רמזים!' : tries === 1 ? 'נכון! זה השיר.' : 'זיהית בניסיון השני!') : duet ? 'לא הפעם. זה השיר שזמזמו:' : 'הפעם זה חמק. זה השיר:';
+    $('gMsg').textContent = foul ? 'הזמזום נפסל, כי שמעו בו מילים. זה השיר:' : again ? 'כבר ניחשת את הזמזום הזה.' : ok ? (duet ? 'יפה! זה השיר.' : tries === 0 ? 'זיהוי בלי רמזים!' : tries === 1 ? 'נכון! זה השיר.' : 'זיהית בניסיון השני!') : duet ? 'לא הפעם. זה השיר שזמזמו:' : 'הפעם זה חמק. זה השיר:';
     if (ok) document.querySelector('#guess .stage').classList.add('party');
     say('j2', ok ? (d.verdict === 1 ? `אני לא זיהיתי, ואצלך זה הצליח. אולי הגיע הזמן שאפרוש.` : d.verdict === 2 ? 'גם אני ידעתי. נחלוק בתהילה.' : 'יפה. יש פה אוזן.')
       : d.verdict === 1 ? 'גם אני לא זיהיתי. אולי הבעיה בזמזום.' : d.verdict === 2 ? 'אני דווקא ידעתי. לא נעים.' : 'קורה. גם לי, הרבה.');
-    const c = ok ? d.streak + 1 : 0; if (!mine) link.next = c ? { n: c, name: d.name } : null;
+    const c = ok ? d.streak + 1 : foul ? d.streak : 0; /* פסילה לא שוברת את הרצף */ if (!mine) link.next = c ? { n: c, name: d.name } : null;
     if (ok) chainLine('aChain', mine ? 0 : c, 'ברצף שלכם. מזמזמים בחזרה כדי להמשיך.'); else chainLine('aChain', 0, '');
     const r = rank(n), nx = nextRank(n), left = nx ? nx[0] - n : 0;
-    $('rank').textContent = mine ? '' : (!ok && d.streak && !again ? `הרצף נעצר ב־${d.streak}. אפשר להתחיל חדש. ` : '') + (r && r !== before && !again ? `תואר חדש: ${r[1]}! ` : r ? `התואר שלך: ${r[1]}. ` : '') + (nx ? `עוד ${left === 1 ? 'זיהוי אחד' : left + ' זיהויים'} לתואר ${nx[1]}.` : '');
+    $('rank').textContent = mine ? '' : (!ok && d.streak && !again && !foul ? `הרצף נעצר ב־${d.streak}. אפשר להתחיל חדש. ` : '') + (r && r !== before && !again ? `תואר חדש: ${r[1]}! ` : r ? `התואר שלך: ${r[1]}. ` : '') + (nx ? `עוד ${left === 1 ? 'זיהוי אחד' : left + ' זיהויים'} לתואר ${nx[1]}.` : '');
     $('brag').hidden = mine || !n; $('after').hidden = false; player('p2', song); if (!again) $('after').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   };
   $('opts').replaceChildren(...four.map(s => {
@@ -434,7 +453,7 @@ function guess(d, key) {
     if (hit) { end(true); return; }
     spoken++; $('ans').value = ''; $('gMsg').textContent = spoken < 3 ? `"${text.trim().slice(0, 40)}"? לא זה. עוד ניסיון.` : 'לא זה. אולי הרמז יעזור.'; if (spoken >= 3 && !$('hint').hidden) $('hint').click();
   };
-  $('yes').onclick = () => end(true); $('no').onclick = () => end(false);
+  $('foul').onclick = () => end(false, false, true); $('yes').onclick = () => end(true); $('no').onclick = () => end(false);
   if (d.id) fetchVoice(d);
   if (state === 'ok' || state === 'no') end(state === 'ok', true);
 }
