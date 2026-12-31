@@ -106,6 +106,8 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   <section id="send" hidden>
     <h2>איזו דמות תזמזם בקול שלך?</h2>
     <div data-stage></div>
+    <p class="msg" id="score" role="status"></p>
+    <p class="msg" id="key">הטבעת: הצליל הנקי. הנקודה: הקול שלך.</p>
     <button class="main" data-play>השמע</button>
     <div class="judge" id="j1" aria-live="polite"></div>
     <div class="judge" id="coach" aria-live="polite"></div>
@@ -218,7 +220,7 @@ let raw0 = null, fixed = null;                       // raw0 = ההקלטה כפ
 function coach(level) {
   raw0 = { rec, hum }; fixed = null; polished = false; $('cut').hidden = true; $('cutOpen').setAttribute('aria-expanded', false); $('cutMsg').textContent = ''; ['cutA', 'cutB'].forEach(i => { $(i).max = Math.max(0, hum.p.length / 50 - 1.5).toFixed(1); $(i).value = 0; }); const r = Master.listen(hum, level); marking = r.say !== 'quiet' && r.say !== 'flat';
   say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
-    tune: r.off > .27 ? 'הרבה צלילים ברחו. אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.' : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say] + legend()); if (!playing) line(1e9);
+    tune: r.off > .27 ? 'הרבה צלילים ברחו. אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.' : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]); const now = score(last.get(song.id)); if (now) last.set(song.id, now); if (!playing) line(1e9);
   $('fix').textContent = 'לשפץ את הזמזום'; $('fix').hidden = !r.fixable || r.say === 'quiet' || r.say === 'flat';
 }
 /* מה שנשמע ונשלח = המקור או המשופץ, אחרי החיתוך. מה שנחתך לא נשמר ולא נשלח */
@@ -235,8 +237,8 @@ function apply() {
 }
 $('fix').onclick = () => {
   if (!raw0) return; halt(); if (!fixed) fixed = Master.polish(raw0.rec, raw0.hum);
-  polished = !polished; apply(); $('fix').textContent = polished ? 'לחזור למקור' : 'לשמוע את המשופץ';
-  say('coach', polished ? 'יישרתי את הצלילים, והקול נשאר שלך. מה ששומעים עכשיו הוא מה שיישלח.' : 'זו ההקלטה המקורית. מה ששומעים עכשיו הוא מה שיישלח.' + legend());
+  polished = !polished; apply(); score(); $('fix').textContent = polished ? 'לחזור למקור' : 'לשמוע את המשופץ';
+  say('coach', polished ? 'יישרתי את הצלילים, והקול נשאר שלך. מה ששומעים עכשיו הוא מה שיישלח.' : 'זו ההקלטה המקורית. מה ששומעים עכשיו הוא מה שיישלח.');
 };
 $('cutOpen').onclick = () => { const h = $('cut').hidden = !$('cut').hidden; $('cutOpen').setAttribute('aria-expanded', !h); };
 ['cutA', 'cutB'].forEach((id, n) => { const el = $(id), other = $(n ? 'cutA' : 'cutB');
@@ -338,23 +340,35 @@ function cast(i) {
   document.querySelectorAll('[data-stage]').forEach(d => { d.querySelector('.fig').innerHTML = CAST[i].art; [...d.querySelectorAll('.cast button')].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); });
   line(0);
 }
-/* רק למזמזם, במסך השליחה: צלילים שברחו מהתו הקרוב. up = צריך לעלות */
-const slips = new WeakMap(); let marking = false;
-function missed(h) {
-  if (!marking || !h || $('send').hidden) return [];
-  if (!slips.has(h)) slips.set(h, Master.plan(h).N.filter(n => Math.abs(n.fix) > .25).map(n => ({ a: n.a, z: n.z, up: n.fix > 0 })));
-  return slips.get(h);
+/* רק למזמזם, במסך השליחה: כמה צלילים נקיים, ומה היה בפעם הקודמת באותו שיר */
+let marking = false; const last = new Map();
+function score(prev) {
+  const L = marking && hum ? pills(hum) : [], ok = L.filter(o => Math.abs(o.dev) <= .25).length; $('score').hidden = $('key').hidden = !L.length; if (!L.length) return null;
+  $('score').textContent = `${ok} מתוך ${L.length} צלילים נקיים.` + (prev ? ` בפעם הקודמת: ${prev.ok} מתוך ${prev.n}.` : ''); return { ok, n: L.length };
 }
-const legend = () => missed(hum).length ? ' באדום: צלילים שברחו. החץ מראה לאן לתקן.' : '';
 function line(at) {
   const c = here().querySelector('canvas'), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1; if (!hum || !w) return;
   if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
-  const g = c.getContext('2d'), v = hum.p.filter(x => x != null), lo = Math.min(...v) - 1, hi = Math.max(...v) + 1, n = hum.p.length;
-  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round';
-  const X = i => 8 + i / Math.max(1, n - 1) * (w - 16), Y = p => h - 12 - (p - lo) / (hi - lo) * (h - 62), off = missed(hum), bad = i => off.some(o => i >= o.a && i < o.z);
-  for (let i = 0; i < n; i++) { if (hum.p[i] == null) continue; const j = hum.p[i + 1] != null ? i + 1 : i; g.strokeStyle = bad(i) ? '#c2321f' : i < at ? '#17130f' : '#fff7e2'; g.lineWidth = 5 + hum.e[i] * 9; g.beginPath(); g.moveTo(X(i), Y(hum.p[i])); g.lineTo(X(j) + .01, Y(hum.p[j])); g.stroke(); }
-  for (const o of off) { const x = X((o.a + o.z) / 2), y = Math.min(h - 6, Y(Master.mid(hum.p.slice(o.a, o.z).filter(q => q != null)))), d = o.up ? -1 : 1; g.fillStyle = '#fff7e2'; g.beginPath(); g.moveTo(x, y + 5 * d); g.lineTo(x - 5, y - 3 * d); g.lineTo(x + 5, y - 3 * d); g.fill(); }
-  if (at > -25 && at < n) ball(g, at, X, Y, !marking || $('send').hidden || bad(Math.round(at)) ? '#c2321f' : '#2f6b4a');
+  const g = c.getContext('2d'), n = hum.p.length, L = pills(hum), lo = Math.min(...L.map(o => o.m)) - 1, hi = Math.max(...L.map(o => o.m)) + 1, two = marking && !$('send').hidden;
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); if (!L.length) return;
+  const X = i => 14 + i / Math.max(1, n - 1) * (w - 28), Y = p => h - 16 - (p - lo) / (hi - lo) * (h - 66), H = 12;
+  const bar = (x, y, l, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y - H / 2, l, H, H / 2); g.fill(); };
+  for (const o of L) {
+    const x = X(o.a), l = Math.max(H, X(o.z) - x - 4), y = Y(o.m), part = Math.max(0, Math.min(1, (at - o.a) / (o.z - o.a))), slip = two && Math.abs(o.dev) > .25;
+    bar(x, y, l, slip ? '#c2321f' : '#fff7e2'); if (part && !slip) bar(x, y, Math.max(H, l * part), '#17130f');
+    if (slip) { const d = o.dev < 0 ? -1 : 1, m = x + l / 2; g.fillStyle = '#fff7e2'; g.beginPath(); g.moveTo(m, y + 4 * d); g.lineTo(m - 4, y - 3 * d); g.lineTo(m + 4, y - 3 * d); g.fill(); }
+  }
+  if (at > -25 && at < n) ball(g, at, X, Y, L, two);
+}
+/* צליל = מקטע אחד בשורה. m = הגובה הנקי, dev = כמה הקול רחוק ממנו */
+const rows = new WeakMap();
+function pills(h) {
+  if (rows.has(h)) return rows.get(h); const b = beats(h), N = Master.plan(h).N, o = [];
+  b.forEach((s, i) => {
+    let a = s; while (a < h.p.length && h.p[a] == null && a < s + 5) a++; let z = a; const end = b[i + 1] ?? h.p.length; while (z < end && h.p[z] != null) z++;
+    if (z - a < 3) return; const m = Master.mid(h.p.slice(a, z)), k = N.find(q => q.a <= a + 2 && q.z > a + 2), fix = k ? k.fix : 0; o.push({ a, z, m: m + fix, dev: -fix });
+  });
+  rows.set(h, o); return o;
 }
 /* הנקודה הקופצת: רוכבת על הקו, ונוחתת בדיוק כשמתחיל צליל חדש */
 const onsets = new WeakMap();
@@ -366,12 +380,18 @@ function beats(h) {
   }
   const r = o.filter((x, i) => !i || x - o[i - 1] >= 5); onsets.set(h, r); return r;
 }
-function ball(g, at, X, Y, color) {
-  const b = beats(hum), i = b.findIndex(x => x > at), next = i < 0 ? null : b[i], prev = i < 0 ? b[b.length - 1] : i ? b[i - 1] : next - 20;
-  const val = k => { k = Math.max(0, Math.min(hum.p.length - 1, Math.round(k))); for (let d = 0; d < hum.p.length; d++) { if (hum.p[k - d] != null) return hum.p[k - d]; if (hum.p[k + d] != null) return hum.p[k + d]; } };
-  let y = Y(val(at)), up = 0;
-  if (next != null) { const w = Math.min(next - prev, 17), t = (at - (next - w)) / w; if (t > 0) { const y0 = Y(val(next - w)), y1 = Y(val(next)); y = y0 + (y1 - y0) * t; up = reduce ? 0 : 4 * t * (1 - t) * Math.min(26, 9 + w); } }
-  g.fillStyle = color; g.strokeStyle = '#17130f'; g.lineWidth = 3; g.beginPath(); g.arc(X(Math.max(0, at)), Math.max(12, y - 15 - up), 9, 0, 7); g.fill(); g.stroke();
+/* שתי נקודות למזמזם: הטבעת = הצליל הנקי, המלאה = הקול שלו. דייקת? המלאה בתוך הטבעת. למנחש יש נקודה אחת */
+function ball(g, at, X, Y, L, two) {
+  const i = L.findIndex(o => o.a > at), next = i < 0 ? null : L[i], cur = i < 0 ? L[L.length - 1] : i ? L[i - 1] : null, from = cur || next; let y = Y(from.m), up = 0, t = 0;
+  if (next) { const w = Math.min(next.a - (cur ? cur.a : next.a - 20), 17); t = Math.max(0, (at - next.a + w) / w); y += (Y(next.m) - y) * t; up = reduce ? 0 : 4 * t * (1 - t) * Math.min(26, 9 + w); }
+  const x = X(Math.max(0, at)), top = Math.max(15, y - 19 - up); g.lineWidth = 3; g.strokeStyle = '#17130f';
+  if (!two) { g.fillStyle = '#c2321f'; g.beginPath(); g.arc(x, top, 9, 0, 7); g.fill(); g.stroke(); return; }
+  /* הסטייה ברגע הזה, מוחלקת כדי שרעד טבעי בקול לא ייראה כמו טעות, ומוגדלת כדי שיראו אותה */
+  let dev = from.dev; if (cur) { let q = 0, c = 0; for (let k = Math.max(cur.a, Math.round(at) - 6); k < Math.min(cur.z, at + 7); k++) if (hum.p[k] != null) { q += hum.p[k]; c++; } if (c > 5) dev = q / c - cur.m; }
+  if (next) dev += (next.dev - dev) * t;
+  const off = Math.max(-22, Math.min(22, -dev * 44));
+  g.fillStyle = '#fff7e2'; g.beginPath(); g.arc(x, top, 11, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = Math.abs(dev) > .25 ? '#c2321f' : '#2f6b4a'; g.beginPath(); g.arc(x, Math.max(7, top + off), 6.5, 0, 7); g.fill();
 }
 function play(which) {
   const src = which || rec;
