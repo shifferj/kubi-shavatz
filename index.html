@@ -427,7 +427,13 @@ function signTop() {
   if (!box.height) return 4;
   return st.left + st.width / 2 + $("signText").offsetWidth / 2 > box.left - 6 ? Math.max(4, box.bottom - st.top + 6) : 4;
 }
+function signWidth() {   // לרוחב: בין כפתור העזרה לניקוד, בכל גודל מסך
+  const w = stage.clientWidth, wp = wide() ? Math.min(w - 320, 900) : Math.min(w * .94, 900);
+  sign.style.width = wp + "px";
+  sign.style.left = (w - wp) / 2 + "px";
+}
 function targetView(extra) {
+  signWidth();   // קודם הרוחב, כי ממנו נקבע הגובה של ההגדרה
   const w = stage.clientWidth, h = stage.clientHeight;
   const top = (sign.offsetHeight || SIGN_SPACE) + 50;   // המקום ששמור להגדרה מעל הקוביות
   const all = extra ? cubes.concat(extra) : cubes;
@@ -438,7 +444,7 @@ function targetView(extra) {
   // הקוביות הן המרכז: כל חידה ממלאת את המסך כמה שאפשר, עד גודל מרבי כדי שמילה קצרה לא תצא ענקית
   const cap = Math.min(72, isWide ? (h - 86) / (GAP + 2.05) : Math.max(30, w * .135));
   const tall = isWide ? cap : (h - (w < 600 ? 130 : 90) - 12) / (rows * GAP + 2.3);
-  const room = isWide ? cap : (h - signTop() - sign.offsetHeight - 28) / (rows * GAP + 2);   // הגדרה גבוהה והרבה שורות: הקוביות קטנות מעט כדי שהשורה האחרונה לא תיחתך
+  const room = isWide ? (h - sign.offsetHeight - 28) / (rows * GAP + 2) : (h - signTop() - sign.offsetHeight - 28) / (rows * GAP + 2);   // הגדרה גבוהה והרבה שורות: הקוביות קטנות מעט כדי שהשורה האחרונה לא תיחתך
   const u = clamp(Math.min(w * .98 / ((maxC - minC) * GAP + 2.15), tall, cap, room), 12, 120);
   const floor = isWide ? sign.offsetHeight + 24 + u : Math.max(top + 1.1 * u, signTop() + sign.offsetHeight + 20 + u);
   return { u, cx: w / 2 - (minC + maxC) / 2 * GAP * u, y0: Math.max((h - rows * GAP * u) / 2, floor) };
@@ -645,6 +651,7 @@ function toggleMore() {
   el.classList.remove("blink"); void el.offsetWidth; el.classList.add("blink");
   wake(); tone(1800, 0, .04, .05);
   draw();
+  if (sign.offsetTop + sign.offsetHeight > Math.min(...cubes.map(c => c.row)) * GAP * view.u + view.y0 - view.u) { Object.assign(view, targetView()); draw(); }   // המסך הסתובב כשהרמז היה פתוח, וההגדרה גבוהה ממנו
 }
 // ההגדרה. בחידת תמונות כל תמונה עומדת בנפרד; נגיעה מחליפה לרמז המילולי
 function setSign(text) {
@@ -769,9 +776,7 @@ function popIn(c) {
   })(start);
 }
 function placeOverlays() {
-  const w = stage.clientWidth, wp = wide() && w < 1000 ? w - 320 : Math.min(w * .94, 900), left = (w - wp) / 2;   // לרוחב: בין כפתור העזרה לניקוד
-  sign.style.width = wp + "px";
-  sign.style.left = left + "px";
+  signWidth();
   const top = Math.min(...cubes.map(c => c.row)) * GAP * view.u + view.y0 - view.u;
   sign.style.top = Math.max(signTop(), top - 20 - sign.offsetHeight) + "px";
   $("nearWords").style.top = view.y0 + view.u * 1.25 + "px";
