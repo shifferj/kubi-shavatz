@@ -15,7 +15,7 @@
   }
   /* כמה כל צליל צריך לזוז, ביחס לכיוון הכללי של הזמזום עצמו */
   function plan(hum) {
-    const N = notes(hum.p), long = N.filter(n => n.z - n.a >= 6); if (!long.length) return { N, off: 0, worst: 0 };
+    const N = notes(hum.p), long = N.filter(n => n.z - n.a >= 6); if (!long.length) return { N, off: 0, worst: 0, u: 0, key: 0 };
     /* מחפשים את הסולם שבו הזמזום הכי הגיוני, ומעדיפים צלילים ששייכים אליו */
     const MAJ = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1], cost = (m, tune, key) => { const x = m - tune, lo = Math.floor(x); return [lo, lo + 1].map(t => ({ t, c: (x - t) ** 2 + (MAJ[(((t - key) % 12) + 12) % 12] ? 0 : .14) })).sort((a, b) => a.c - b.c); };
     let best = { c: 1e9 }; for (let u = 0; u < 20; u++) for (let key = 0; key < 12; key++) { let c = 0; for (const n of long) c += Math.min(30, n.z - n.a) * cost(n.m, u / 20, key)[0].c; if (c < best.c) best = { c, u: u / 20, key }; }
@@ -25,7 +25,7 @@
       const [f, g] = cost(n.m, best.u, best.key), e = n.m - best.u - f.t, w = n.z - n.a; sum += Math.abs(e) * w; W += w; worst = Math.max(worst, Math.abs(e));
       n.fix = -e * Math.min(1, (g.c - f.c) / .08);                // לא בטוחים לאיזה תו התכוונו? כמעט לא נוגעים
     }
-    return { N, off: sum / W, worst };
+    return { N, off: sum / W, worst, u: best.u, key: best.key };
   }
   /* מה המומחה שם לב אליו. הכול נמדד מההקלטה */
   function listen(hum, raw) {

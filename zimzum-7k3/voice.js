@@ -45,6 +45,9 @@ window.STORE = 'https://script.google.com/macros/s/AKfycbxkmsSEkUluwOMq18J0D1Joa
   function unpack(t) { const s = atob(t), d = new Float32Array(s.length); for (let i = 0; i < d.length; i++) { const y = s.charCodeAt(i) / 127.5 - 1; d[i] = Math.abs(y) < .005 ? 0 : Math.sign(y) * (Math.pow(1 + U, Math.abs(y)) - 1) / U; } return d; }
   const ask = async (url, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 25000); try { return await (await fetch(url, { ...o, signal: c.signal })).json(); } finally { clearTimeout(t); } };
   async function save(d) { const r = await ask(root.STORE, { method: 'POST', body: pack(d) }); if (!r.id) throw Error(r.error || 'store'); return r.id; }
+  /* מי פתח ומי זיהה. אם זה נכשל המשחק ממשיך כרגיל */
+  const mark = (id, who, ok) => ask(root.STORE, { method: 'POST', body: JSON.stringify({ id, who, ok: ok ? 1 : 0 }) }).catch(() => null);
+  const seen = ids => ask(root.STORE + '?seen=' + ids.join(',')).then(r => r.seen || {}).catch(() => ({}));
   async function load(id) { const r = await ask(root.STORE + '?id=' + id); if (!r.a) throw Error(r.error || 'store'); return unpack(r.a); }
   /* שירה מעל זמזום: שני הקולות בהקלטה אחת. skip = כמה שניות מתחילת השירה שייכות להכנה */
   function mix(base, sing, skip) {
@@ -63,5 +66,5 @@ window.STORE = 'https://script.google.com/macros/s/AKfycbxkmsSEkUluwOMq18J0D1Joa
     s.connect(g); s.connect(cv); cv.connect(wet); wet.connect(g); g.connect(dest); const t = ctx.currentTime + .06; s.start(t);
     return { t0: t + lead, dur: d.length / SR - lead + .5, stop() { const n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .04); try { s.stop(n + .25); } catch (e) {} setTimeout(() => g.disconnect(), 500); } };
   }
-  root.Voice = { SR, clean, mix, trim, pack, unpack, save, load, play };
+  root.Voice = { SR, clean, mix, trim, pack, unpack, save, load, mark, seen, play };
 })(window);
