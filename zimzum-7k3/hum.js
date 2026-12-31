@@ -71,9 +71,9 @@
   const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   /* ערבוב קל, רק כדי שלא יהיה אפשר לראות את התשובה בקישור. זו לא הצפנה */
   const mask = (u, k) => u.map((x, i) => i ? x ^ ((k * 31 + i * 73 + (i * i) % 251) & 255) : x);
-  function encode({ song, char, name, hum }) {
+  function encode({ song, char, name, hum, streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה
     const nm = new TextEncoder().encode((name || '').slice(0, 14)), n = hum.c.length, key = 1 + Math.floor(Math.random() * 254);
-    const o = [key, 2, song, char, nm.length, ...nm, n];
+    const o = [key, 3, song, char, nm.length, ...nm, Math.min(255, streak), verdict, n];
     for (let i = 0; i < n; i++) {
       const a = hum.p[2 * i], b = hum.p[2 * i + 1]; [a, b].forEach(v => o.push(v == null ? 0 : Math.max(1, Math.min(255, Math.round((v - 36) * 5) + 1))));
       if (a != null || b != null) for (let k = 0; k < B; k += 2) o.push(hum.c[i][k] << 4 | hum.c[i][k + 1]);
@@ -83,16 +83,17 @@
   function decode(s) {
     try {
       const raw = unb64(s), u = mask(raw, raw[0]), ver = u[1]; let i = 2;
-      if (ver !== 1 && ver !== 2) return null;
+      if (!(ver >= 1 && ver <= 3)) return null;
       const song = u[i++], char = u[i++], ln = u[i++]; if (ln > 60) return null;
       const name = new TextDecoder().decode(u.slice(i, i + ln)); i += ln;
+      const streak = ver === 3 ? u[i++] : 0, verdict = ver === 3 ? u[i++] : 0;
       const n = u[i++], p = [], c = []; if (n < 5) return null;
       if (ver === 1) {                               // קישורים מהגרסה הראשונה
         if (u.length !== i + n + Math.ceil(n / 2)) return null;
         const old = Array.from(u.slice(i, i + n), v => v ? (v - 1) / 4 + 33 : null), N = Math.floor(n * 2.5) & ~1;
         for (let k = 0; k < N; k++) p.push(old[Math.floor(k / 2.5)] ?? null);
         for (let k = 0; k < N; k += 2) c.push([14, 14, 12, 9, 7, 6, 5, 4, 2, 0]);
-        return { song, char, name, hum: finish(p, c), seed: raw[0] };
+        return { song, char, name, hum: finish(p, c), seed: raw[0], streak, verdict };
       }
       if (n > MAX / 2) return null;
       for (let k = 0; k < n; k++) {
@@ -100,7 +101,7 @@
         p.push(a ? (a - 1) / 5 + 36 : null, b ? (b - 1) / 5 + 36 : null);
         if (a || b) { const f = []; for (let j = 0; j < B / 2; j++) { if (i >= u.length) return null; const x = u[i++]; f.push(x >> 4, x & 15); } c.push(f); } else c.push(new Array(B).fill(0));
       }
-      return i === u.length ? { song, char, name, hum: finish(p, c), seed: raw[0] } : null;
+      return i === u.length ? { song, char, name, hum: finish(p, c), seed: raw[0], streak, verdict } : null;
     } catch (err) { return null; }
   }
 
