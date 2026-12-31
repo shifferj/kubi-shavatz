@@ -3075,7 +3075,7 @@ const duelUI = (() => {
   @media (max-width: 440px) { header { padding-right: 126px; } header h1 { font-size: 13px; } }
   /* הכותרת נשארת בין סימן השאלה לתיבת הניקוד, ובמסך צר מאוד יורדת לשתי שורות */
   @media (max-width: 520px) { header { padding-left: 60px; padding-right: 161px; } }
-  @media (max-width: 350px) { header { box-sizing: border-box; height: calc(max(14px, env(safe-area-inset-top)) + 23px); position: relative; z-index: 1; } header h1 { white-space: normal; line-height: 15px; } }   /* גובה הכותרת קבוע, כדי שהשורה השנייה לא תקטין את הקוביות */
+  @media (max-width: 400px) { header { box-sizing: border-box; height: calc(max(14px, env(safe-area-inset-top)) + 23px); position: relative; z-index: 1; } header h1 { white-space: normal; text-wrap: balance; line-height: 15px; } }   /* גובה הכותרת קבוע, כדי שהשורה השנייה לא תקטין את הקוביות */
   #scoreHelp { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); }
   #scoreHelp.on { display: flex; }
   #scoreHelp .card { width: min(94vw, 400px); max-height: 94%; overflow: auto; touch-action: pan-y; padding: 16px 20px; text-align: right; font-family: Arial, sans-serif;
@@ -3171,6 +3171,13 @@ const duelUI = (() => {
     #cats button[data-c] b { font-size: 19px; line-height: 1.15; }
     #cats button[data-c] span { font-size: 13px; line-height: 1.2; }
     #cats #go { padding: 8px; margin-top: 2px; }
+  }
+  /* במחשב ובטאבלט לרוחב: הקטגוריות בשני טורים, כדי ש"מתחילים" ייראה בלי גלילה */
+  @media (min-width: 701px) and (min-height: 501px) and (max-height: 960px) {
+    #cats.on { display: grid; grid-template-columns: repeat(2, minmax(0, 404px)); justify-content: center; align-content: safe center; justify-items: center; }
+    #cats > * { grid-column: 1 / -1; }
+    #cats button[data-c] { grid-column: auto; width: calc(100% - 16px); }
+    #catsTip { max-width: none; }
   }
 </style>
 
