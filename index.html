@@ -1032,6 +1032,7 @@ function spinNew(side = "left") {
   if (spinning || cubes.some(c => c.busy || c.queue.length)) return;
   if (duel && !duel.shown) { if (!duel.over) say("אתם באמצע אתגר. יציאה בכפתור הבית"); return; }
   if (shown && shown.taste && !duel && !won) return shown.film ? undefined : say("קודם פותרים את הביטוי. מגלגלים למעלה או למטה");
+  if (shown && shown.first && !won) return say("קודם פותרים את החידה הזו");
   spinning = true; won = true; selected = null;
   timers.forEach(clearTimeout); timers = []; sparks = [];
   stopListening(); setKnow(false); say(""); $("signText").blur(); resetScore();
@@ -1114,7 +1115,7 @@ function spinNew(side = "left") {
 /* ---------- מגע, עכבר ומקלדת: למעלה ולמטה מגלגלים, לצדדים ביטוי חדש ---------- */
 let gesture = null, holdTimer = 0;
 function toggleGuess(c) {
-  if (c.locked || c.busy || won) return;
+  if (c.locked || c.busy || won || shown.first) return;
   c.guess = !c.guess;
   c.guessRight = c.guess && frontLetter(c) === c.target;   // לניקוד בסוף; לשחקן לא מגלים
   if (c.guess) latch(0); else click();
@@ -1265,6 +1266,7 @@ function showScore() {
   $("dare").textContent = duel ? "לתוצאת האתגר" : "אתגרו חבר";
   const taste = !!(shown && shown.taste);
   document.body.classList.toggle("taste", taste);
+  document.body.classList.toggle("first", !!(shown && shown.first && !won));
   document.body.classList.toggle("tasting", taste && !duel && !won);
   $("reset").textContent = taste && !duel && won ? "עוד חידה" : "חידה חדשה";
 }
@@ -1539,7 +1541,11 @@ if (document.fonts) document.fonts.ready.then(() => {
   draw();
 });
 </script>
-<style>.direct #cats { visibility: hidden; }</style><script>if (/^#[cp](=|%3d)/i.test(location.hash)) document.documentElement.classList.add("direct");</script>
+<style>.direct #cats { visibility: hidden; }</style><script>if (/^#[cp](=|%3d)/i.test(location.hash)) document.documentElement.classList.add("direct");
+// חידה ראשונה: מי שעוד לא שיחק נוחת ישר על חידה קלה. ‎?first=1 מראה את זה לכל אחד, לבדיקה
+window.kubiFirst = !location.hash && (() => { const q = new URLSearchParams(location.search); if (q.get("first") === "1") return true; if (q.has("intro")) return false;
+  try { return !Number(localStorage.getItem("kubi-count")) && localStorage.getItem("kubi-cats") === null; } catch (e) { return false; } })();
+if (window.kubiFirst) document.documentElement.classList.add("direct");</script>
 <div id="cats" class="on" role="dialog" aria-label="בחירת קטגוריה">
   <div id="logo" aria-label="קובישבץ"><canvas id="logoView"></canvas></div>
   <h2>מה משחקים?</h2>
@@ -2166,7 +2172,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
   const kind = new URLSearchParams(location.search).get("intro");
   if (kind && kind !== "safe") return;
   let seenToday = false;
-  try { const today = new Date().toDateString(); seenToday = kind !== "safe" && localStorage.getItem("kubi-intro-day") === today; if (/^#[cp](=|%3d)/i.test(location.hash)) seenToday = true; else localStorage.setItem("kubi-intro-day", today); } catch (e) {}
+  try { const today = new Date().toDateString(); seenToday = kind !== "safe" && localStorage.getItem("kubi-intro-day") === today; if (window.kubiFirst || /^#[cp](=|%3d)/i.test(location.hash)) seenToday = true; else localStorage.setItem("kubi-intro-day", today); } catch (e) {}
   const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return;
   const NAME = [..."קובישבץ"], PITCH = 1.3, CLOSE = 1.08;   // בזמן הגלגול יש רווח בין הקוביות, ובסוף הן נצמדות כדי שהשם יהיה גדול ככל האפשר
@@ -2880,6 +2886,68 @@ const duelUI = (() => {
       hand.style.left = screenX(c) + "px"; hand.style.top = screenY(c) + "px"; hand.style.fontSize = view.u * 1.1 + "px";
     }
   }
+  // ---- החידה הראשונה: אצבע מראה גלגול על כל קובייה במילה הראשונה, ואת השנייה פותרים לבד ----
+  // הלוח נבחר כך שגלגול אחד למעלה מביא כל קובייה לאות הנכונה
+  function firstPlay() {
+    const puzzle = LEVELS["קל"].find(p => p[0] === "מזל טוב"), fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (!puzzle) return;
+    $("cats").classList.remove("on");
+    build({ puzzle, kind: "ביטויים", level: "קל", seed: 1493 });
+    started = true; shown.first = true; store("kubi-tips", 1);
+    document.body.classList.add("first", "novice");
+    const mine = shown, wordOne = cubes.filter(c => c.word === 0), at = cubes.map(c => c.at).join();
+    const hand = el("div", "👆"); hand.id = "nudge"; hand.setAttribute("aria-hidden", "true"); stage.append(hand);
+    const how = fine ? "גררו את הקובייה למעלה עם העכבר, או לחצו על חץ למעלה" : "גלגלו את הקובייה למעלה באצבע";
+    let step = 0, still = 0, last = at;
+    const timer = setInterval(() => {
+      if (shown !== mine || won) { clearInterval(timer); hand.remove(); if (shown === mine) after(); return; }
+      const now = cubes.map(c => c.at).join();
+      if (now !== at && !mine.counted) { mine.counted = true; trackPuzzle("start"); }   // נספר כמי שהתחיל רק אחרי הגלגול הראשון, כדי שהדוח ימשיך להראות מי נכנס ולא שיחק
+      still = now === last ? still + 1 : 0; last = now;
+      const c = wordOne.find(x => !x.locked && frontLetter(x) !== x.target);
+      const covered = document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #tut.on");
+      hand.hidden = !c || c.busy || c.appear < 1 || !!covered;
+      if (c) {
+        if (!c.busy && selected !== c && still > 2) select(c);
+        hand.style.left = screenX(c) + "px"; hand.style.top = screenY(c) + "px"; hand.style.fontSize = view.u * 1.1 + "px";
+        const text = now === at ? how : "יפה! עכשיו הקובייה הבאה"; if (step !== text) say(step = text);
+      } else if (step !== 2 && wordOne.every(x => x.locked)) { step = 2; still = 0; select(cubes.find(x => !x.locked)); say("מצאתם מילה! עכשיו השנייה, לבד"); }
+      else if (step === 2 && still > 80) { step = 3; say("רוצים רמז? לחיצה כפולה על קובייה מגלה את האות"); }
+    }, 150);
+    // פתרו: אחרי החגיגה מסך הבית נפתח, אלא אם כבר המשיכו לבד
+    function after() {
+      setTimeout(() => {
+        if (shown !== mine || spinning || document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #tut.on, #priv.on")) return;
+        $("tutWrap").classList.remove("on");
+        $("catsTip").textContent = "פתרתם את החידה הראשונה! סמנו מה עוד בא לכם, ולחצו מתחילים";
+        $("catsBtn").onclick();
+      }, 6000);
+    }
+  }
+  // ---- הסבר לכל כפתור: אחד בכל חידה, בארבע החידות שאחרי הראשונה ----
+  const TIPS = [
+    [() => $("know"), () => "יודעים את התשובה? אומרים בקול או מקלידים, והזמן נעצר"],
+    [() => $("signText"), () => shown.names ? "נגיעה בתמונות נותנת רמז, בחינם" : "נגיעה בהגדרה נותנת רמז, ויורדות 10 נקודות"],
+    [() => $("giveUp"), () => "נתקעתם? מרים ידיים מגלה את התשובה, בלי נקודות"],
+    [() => $("reset"), () => "לא בא לכם על החידה? כאן מחליפים אותה"]
+  ];
+  { let told = null, calm = 0, bubble = null, of = null, born = 0;
+    const drop = () => { if (bubble) bubble.remove(); bubble = null; };
+    // נגיעה עוברת דרך ההסבר אל המשחק, וההסבר נעלם. לא לפני שנייה וחצי, כדי שיספיקו לקרוא
+    ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => { const b = bubble; if (b) setTimeout(() => { if (b === bubble) drop(); }, Math.max(0, 1500 - (Date.now() - born))); }, true));
+    setInterval(() => {
+      const n = stored("kubi-tips"), ready = shown && !shown.first && !shown.near && !shown.taste && !duel && !won && !spinning && !listener && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #nearTell.on, #typing.on, #tut.on, #priv.on, #intro");
+      if (bubble) { if (!ready || shown !== of || Date.now() - born > 9000) drop(); return; }
+      if (!n || n > TIPS.length || !ready || shown === told) { calm = 0; return; }
+      if (++calm < 8) return;
+      told = of = shown; calm = 0; born = Date.now(); store("kubi-tips", n + 1);
+      const [target, text] = TIPS[n - 1], r = target().getBoundingClientRect(), under = r.top < innerHeight / 2;
+      bubble = el("div", text(), "tipBubble" + (under ? " under" : "")); bubble.setAttribute("role", "status");
+      document.body.append(bubble);
+      const w = bubble.offsetWidth, mid = r.left + r.width / 2, left = clamp(mid - w / 2, 8, innerWidth - w - 8);
+      bubble.style.left = left + "px"; bubble.style.setProperty("--tip", clamp(mid - left, 18, w - 18) + "px");
+      if (under) bubble.style.top = r.bottom + 14 + "px"; else bubble.style.bottom = innerHeight - r.top + 14 + "px";
+    }, 250); }
   function leave() { duel = null; document.body.classList.remove("duel"); }   // יציאה מאתגר. מה שכבר שוחק נשמר
   function start(l, rec) {
     close(); wake();
@@ -2947,10 +3015,22 @@ const duelUI = (() => {
   };
   $("backToDuel").onclick = () => $("cats").classList.remove("on");
   addEventListener("hashchange", arrive);
-  try { arrive(); } finally { document.documentElement.classList.remove("direct"); }
+  try { arrive(); if (window.kubiFirst) firstPlay(); } finally { document.documentElement.classList.remove("direct"); }
   return { leave, encodeLast, decodeLast, save, over, reveal, clearHash, encode, decode, idOf, judge, isOpen: () => box.classList.contains("on") };
 })();
 </script>
+<style>
+  /* החידה הראשונה: רק ההגדרה, הקוביות ומשפט אחד. שאר הכפתורים מופיעים אחר כך */
+  body.first #clock, body.first #clockBack, body.novice #rotateTip { display: none !important; }
+  body.first #know, body.first #typeBtn, body.first #levels { visibility: hidden !important; }
+  body.first #giveUp, body.first #reset { display: none; }
+  body.first #msg { font-size: 20px; }
+  #nudge[hidden] { display: none; }
+  .tipBubble { position: fixed; z-index: 7; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 16px; border-radius: 14px; pointer-events: none; text-align: center;
+               font: 700 17px/1.3 Arial, sans-serif; color: #24190a; background: #ffd36a; box-shadow: 0 6px 18px rgba(0,0,0,.55); animation: fadeUp .35s both; }
+  .tipBubble::after { content: ""; position: absolute; left: var(--tip); top: 100%; margin-left: -9px; border: 9px solid transparent; border-top-color: #ffd36a; border-bottom: 0; }
+  .tipBubble.under::after { top: auto; bottom: 100%; border: 9px solid transparent; border-bottom-color: #ffd36a; border-top: 0; }
+</style>
 <!-- /duel -->
 <div id="rotateTip">🔄 סובב את המסך לרוחב, זה נוח יותר</div>
 <style>
