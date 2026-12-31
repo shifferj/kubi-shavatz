@@ -107,11 +107,12 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <div data-stage></div>
     <button class="main" data-play>השמע</button>
     <div class="judge" id="j1" aria-live="polite"></div>
+    <div class="judge" id="coach" aria-live="polite"></div>
+    <div class="pair"><button class="soft" id="fix">לשפץ את הזמזום</button><button class="soft" id="again">להקליט שוב</button></div>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
     <button class="main wa" id="share">שלח לחבר</button>
     <p class="msg" style="font-size:16px">החבר ישמע את ההקלטה שלך. היא נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
     <p class="msg" id="shareMsg" role="status"></p>
-    <div class="center"><button class="quiet" id="again">זמזם מחדש</button></div>
   </section>
 
   <section id="guess" hidden>
@@ -156,6 +157,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 <script src="hum.js?5"></script>
 <script src="voice.js?4"></script>
 <script src="answer.js?1"></script>
+<script src="master.js?1"></script>
 <script src="judge.js?1"></script>
 <script>
 'use strict';
@@ -184,7 +186,7 @@ function chainLine(id, n, words) { const d = $(id); d.hidden = !n; d.querySelect
 /* ---------- השופט (כבוי כרגע לבקשת גיא; true מחזיר אותו) ---------- */
 const JUDGE = false; if (!JUDGE) ['j1', 'j2'].forEach(i => $(i).hidden = true);
 const FACE = `<svg viewBox="0 0 150 166" aria-hidden="true"><path d="M6 166c4-34 30-44 69-44s65 10 69 44z" fill="#17130f"/><path d="M52 124l23 26 23-26z" fill="#fff7e2"/><ellipse cx="75" cy="74" rx="42" ry="50" fill="#e6b592"/><path d="M26 92C8 84 6 52 22 38 30 10 58 4 75 8c17-4 45 2 53 30 16 14 14 46-4 54 0-24-8-42-24-52-14 8-36 8-50 0-16 10-24 28-24 52z" fill="#eceae4"/><g fill="#fff"><ellipse cx="57" cy="76" rx="13" ry="11"/><ellipse cx="93" cy="76" rx="13" ry="11"/></g><g fill="#17130f"><circle cx="57" cy="79" r="5"/><circle cx="93" cy="79" r="5"/></g><g class="lid" fill="#d39c78"><path d="M43 76c0-16 28-16 28 0zM79 76c0-16 28-16 28 0z"/></g><path d="M44 92q12 7 25 0M81 92q12 7 25 0" stroke="#b77e5c" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M70 84q-6 14 6 14" stroke="#b77e5c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 111q15-8 30 0" stroke="#7a1f1a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
-['j1', 'j2'].forEach(i => $(i).innerHTML = FACE + '<p></p>');
+['j1', 'j2', 'coach'].forEach(i => $(i).innerHTML = FACE + '<p></p>');
 const say = (id, t, think) => { $(id).querySelector('p').textContent = t; $(id).classList.toggle('think', !!think); };
 const one = a => a[Math.floor(Math.random() * a.length)], nameOf = id => (S.find(s => s.id === id) || {}).title || '';
 const ear = () => box.get('ear', {});
@@ -208,6 +210,19 @@ function judge() {
   say('j1', 'מקשיב. בלי ציפיות.', true); court.push(setTimeout(() => say('j1', mid, true), 1700), setTimeout(() => say('j1', end), 4200));
   learn(song.id, hum);
 }
+/* ---------- המומחה המוזיקלי: עצה ושיפוץ לפני השליחה ---------- */
+let raw0 = null, fixed = null;                       // raw0 = ההקלטה כפי שנקלטה, fixed = אחרי שיפוץ
+function coach(level) {
+  raw0 = { rec, hum }; fixed = null; const r = Master.listen(hum, level);
+  say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
+    tune: r.off > .27 ? 'הרבה צלילים ברחו. אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.' : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]);
+  $('fix').textContent = 'לשפץ את הזמזום'; $('fix').hidden = !r.fixable || r.say === 'quiet' || r.say === 'flat';
+}
+$('fix').onclick = () => {
+  if (!raw0) return; halt(); const back = fixed && rec === fixed.rec; if (!fixed) fixed = Master.polish(raw0.rec, raw0.hum);
+  ({ rec, hum } = back ? raw0 : fixed); $('fix').textContent = back ? 'לשמוע את המשופץ' : 'לחזור למקור'; $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = '';
+  say('coach', back ? 'זו ההקלטה המקורית. מה ששומעים עכשיו הוא מה שיישלח.' : 'יישרתי את הצלילים, והקול נשאר שלך. מה ששומעים עכשיו הוא מה שיישלח.'); play();
+};
 /* ---------- תארים ---------- */
 const RANKS = [[3, 'אוזן חדה'], [7, 'זמזמן מוסמך'], [15, 'אוזן מוחלטת'], [30, 'אגדת זמזום']];
 const rank = n => RANKS.filter(r => n >= r[0]).pop(), nextRank = n => RANKS.find(r => n < r[0]);
@@ -289,6 +304,7 @@ async function take(blob) {
     if (TEACH) { const t = box.get('teach', {}); t[song.id] = Judge.sketch(h); box.set('teach', t); show('pick'); pick(); return; }
     rec = await Voice.trim(ab, h.from, h.to, h);
     hum = h; show('send'); $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; cast(char); play(); judge();
+    { const c = ab.getChannelData(0); let e = 0, k = 0; for (let i = Math.floor(h.from * ab.sampleRate); i < h.to * ab.sampleRate && i < c.length; i += 4) { e += c[i] * c[i]; k++; } coach(Math.sqrt(e / (k || 1))); }
   } catch (e) { $('msg').textContent = 'ההקלטה לא נפתחה. אפשר לנסות שוב.'; }
 }
 
