@@ -40,7 +40,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:4px solid #f
 .fig img{height:100%;display:block}
 .fig svg{height:96%;display:block}
 .mouth{transform-box:fill-box;transform-origin:50% 30%;transform:scale(calc(.75 + var(--m,0)*.35),calc(.22 + var(--m,0)*1.1))}
-canvas{display:block;width:100%;height:92px;margin:10px 0 2px}
+canvas{display:block;width:100%;height:118px;margin:10px 0 2px}
 .cast{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 14px}
 .cast button{flex-direction:column;padding:6px 1px;font-size:14px;line-height:1.1;border:3px solid transparent;gap:2px;overflow:hidden;min-width:0}
 .cast button[aria-pressed=true]{border-color:var(--ink);background:#fff5}
@@ -67,7 +67,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 .chain{display:flex;align-items:baseline;gap:12px;border-block:3px solid var(--ink);padding:8px 0;margin:10px 0}
 .chain b{font:700 52px/.8 Karantina,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(27dvh,215px)}#send canvas{height:64px}
+#send .stage{height:min(27dvh,215px)}#send canvas{height:96px}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
 #cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
@@ -157,7 +157,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 
 <script src="songs.js?2"></script>
 <script src="tunes.js?1"></script>
-<script src="hum.js?5"></script>
+<script src="hum.js?6"></script>
 <script src="voice.js?4"></script>
 <script src="answer.js?1"></script>
 <script src="master.js?1"></script>
@@ -343,8 +343,26 @@ function line(at) {
   if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   const g = c.getContext('2d'), v = hum.p.filter(x => x != null), lo = Math.min(...v) - 1, hi = Math.max(...v) + 1, n = hum.p.length;
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round';
-  const X = i => 8 + i / Math.max(1, n - 1) * (w - 16), Y = p => h - 12 - (p - lo) / (hi - lo) * (h - 24);
+  const X = i => 8 + i / Math.max(1, n - 1) * (w - 16), Y = p => h - 12 - (p - lo) / (hi - lo) * (h - 62);
   for (let i = 0; i < n; i++) { if (hum.p[i] == null) continue; const j = hum.p[i + 1] != null ? i + 1 : i; g.strokeStyle = i < at ? '#17130f' : '#fff7e2'; g.lineWidth = 5 + hum.e[i] * 9; g.beginPath(); g.moveTo(X(i), Y(hum.p[i])); g.lineTo(X(j) + .01, Y(hum.p[j])); g.stroke(); }
+  if (at > -25 && at < n) ball(g, at, X, Y);
+}
+/* הנקודה הקופצת: רוכבת על הקו, ונוחתת בדיוק כשמתחיל צליל חדש */
+const onsets = new WeakMap();
+function beats(h) {
+  if (h.b) return h.b; if (onsets.has(h)) return onsets.get(h); const o = [];
+  for (const { a, z } of Master.notes(h.p)) {
+    o.push(a); let last = a;                         // אותו צליל כמה פעמים ברצף: מזהים לפי ירידה בעוצמה
+    for (let i = a + 5; i < z - 4; i++) { const m = h.e[i], L = Math.max(...h.e.slice(Math.max(last, i - 8), i)), R = Math.max(...h.e.slice(i + 1, i + 9)); if (m < .6 * L && m < .6 * R && i - last > 6 && m <= h.e[i - 1] && m <= h.e[i + 1]) { o.push(i + 1); last = i + 1; } }
+  }
+  const r = o.filter((x, i) => !i || x - o[i - 1] >= 5); onsets.set(h, r); return r;
+}
+function ball(g, at, X, Y) {
+  const b = beats(hum), i = b.findIndex(x => x > at), next = i < 0 ? null : b[i], prev = i < 0 ? b[b.length - 1] : i ? b[i - 1] : next - 20;
+  const val = k => { k = Math.max(0, Math.min(hum.p.length - 1, Math.round(k))); for (let d = 0; d < hum.p.length; d++) { if (hum.p[k - d] != null) return hum.p[k - d]; if (hum.p[k + d] != null) return hum.p[k + d]; } };
+  let y = Y(val(at)), up = 0;
+  if (next != null) { const w = Math.min(next - prev, 17), t = (at - (next - w)) / w; if (t > 0) { const y0 = Y(val(next - w)), y1 = Y(val(next)); y = y0 + (y1 - y0) * t; up = reduce ? 0 : 4 * t * (1 - t) * Math.min(26, 9 + w); } }
+  g.fillStyle = '#c2321f'; g.strokeStyle = '#17130f'; g.lineWidth = 3; g.beginPath(); g.arc(X(Math.max(0, at)), Math.max(12, y - 15 - up), 9, 0, 7); g.fill(); g.stroke();
 }
 function play(which) {
   const src = which || rec;
@@ -370,7 +388,7 @@ document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playing 
 
 /* ---------- שליחה ---------- */
 const NAME = 'sintifun-name'; try { $('name').value = localStorage.getItem(NAME) || ''; } catch (e) {}
-const makeLink = id => { const h = Hum.encode({ id, song: song.id, char, name: $('name').value.trim(), hum, streak: chain ? chain.n : 0, verdict: verdict || 0 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
+const makeLink = id => { const h = Hum.encode({ id, song: song.id, char, name: $('name').value.trim(), hum, beats: beats(hum), streak: chain ? chain.n : 0, verdict: verdict || 0 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
 async function send(text, url, msg, sent) {
   if (navigator.share) { try { await navigator.share(url ? { text, url } : { text }); $(msg).textContent = sent; return true; } catch (e) { if (e.name === 'AbortError') return false; if (e.name === 'NotAllowedError' && msg !== 'bragMsg' && msg !== 'teachMsg') return 'tap'; } }
   const all = url ? text + '\n' + url : text;
@@ -482,7 +500,7 @@ async function croon() {
   btn.classList.add('on'); btn.textContent = 'סיימתי לשיר'; $('dMsg').textContent = 'עם אוזניות יוצא הכי טוב. מתחילים...';
   await Promise.race([done, new Promise(r => setTimeout(r, 900))]);
   let started = 0;
-  if (!drop && t0) { play(); started = playing && playing.voice ? playing.voice.t0 - base.lead : 0; $('dMsg').textContent = 'עכשיו לשיר את המילים.'; await Promise.race([done, new Promise(r => setTimeout(r, (base.d.length / Voice.SR + .5) * 1000))]); }
+  if (!drop && t0) { play(); started = playing && playing.voice ? playing.voice.t0 - base.lead : 0; $('dMsg').textContent = 'עכשיו לשיר את המילים, לפי הנקודה הקופצת.'; document.querySelector('#guess canvas').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); await Promise.race([done, new Promise(r => setTimeout(r, (base.d.length / Voice.SR + .5) * 1000))]); }
   halt(); sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback'); btn.classList.remove('on'); btn.textContent = 'לשיר את המילים'; duo = null;
   if (drop || link !== at) return;
   const n = parts.length * 4096, loud = parts.slice(Math.ceil(.9 * ac.sampleRate / 4096)).some(p => p.some(v => Math.abs(v) > .02));
@@ -496,7 +514,7 @@ const nudge = x => { if (!duo || !duo.out) return; duo.nudge = Math.max(-.6, Mat
 $('croon').onclick = croon; $('dEarly').onclick = () => nudge(.06); $('dLate').onclick = () => nudge(-.06);
 $('dPlay').onclick = () => playing ? halt() : duo && duo.out && play(duo.out);
 $('dSend').onclick = () => { const o = duo && duo.out, d = link; if (!o) return;
-  const make = id => { const h = Hum.encode({ id, song: d.song, char, name: $('name').value.trim(), hum, streak: d.streak, verdict: 3 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
+  const make = id => { const h = Hum.encode({ id, song: d.song, char, name: $('name').value.trim(), hum, beats: beats(hum), streak: d.streak, verdict: 3 }); keepLink(print(h), 'mine'); return location.origin + location.pathname + '#' + h; };
   ship('dSend', 'לשלוח את ההקלטה החדשה', 'dMsg', o, () => duo && duo.out, make, 'שרתי את המילים על הזמזום. זה השיר?'); };
 $('rec').onclick = record; $('more').onclick = pick; $('home').onclick = $('fresh').onclick = start; $('solo').onclick = () => { setChain(null); pick(); };
 $('again').onclick = () => sing(song); $('back').onclick = () => { setChain(link && link.next); start(); };
