@@ -2,7 +2,7 @@
    ההקלטה עצמה לא נשמרת ולא נשלחת. בקישור יש רק את גובה הצליל ואת גוון הקול לאורך הזמן,
    ומהם בונים את הקול מחדש. לכן הדמות נשמעת כמו אדם, ושיר שנשמע ברקע לא עובר לקישור. */
 (function (root) {
-  const RATE = 50, MAX = 8 * RATE, OLD = 8 * RATE;                    // 50 נקודות גובה בשנייה; גוון קול בכל נקודה שנייה
+  const RATE = 50, MAX = 9.4 * RATE, OLD = 8 * RATE;                    // 50 נקודות גובה בשנייה; גוון קול בכל נקודה שנייה
   const BANDS = [120, 220, 350, 520, 750, 1050, 1500, 2200, 3200, 4500], B = BANDS.length, STEP = 3, LOGB = BANDS.map(Math.log);
   const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 
@@ -57,7 +57,9 @@
     runs(true).forEach(([a, z]) => { if (z - a < 5) for (let i = a; i < z; i++) p[i] = null; });
     const first = p.findIndex(x => x != null); if (first < 0) return null;
     let last = p.length - 1; while (p[last] == null) last--;
-    const a = Math.max(0, first - 2), z = Math.min(last + 3, a + MAX, p.length); p = p.slice(a, z); if (p.length & 1) p.push(null);
+    const a = Math.max(0, first - 2); let z = Math.min(last + 3, a + MAX, p.length);
+    if (z < last) for (let i = z; i > a + 6 * RATE; i--) if ([0, 1, 2, 3, 4].every(k => p[i - k] == null)) { z = i - 1; break; }   // זמזום ארוך נגמר בנשימה, לא באמצע צליל
+    p = p.slice(a, z); if (p.length & 1) p.push(null);
     if (p.filter(x => x != null).length < RATE * least) return null;
     const c = []; let peak = -200;
     for (let i = 0; i < p.length; i += 2) { const v = p[i] ?? p[i + 1]; if (v == null) { c.push(null); continue; } const f = F[a + (p[i] != null ? i : i + 1)]; const k = colour(pcm, f.at, sr, 440 * 2 ** ((v - 69) / 12)); peak = Math.max(peak, ...k); c.push(k); }

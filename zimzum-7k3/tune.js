@@ -34,5 +34,23 @@ window.TUNE = {
   }
   /* 0..1. 0 = כמו שיר אחר לגמרי, 1 = כמו שהזמר עצמו יוצא כשהוא חוזר על הפזמון */
   const score = (id, p, when) => { const T = (root.TUNE || {})[id]; if (!T) return null; return Math.max(0, Math.min(1, (near(T.m, p, when - T.t0).s - T.lo) / (T.hi - T.lo))); };
-  root.Tune = { near, score, open };
+  /* זמזום חופשי: לא יודעים מתי התחיל ובאיזו מהירות. מחפשים את המקום הכי דומה, ומשווים למה שיוצא מול שירים אחרים */
+  function best(R, p) {
+    const V = R.filter(x => x != null).length, need = Math.max(18, V * .5); let top = 0;
+    for (const sp of [.8, .88, .95, 1, 1.06, 1.14, 1.25]) {
+      const n = Math.floor(p.length * sp / 5), U = Array.from({ length: n }, (_, j) => { const k = Math.round(j * 5 / sp), v = []; for (let q = k; q < k + 5; q++) if (p[q] != null) v.push(p[q]); return v.length > 1 ? med(v) : null; });
+      for (let o = -40; o < R.length - 20; o++) {
+        const H = new Float32Array(24), a = Math.max(0, o), z = Math.min(R.length, o + n); let m = 0, c = 0;
+        for (let i = a; i < z; i++) { if (R[i] == null) continue; if (U[i - o] == null) { m += .45; continue; } c++; const d = ((U[i - o] - R[i]) % 12 + 12) % 12 * 2; for (let t = 0; t < 24; t++) { let e = Math.abs(d - t); if (e > 12) e = 24 - e; e /= 2; if (e < 1.5) H[t] += e < .7 ? 1 : (1.5 - e) / .8; } }
+        if (c < need) continue; const s = Math.max(...H) / (c + m); if (s > top) top = s;
+      }
+    }
+    return top;
+  }
+  /* 15, 18: מנגינה כמעט על צליל אחד. בלי ספירה אי אפשר לזהות אותה בביטחון, ולכן לא שופטים */
+  function free(id, p) {
+    const T = root.TUNE || {}; if (!T[id] || id == 15 || id == 18) return null; const own = best(open(T[id].m), p), all = Object.keys(T).filter(k => k !== String(id)).map(k => best(open(T[k].m), p)).sort((a, b) => a - b), mid = all[all.length >> 1], far = all[Math.floor(all.length * .85)];
+    free.last = { own, mid, far }; return Math.max(0, Math.min(1, (own - (mid + far) / 2) / Math.max(.15, .8 - (mid + far) / 2)));
+  }
+  root.Tune = { near, score, free, open };
 })(typeof window === 'undefined' ? globalThis : window);
