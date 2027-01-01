@@ -67,13 +67,12 @@
 <form id="typing" autocomplete="off">
   <div id="typingClue"></div>
   <input id="typed" type="text" lang="he" dir="rtl" enterkeyhint="send" aria-label="התשובה" placeholder="כתבו את התשובה">
-  <div><button type="submit">אישור</button><button type="button" id="typingClose">ביטול</button></div>
+  <div id="typingRow"><button type="submit" id="typedOk">אישור</button><button type="button" id="sayIt">🎤 לומר בקול</button><button type="button" id="typingClose">ביטול</button></div>
 </form>
 <footer>
   <div id="msg" aria-live="polite"></div>
-  <div class="row"><button id="know">🎤 אני יודע · קול</button><button id="typeBtn">⌨️ אני יודע · הקלדה</button><button id="dare" type="button">אתגרו חבר</button><button id="sureYes" type="button">כן, זו התשובה</button><button id="sureNo" type="button">לא, ממשיכים</button></div>
+  <div class="row"><button id="know">אני יודע</button><button id="typeBtn" hidden>הקלדה</button><button id="dare" type="button">אתגרו חבר</button><button id="sureYes" type="button">כן, זו התשובה</button><button id="sureNo" type="button">לא, ממשיכים</button></div>
   <div class="row"><button id="giveUp">מרים ידיים</button><button id="reset">חידה חדשה</button><button id="catsBtn">🏠 בית</button></div>
-  <div class="row" id="levels" role="group" aria-label="רמת קושי"><button>קל</button><button>בינוני</button><button>קשה</button></div>
 </footer>
 <div id="nearTell" role="dialog" aria-modal="true" aria-labelledby="nearTitle">
   <div class="card">
@@ -442,7 +441,7 @@ function targetView(extra) {
   // גודל אחד לכל החידות, לפי הארוכה ביותר במאגר, כדי שהקוביות לא יקטנו ויגדלו בין חידות
   const isWide = wide();
   // הקוביות הן המרכז: כל חידה ממלאת את המסך כמה שאפשר, עד גודל מרבי כדי שמילה קצרה לא תצא ענקית
-  const cap = Math.min(72, isWide ? (h - 86) / (GAP + 2.05) : Math.max(30, w * .135));
+  const cap = Math.min(110, isWide ? (h - 100) / 2.9 : Math.max(30, w * .165));
   const tall = isWide ? cap : (h - (w < 600 ? 130 : 90) - 12) / (rows * GAP + 2.3);
   const room = isWide ? (h - sign.offsetHeight - 28) / (rows * GAP + 2) : (h - signTop() - sign.offsetHeight - 28) / (rows * GAP + 2);   // הגדרה גבוהה והרבה שורות: הקוביות קטנות מעט כדי שהשורה האחרונה לא תיחתך
   const u = clamp(Math.min(w * .98 / ((maxC - minC) * GAP + 2.15), tall, cap, room), 12, 120);
@@ -506,7 +505,7 @@ function draw() {
     context.fillRect(-u * 2, -u * 2, u * 4, u * 4);
     context.restore();
     // בזמן סיבוב מציירים ברזולוציה נמוכה יותר כדי שהתנועה תהיה חלקה
-    const sc = (c.turn.some(t => t) || c.shown !== c.m) ? 1 : ratio;
+    const sc = (c.turn.some(t => t) || c.shown !== c.m) ? Math.min(1, (innerHeight <= 500 ? 54 : 72) / best.u) : ratio;
     const key = JSON.stringify([c.letters, c.shown, c.angles, c.turn, c.locked, c.wrong, c.sky, c.hint, c === selected, sc]);
     const stale = Math.abs((c.ru || 0) - best.u) > best.u * .06;
     if (!c.film && (key !== c.drawn || (stale && budget-- > 0))) { renderCube(c, Math.ceil(span * sc), sc, best.u); c.drawn = key; c.ru = best.u; }
@@ -1421,18 +1420,19 @@ function stopListening() {
   closeTyping();
   if (listener) { const l = listener; listener = null; l.onresult = l.onerror = l.onend = null; l.abort(); }
   $("know").classList.remove("listening");
-  $("know").textContent = "🎤 אני יודע · קול";
+  $("know").textContent = "אני יודע";
 }
 // תשובה בהקלדה: השעון עומד כל עוד החלון פתוח. ביטול לא שורף את הניסיון
-$("typeBtn").onclick = () => {
-  $("typeBtn").blur();
+function openTyping(focus) {
+  $("know").blur();
   if (won || cubes.some(c => c.busy || c.queue.length)) return;
   stopListening(); say(""); wake();
   $("typingClue").textContent = shown.clue;
   $("typed").value = "";
   $("typing").classList.add("on");
-  $("typed").focus();
-};
+  if (focus) $("typed").focus();
+}
+$("typeBtn").onclick = () => openTyping(true);
 $("typingClose").onclick = closeTyping;
 // אין מיקרופון: שדה ההקלדה נפתח לבד
 function noMic(why) { $("typeBtn").onclick(); say(why + ", אפשר להקליד"); }
@@ -1442,8 +1442,14 @@ $("typing").onsubmit = e => {
   if (!plain(text)) return $("typed").focus();
   closeTyping(); answer(text);
 };
+// "אני יודע": חלון אחד, כותבים או אומרים. במחשב הסמן כבר בשדה, ובטלפון המקלדת לא קופצת לפני שבחרו
+$("sayIt").hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
 $("know").onclick = () => {
   if (listener) { stopListening(); say(""); return; }
+  openTyping($("sayIt").hidden || matchMedia("(hover: hover) and (pointer: fine)").matches);
+};
+$("sayIt").onclick = () => {
+  closeTyping();
   if (won || cubes.some(c => c.busy || c.queue.length)) return;
   wake();
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1523,21 +1529,7 @@ function showAnswer() {
     if (duel) later(duelUI.reveal, shown.drop ? 4200 : 3000);
   });
 }
-const levelButtons = [...document.querySelectorAll("#levels button")];
-const markLevel = () => {
-  levelButtons.forEach(x => x.setAttribute("aria-pressed", x.textContent === level));
-  $("levels").style.visibility = chosen.includes("ביטויים") || chosen.includes("שירים") ? "" : "hidden";   // נשאר במקומו, כדי שגודל הקוביות לא ישתנה
-};
 const busy = () => spinning || cubes.some(c => c.busy || c.queue.length);
-levelButtons.forEach(x => x.onclick = () => {
-  x.blur();
-  if (x.textContent === level || busy()) return;
-  level = x.textContent;
-  try { localStorage.setItem("kubi-level", level); } catch (e) {}
-  markLevel(); wake(); spinNew("left");
-});
-markLevel();
-
 build();
 new ResizeObserver(resize).observe(stage);
 if (document.fonts) document.fonts.ready.then(() => {
@@ -1563,6 +1555,7 @@ if (window.kubiFirst) document.documentElement.classList.add("direct");</script>
   <button data-c="שירים" data-i="♪"><b>חידון שירים</b><span>שם של להיט, או מילה שחסרה בשורה מוכרת</span></button>
   <button data-c="עברית שפה יפה" data-i="ע"><b>עברית שפה יפה</b><span>כמה מילים מתאימות, ורק אחת היא התשובה</span></button>
   <button id="backToDuel" type="button">חזרה לאתגר</button>
+  <div id="homeLevels" role="group" aria-label="רמה בביטויים ובשירים"><button type="button">קל</button><button type="button">בינוני</button><button type="button">קשה</button></div>
   <button id="go">מתחילים</button>
   <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button><p id="privLine" hidden>נשמרים נתוני שימוש אנונימיים לשיפור המשחק. <a id="privOpen" href="#priv" role="button">פרטיות</a></p></div>
 </div>
@@ -1581,7 +1574,18 @@ if (window.kubiFirst) document.documentElement.classList.add("direct");</script>
 let started = false;
 // כל אריח מסמן או מבטל קטגוריה. "מתחילים" יוצא למשחק עם מה שסומן
 const tiles = [...document.querySelectorAll("#cats button[data-c]")];
-const markTiles = () => { tiles.forEach(x => x.setAttribute("aria-pressed", chosen.includes(x.dataset.c))); $("go").disabled = !chosen.length; };
+// הרמה שייכת לביטויים ולשירים. בלעדיהם השורה נשארת במקומה, דהויה
+const levelButtons = [...document.querySelectorAll("#homeLevels button")];
+const markLevel = () => {
+  const on = chosen.includes("ביטויים") || chosen.includes("שירים");
+  levelButtons.forEach(x => { x.setAttribute("aria-pressed", x.textContent === level); x.disabled = !on; });
+};
+levelButtons.forEach(x => x.onclick = () => {
+  x.blur(); level = x.textContent;
+  try { localStorage.setItem("kubi-level", level); } catch (e) {}
+  wake(); click(); markLevel();
+});
+const markTiles = () => { markLevel(); tiles.forEach(x => x.setAttribute("aria-pressed", chosen.includes(x.dataset.c))); $("go").disabled = !chosen.length; };
 tiles.forEach(x => x.onclick = () => {
   const k = x.dataset.c;
   chosen = KINDS.filter(c => c === k ? !chosen.includes(k) : chosen.includes(c));
@@ -1645,14 +1649,14 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
       <tr><th>חיפוש אות</th><td>דחיפה למעלה או למטה</td><td>חצים למעלה ולמטה</td></tr>
       <tr><th>רמז אות: חשיפה</th><td>לחיצה כפולה</td><td>רווח</td></tr>
       <tr><th>ניחוש: קיבוע אות</th><td>לחיצה ממושכת</td><td>שיפט</td></tr>
-      <tr><th>אני יודע: תשובה</th><td>אני יודע · קול, או אני יודע · הקלדה</td><td>רווח על הכפתור</td></tr>
+      <tr><th>אני יודע: תשובה</th><td>כפתור אני יודע, ואז כותבים או אומרים בקול</td><td>רווח על הכפתור</td></tr>
       <tr><th>רמז מילולי</th><td>לחיצה על ההגדרה</td><td>חצים עד ההגדרה ואז רווח</td></tr>
       <tr><th>לגלות את התשובה</th><td>כפתור מרים ידיים, בלי נקודות</td><td>כפתור מרים ידיים</td></tr>
       <tr><th>חידה חדשה</th><td>החלקה לצדדים, או הכפתור</td><td>גרירה בעכבר לצדדים</td></tr>
       <tr><th>לעצור ולחזור לפתיחה</th><td>כפתור בית, השעון נעצר</td><td>כפתור בית</td></tr>
       <tr><th>בחירת קטגוריות</th><td>כפתור בית, מסמנים כמה שרוצים</td><td>כפתור בית</td></tr>
     </table>
-    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל התשובה נכונה<br><b>אני יודע:</b> אומרים אחרי הצפצוף או מקלידים, הזמן נעצר, ניסיון אחד. </p>
+    <p><b>כחולה:</b> נכון. <b>ניצחון:</b> כשכל התשובה נכונה<br><b>אני יודע:</b> כותבים, או אומרים אחרי הצפצוף. הזמן נעצר, ניסיון אחד. <b>רמה:</b> בוחרים במסך הבית. </p>
     <p><b>ניקוד:</b> מתחילים ב־100 ויורדת נקודה בכל שנייה. רמז מוריד 10, טעות מורידה 20. מה שנשאר נוסף לסך הכול. הממוצע לחידה הוא המספר להשוואה בין חברים</p>
     <p><b>מה משותף:</b> נגיעה בתמונות מגלה את הצירופים עם מילה חסרה, בלי להוריד נקודות</p>
     <p><b>קפד ראשו:</b> פותרים את המילה לפי שתי ההגדרות. האות הראשונה נופלת ונשארת מילה חדשה</p>
@@ -2932,7 +2936,7 @@ const duelUI = (() => {
   }
   // ---- הסבר לכל כפתור: אחד בכל חידה, בארבע החידות שאחרי הראשונה ----
   const TIPS = [
-    [() => $("know"), () => "יודעים את התשובה? אומרים בקול או מקלידים, והזמן נעצר"],
+    [() => $("know"), () => "יודעים את התשובה? לוחצים כאן, כותבים או אומרים, והזמן נעצר"],
     [() => $("signText"), () => shown.names ? "נגיעה בתמונות נותנת רמז, בחינם" : "נגיעה בהגדרה נותנת רמז, ויורדות 10 נקודות"],
     [() => $("giveUp"), () => "נתקעתם? מרים ידיים מגלה את התשובה, בלי נקודות"],
     [() => $("reset"), () => "לא בא לכם על החידה? כאן מחליפים אותה"]
@@ -3313,6 +3317,24 @@ const duelUI = (() => {
   #scoreHelp #scoreClose { font-size: 18px; padding: 10px 24px; }
   body.duel #scoreHide { display: none; }
   @media (max-height: 500px) { #clock:not(.off), body.duel #clock { min-height: 34px; padding: 2px 8px !important; } #clock b { font-size: 21px; } #scoreHelp #scoreHide, #scoreHelp #scoreClose { font-size: 15px; padding: 5px 16px; } #scoreHelp .big { font-size: 15px; padding: 1px 10px; } #scoreHelp .big b { font-size: 21px; } #scoreHelp ul { font-size: 14px; line-height: 1.25; margin: 4px 0; } #scoreHelp li { margin-bottom: 2px; } #scoreHelp .card { padding: 6px 14px; } #scoreHelp h2 { font-size: 18px; margin-bottom: 3px; } }
+</style>
+<style>
+  #typeBtn { display: none !important; }
+  footer .row #know#know { min-width: 220px; font-size: 20px; }
+  #typingRow { display: flex; justify-content: center; gap: 8px; }
+  #typing #typingRow button { flex: 0 1 auto; min-height: 46px; margin: 0; padding: 6px 12px; font-size: 17px; white-space: nowrap; }
+  #typing #typedOk, #typing #sayIt { flex-grow: 1; background: var(--red-glaze); color: #fff3df; box-shadow: var(--raised-dark); }
+  #sayIt[hidden] { display: none; }
+  #homeLevels { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; color: #f7e9c4; font: 700 17px Arial, sans-serif; }
+  #cats #homeLevels button { display: block; width: auto; min-width: 58px; min-height: 30px; margin: 0; padding: 3px 10px; border-radius: 10px; font-size: 15px; position: relative; text-align: center; box-shadow: var(--raised); }
+  #cats #homeLevels button::before { content: none; display: none; }
+  #cats #homeLevels button::after { content: ""; position: absolute; inset: -5px -4px; }   /* קטן לעין, נוח לאצבע */
+  #cats #homeLevels button[aria-pressed="true"] { background: var(--blue-glaze); color: #f6ecd2; box-shadow: inset 3px 4px 7px rgba(0,0,0,.5), inset -2px -2px 3px rgba(255,255,255,.25); }
+  #homeLevels:has(button:disabled) { opacity: .4; }
+  /* טלפון נמוך: הכותרת יורדת, כדי ש"מתחילים" ייראה בלי גלילה */
+  @media (max-height: 740px) and (min-height: 501px) and (max-width: 700px) { #cats h2 { display: none; } }
+  @media (max-height: 500px) { footer .row #know#know { min-width: 150px; font-size: 16px; } #typing #typingRow button { min-height: 38px; }
+    #cats #homeLevels button { min-height: 28px; font-size: 14px; } }
 </style>
 </body>
 </html>
