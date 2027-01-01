@@ -22,6 +22,7 @@
 <meta name="apple-mobile-web-app-title" content="קובישבץ">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <style>
   :root { --ink: #1d1a14; --ivory: #f4ecd8; --gold: #d8b36a; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -1467,7 +1468,7 @@ $("typing").onsubmit = e => {
   closeTyping(); answer(text);
 };
 // "אני יודע": חלון אחד, כותבים או אומרים. במחשב הסמן כבר בשדה, ובטלפון המקלדת לא קופצת לפני שבחרו
-$("sayIt").hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+$("sayIt").hidden = navigator.standalone === true || !(window.SpeechRecognition || window.webkitSpeechRecognition);
 $("know").onclick = () => {
   if (listener) { stopListening(); say(""); return; }
   openTyping($("sayIt").hidden || matchMedia("(hover: hover) and (pointer: fine)").matches);
@@ -1581,7 +1582,7 @@ if (window.kubiFirst) document.documentElement.classList.add("direct");</script>
   <button id="backToDuel" type="button">חזרה לאתגר</button>
   <div id="homeLevels" role="group" aria-label="רמה בביטויים ובשירים"><button type="button">קל</button><button type="button">בינוני</button><button type="button">קשה</button></div>
   <button id="go">מתחילים</button>
-  <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button><p id="privLine" hidden>נשמרים נתוני שימוש אנונימיים לשיפור המשחק. <a id="privOpen" href="#priv" role="button">פרטיות</a></p></div>
+  <div id="homeRow"><button id="rulesHome" type="button">איך משחקים</button><button id="talkHome" type="button">כתבו לנו</button><button id="appHome" type="button">למסך הבית</button><p id="privLine" hidden>נשמרים נתוני שימוש אנונימיים לשיפור המשחק. <a id="privOpen" href="#priv" role="button">פרטיות</a></p></div>
 </div>
 <style>
   #cats { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; touch-action: pan-y; background: radial-gradient(#2b5143, #0b1a14); }
@@ -1687,6 +1688,7 @@ $("catsBtn").onclick = () => { $("catsBtn").blur(); stopListening(); markTiles()
     <p><b>שירים:</b> מגלים את שם הלהיט לפי ההגדרה, או את המילה שחסרה בשורה משיר מוכר</p>
     <p><b>עברית שפה יפה:</b> יוצאות כמה מילים אמיתיות, ורק אחת היא התשובה. כשהקוביות בתכלת מחליטים אם זו היא. טעות שנייה מסיימת את החידה</p>
     <button id="rulesVideo" type="button">▶ סרטון הדרכה</button>
+    <button id="appRules" type="button">📲 הוספה למסך הבית</button>
     <button id="rulesClose">הבנתי</button>
     <button id="talkRules" type="button">טעות? רעיון? כתבו לנו</button>
     <button id="rulesHide" type="button">להסתיר את סימן השאלה</button>
@@ -3361,5 +3363,61 @@ const duelUI = (() => {
   @media (max-height: 500px) { footer .row #know#know { min-width: 150px; font-size: 16px; } #typing #typingRow button { min-height: 38px; }
     #cats #homeLevels button { min-height: 28px; font-size: 14px; } }
 </style>
+<div id="app" role="dialog" aria-modal="true" aria-labelledby="appTitle">
+  <div class="card"><img src="icon-192.png" alt="" width="72" height="72"><h2 id="appTitle">קובישבץ במסך הבית</h2><ol id="appSteps"></ol><p id="appNote"></p><button id="appOk" type="button">הבנתי</button></div>
+</div>
+<style>
+  #app { position: fixed; inset: 0; z-index: 12; display: none; align-items: center; justify-content: center; background: rgba(5,14,10,.75); font-family: Arial, sans-serif; }
+  #app.on { display: flex; }
+  #app .card { box-sizing: border-box; width: min(92vw, 380px); max-height: 94%; overflow: auto; padding: 18px; text-align: center; color: #14100a; background: var(--ivory-glaze); border-radius: 22px; box-shadow: var(--raised), 0 18px 40px rgba(0,0,0,.5); }
+  #app img { border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+  #app h2 { margin: 8px 0 10px; font-size: 23px; }
+  #app ol { margin: 0; padding: 0 24px 0 0; text-align: right; font-size: 18px; line-height: 1.4; }
+  #app li { margin-bottom: 9px; }
+  #app svg { width: 21px; height: 21px; vertical-align: -3px; }
+  #app p { margin: 4px 0 12px; font-size: 14px; line-height: 1.35; }
+  #app #appOk { min-height: 44px; padding: 6px 34px; font-size: 18px; }
+  #cats #appHome, #rules #appRules { display: none; }
+  body.canApp #rules #appRules { display: inline-block; margin-bottom: 8px; padding: 6px 16px; font-size: 16px; }
+  body.canApp.knows #cats #appHome { display: block; min-height: 0; margin: 0; border-radius: 12px; font-weight: 400; text-align: center; }
+  @media (min-height: 501px) {
+  body.canApp.knows #cats #homeRow { width: min(100%, 360px); column-gap: 7px; }
+  body.canApp.knows #cats #homeRow button { flex: 1 1 0; width: auto; padding-left: 2px; padding-right: 2px; font-size: clamp(13px, 3.9vw, 15px); white-space: nowrap; }
+  body.canApp.knows #cats #homeRow #privLine { flex-basis: 100%; }
+  }
+  @media (max-height: 500px) { body.canApp.knows #cats #appHome { width: auto; padding: 5px 18px; font-size: 15px; } }
+  @media (max-height: 500px) { #app .card { width: min(92vw, 560px); padding: 10px 18px; } #app img { display: none; } #app h2 { margin: 0 0 6px; font-size: 19px; } #app ol { font-size: 16px; } #app li { margin-bottom: 4px; } #app p { margin-bottom: 6px; } }
+</style>
+<script>
+// הוספה למסך הבית: רק בטלפון ובטאבלט, ורק כשהמשחק עוד לא שם. במסך הבית הכפתור מחכה לפתרון השלישי, ובדף "איך משחקים" הוא תמיד
+{ let ask = null;
+  const ua = () => navigator.userAgent, ios = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
+  const inside = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;   // כבר נפתח ממסך הבית
+  const inner = () => /FBAN|FBAV|FB_IAB|Instagram|; wv\)/.test(ua());   // דפדפן שבתוך אפליקציה לא יודע להוסיף
+  const refresh = () => {
+    document.body.classList.toggle("canApp", !inside() && !stored("kubi-app") && (ios() || /Android/.test(ua())));
+    document.body.classList.toggle("knows", stored("kubi-count") >= 3);
+  };
+  const share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="שיתוף"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+  const close = () => $("app").classList.remove("on");
+  async function add() {
+    if (ask) {   // אנדרואיד: החלון של הטלפון עצמו, לחיצה אחת
+      const e = ask; ask = null; e.prompt();
+      const r = await e.userChoice; if (r && r.outcome === "accepted") { store("kubi-app", 1); refresh(); }
+      return;
+    }
+    const steps = inner() ? ["פותחים את התפריט של החלון הזה, בדרך כלל שלוש נקודות", "בוחרים לפתוח בדפדפן", "בדפדפן לוחצים שוב על ״למסך הבית״"]
+      : ios() ? ["לוחצים על כפתור השיתוף " + share + " של הדפדפן. אם הוא לא מופיע, הוא בתוך שלוש הנקודות", "גוללים ובוחרים ״הוספה למסך הבית״", "לוחצים ״הוספה״"]
+      : ["פותחים את תפריט הדפדפן, בדרך כלל שלוש נקודות", "בוחרים ״הוספה למסך הבית״", "מאשרים"];
+    $("appSteps").innerHTML = steps.map(x => "<li>" + x + "</li>").join("");
+    $("appNote").textContent = ios() && !inner() ? "באייפון המשחק שבמסך הבית סופר ניקוד חדש משלו" : "";
+    $("app").classList.add("on");
+  }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; store("kubi-app", 0); refresh(); });   // הוסר מהטלפון: מציעים שוב
+  addEventListener("appinstalled", () => { store("kubi-app", 1); close(); refresh(); });
+  $("appHome").onclick = $("appRules").onclick = add; $("appOk").onclick = close;
+  $("app").onclick = e => { if (e.target === $("app")) close(); };
+  $("catsBtn").addEventListener("click", refresh); refresh(); }
+</script>
 </body>
 </html>
