@@ -38,12 +38,12 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:4px solid #f
 .player{aspect-ratio:16/9;background:var(--ink);border-radius:14px;overflow:hidden;margin:12px 0;width:100%}
 .player iframe{width:100%;height:100%;border:0;display:block}
 /* הבמה */
-.stage{position:relative;height:min(42dvh,330px);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-bottom:5px solid var(--ink);margin-top:4px}
+.stage{position:relative;height:min(31dvh,250px);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-bottom:5px solid var(--ink);margin-top:4px}
 .fig{height:100%;transform-origin:50% 100%;transform:translateY(calc(var(--m,0)*-6px)) rotate(calc(var(--r,0)*1deg)) scaleY(calc(1 + var(--m,0)*.035));display:flex;align-items:flex-end}
 .fig img{height:100%;display:block}
 .fig svg{height:96%;display:block}
 .mouth{transform-box:fill-box;transform-origin:50% 30%;transform:scale(calc(.75 + var(--m,0)*.35),calc(.22 + var(--m,0)*1.1))}
-canvas{display:block;width:100%;height:118px;margin:10px 0 2px}
+canvas{display:block;width:100%;height:min(36dvh,290px);margin:10px 0 2px}
 .cast{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 14px}
 .cast button{flex-direction:column;padding:6px 1px;font-size:14px;line-height:1.1;border:3px solid transparent;gap:2px;overflow:hidden;min-width:0}
 .cast button[aria-pressed=true]{border-color:var(--ink);background:#fff5}
@@ -70,14 +70,14 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 .chain{display:flex;align-items:baseline;gap:12px;border-block:3px solid var(--ink);padding:8px 0;margin:10px 0}
 .chain b{font:700 52px/.8 Karantina,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(27dvh,215px)}#send canvas{height:96px}
+#send .stage{height:min(22dvh,175px)}#send canvas{height:min(28dvh,225px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.styles .soft{padding:10px 2px;white-space:nowrap}.soft.on{background:var(--hot);color:#fff}
 #cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
 .grow{flex:1}
-.party .fig{animation:hop .5s ease-in-out infinite alternate}
+.stage,.cast{display:none!important}.party+canvas{animation:hop .5s ease-in-out infinite alternate}
 @keyframes hop{from{translate:-9px 0;rotate:-4deg}to{translate:9px -12px;rotate:4deg}}
-@media(prefers-reduced-motion:reduce){.party .fig{animation:none}.fig{transform:none}body{transition:none}}
+@media(prefers-reduced-motion:reduce){.party+canvas{animation:none}.fig{transform:none}body{transition:none}}
 </style>
 </head>
 <body data-c="0">
@@ -110,10 +110,10 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   </section>
 
   <section id="send" hidden>
-    <h2>איזו דמות תזמזם בקול שלך?</h2>
+    <h2>ככה זה נשמע</h2>
     <div data-stage></div>
     <p class="msg" id="score" role="status"></p>
-    <p class="msg" id="key">הטבעת: הצליל הנקי. הנקודה: הקול שלך.</p>
+    <p class="msg" id="key">כשצליל בורח, השפתיים מתעקמות.</p>
     <button class="main" data-play>השמע</button>
     <div class="judge" id="j1" aria-live="polite"></div>
     <div class="judge" id="coach" aria-live="polite"></div>
@@ -447,14 +447,7 @@ function line(at) {
   if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   const g = c.getContext('2d'), n = hum.p.length, L = pills(hum), lo = Math.min(...L.map(o => o.m)) - 1, hi = Math.max(...L.map(o => o.m)) + 1, two = marking && !$('send').hidden;
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); if (!L.length) return;
-  const X = i => 14 + i / Math.max(1, n - 1) * (w - 28), Y = p => h - 16 - (p - lo) / (hi - lo) * (h - 66), H = 12;
-  const bar = (x, y, l, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y - H / 2, l, H, H / 2); g.fill(); };
-  for (const o of L) {
-    const x = X(o.a), l = Math.max(H, X(o.z) - x - 4), y = Y(o.m), part = Math.max(0, Math.min(1, (at - o.a) / (o.z - o.a))), slip = two && Math.abs(o.dev) > .25;
-    bar(x, y, l, slip ? '#c2321f' : '#fff7e2'); if (part && !slip) bar(x, y, Math.max(H, l * part), '#17130f');
-    if (slip) { const d = o.dev < 0 ? -1 : 1, m = x + l / 2; g.fillStyle = '#fff7e2'; g.beginPath(); g.moveTo(m, y + 4 * d); g.lineTo(m - 4, y - 3 * d); g.lineTo(m + 4, y - 3 * d); g.fill(); }
-  }
-  if (at > -25 && at < n) ball(g, at, X, Y, L, two);
+  mouth(g, at, w, h, L, two, lo, hi);
 }
 /* צליל = מקטע אחד בשורה. m = הגובה הנקי, dev = כמה הקול רחוק ממנו */
 const rows = new WeakMap();
@@ -466,7 +459,7 @@ function pills(h) {
   });
   rows.set(h, o); return o;
 }
-/* הנקודה הקופצת: רוכבת על הקו, ונוחתת בדיוק כשמתחיל צליל חדש */
+/* איפה מתחיל כל צליל */
 const onsets = new WeakMap();
 function beats(h) {
   if (h.b) return h.b; if (onsets.has(h)) return onsets.get(h); const o = [];
@@ -476,18 +469,43 @@ function beats(h) {
   }
   const r = o.filter((x, i) => !i || x - o[i - 1] >= 5); onsets.set(h, r); return r;
 }
-/* שתי נקודות למזמזם: הטבעת = הצליל הנקי, המלאה = הקול שלו. דייקת? המלאה בתוך הטבעת. למנחש יש נקודה אחת */
-function ball(g, at, X, Y, L, two) {
-  const i = L.findIndex(o => o.a > at), next = i < 0 ? null : L[i], cur = i < 0 ? L[L.length - 1] : i ? L[i - 1] : null, from = cur || next; let y = Y(from.m), up = 0, t = 0;
-  if (next) { const w = Math.min(next.a - (cur ? cur.a : next.a - 20), 17); t = Math.max(0, (at - next.a + w) / w); y += (Y(next.m) - y) * t; up = reduce ? 0 : 4 * t * (1 - t) * Math.min(26, 9 + w); }
-  const x = X(Math.max(0, at)), top = Math.max(15, y - 19 - up); g.lineWidth = 3; g.strokeStyle = '#17130f';
-  if (!two) { g.fillStyle = '#c2321f'; g.beginPath(); g.arc(x, top, 9, 0, 7); g.fill(); g.stroke(); return; }
-  /* הסטייה ברגע הזה, מוחלקת כדי שרעד טבעי בקול לא ייראה כמו טעות, ומוגדלת כדי שיראו אותה */
-  let dev = from.dev; if (cur) { let q = 0, c = 0; for (let k = Math.max(cur.a, Math.round(at) - 6); k < Math.min(cur.z, at + 7); k++) if (hum.p[k] != null) { q += hum.p[k]; c++; } if (c > 5) dev = q / c - cur.m; }
-  if (next) dev += (next.dev - dev) * t;
-  const off = Math.max(-22, Math.min(22, -dev * 44));
-  g.fillStyle = '#fff7e2'; g.beginPath(); g.arc(x, top, 11, 0, 7); g.fill(); g.stroke();
-  g.fillStyle = Math.abs(dev) > .25 ? '#c2321f' : '#2f6b4a'; g.beginPath(); g.arc(x, Math.max(7, top + off), 6.5, 0, 7); g.fill();
+/* שפתיים שמזמזמות את ההקלטה: נסגרות רגע לפני כל צליל ונפתחות עליו, לפי העוצמה. צליל גבוה = פה עגול, נמוך = רחב.
+   מתעקמות על צליל שברח, רק אצל המזמזם */
+/* הדמויות מוסתרות לבקשת גיא, 1.1.2027. הקוד שלהן נשאר */
+function mouth(g, at, w, h, L, two, lo, hi) {
+  const i = L.findIndex(o => o.a > at), next = i < 0 ? null : L[i], cur = i < 0 ? L[L.length - 1] : i ? L[i - 1] : null, from = cur || next, live = at >= 0 && at < hum.p.length, high = m => (m - lo) / (hi - lo) - .5; let y = high(from.m), up = 0;
+  if (next) { const q = Math.min(next.a - (cur ? cur.a : next.a - 20), 17), t = Math.max(0, (at - next.a + q) / q); y += (high(next.m) - y) * t; up = reduce ? 0 : 4 * t * (1 - t) * Math.min(6, 3 + q / 2); }
+  let open = 0; const k = Math.floor(at), on = live && cur && at < cur.z;
+  if (on) { let e = 0, c = 0; for (let q = Math.max(0, k - 1); q <= Math.min(hum.e.length - 1, k + 1); q++) { e += hum.e[q]; c++; } open = (.3 + .7 * Math.min(1, e / c)) * Math.min(1, (at - cur.a + 1) / 4) * Math.min(1, (cur.z - at) / 4); }
+  const closed = two && style === 'mm', hum1 = on && closed && !reduce ? Math.sin(at * 2.4) * 1.6 : 0; if (closed) open *= .07;
+  const slip = two && on && Math.abs(cur.dev) > .25;
+  g.save(); g.translate(w / 2, h / 2 - (live && !reduce ? y * 9 + up : 0) - 1 + hum1); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
+  const big = h / 97; g.scale(big, big); lips(g, 76, open, Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), on ? 0 : 1); g.restore();
+}
+/* ציור מקורי בסגנון פופ: ורוד אדום, הצללה כהה, פס בהיר וברק */
+function lips(g, W, open, round, smile) {
+  const a = W / 2 * (1 - .26 * round * open), d = W * .29 * open, c = -6 * smile, b = a * .8, INK = '#0d0608', RED = '#ee1a49', DARK = '#9c0313';
+  const outer = () => { g.moveTo(-a, c); g.bezierCurveTo(-a * .78, -d * .8 - 5, -a * .5, -d - 17, -a * .27, -d - 17); g.bezierCurveTo(-a * .14, -d - 17, -a * .08, -d - 13, 0, -d - 13); g.bezierCurveTo(a * .08, -d - 13, a * .14, -d - 17, a * .27, -d - 17); g.bezierCurveTo(a * .5, -d - 17, a * .78, -d * .8 - 5, a, c); g.bezierCurveTo(a * .78, d * .9 + 12, a * .5, d + 20, 0, d + 20); g.bezierCurveTo(-a * .5, d + 20, -a * .78, d * .9 + 12, -a, c); };
+  const inner = () => { g.moveTo(-b, c * .7); g.bezierCurveTo(-b * .5, -d * 1.05 - 1, -b * .25, -d * 1.05 - 2, 0, -d * .95); g.bezierCurveTo(b * .25, -d * 1.05 - 2, b * .5, -d * 1.05 - 1, b, c * .7); g.bezierCurveTo(b * .55, d * 1.1 + 2 * smile, -b * .55, d * 1.1 + 2 * smile, -b, c * .7); };
+  const draw = (f, fill) => { g.beginPath(); f(); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } }, curve = (col, lw, ...q) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke(); };
+  const gloss = (x, y, rx, ry, r) => { g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, 7); g.fill(); };
+  g.lineJoin = g.lineCap = 'round';
+  g.save(); draw(outer, DARK); g.clip();
+  g.save(); g.translate(-1, -4.5); draw(outer, RED); g.restore();
+  g.save(); g.translate(0, -3); draw(outer); g.clip(); g.strokeStyle = DARK; g.lineWidth = 7; draw(inner); g.stroke(); g.restore();
+  curve('#ff7f86', 1.8, -a * .58, -d * .9 - 9, -a * .38, -d - 14.5, -a * .2, -d - 13.5); curve('#ff7f86', 1.8, a * .2, -d - 13.5, a * .38, -d - 14.5, a * .58, -d * .9 - 9);
+  curve('#ff7f86', 1.6, -a * .4, d + 6.5, 0, d + 9, a * .34, d + 6.5);
+  g.fillStyle = '#ffd9e0'; gloss(a * .36, -d - 9.5, 4.2, 1.7, .25); gloss(a * .53, -d * .95 - 6.5, 1.3, 1.1, 0); gloss(a * .2, d + 12, 6, 2.1, -.1); gloss(a * .42, d + 10, 1.7, 1.7, 0); gloss(-a * .02, d + 11.6, 1.3, 1.2, 0);
+  g.restore();
+  if (d > 2) {
+    g.save(); draw(inner, '#3f0206'); g.clip();
+    g.fillStyle = '#b80c2c'; g.beginPath(); g.ellipse(0, d * .72, b * .62, d * .72, 0, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = .8;
+    g.beginPath(); g.moveTo(-b * .66, -d * 1.3); g.lineTo(-b * .58, -d * .42); g.quadraticCurveTo(0, -d * .24, b * .58, -d * .42); g.lineTo(b * .66, -d * 1.3); g.closePath(); g.fill(); g.stroke();
+    if (open > .55) { const t = d * (1.02 - .5 * (open - .55)); g.beginPath(); g.moveTo(-b * .6, d * 1.5); g.lineTo(-b * .56, t * .5); g.quadraticCurveTo(0, t * 1.02, b * .56, t * .5); g.lineTo(b * .6, d * 1.5); g.closePath(); g.fill(); g.stroke(); }
+    g.restore(); g.strokeStyle = INK; g.lineWidth = 1.8; draw(inner); g.stroke();
+  } else { g.strokeStyle = INK; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-a, c); g.bezierCurveTo(-a * .5, 1 + 3 * smile, -a * .2, -2.5 + 4 * smile, 0, 1 + 4 * smile); g.bezierCurveTo(a * .2, -2.5 + 4 * smile, a * .5, 1 + 3 * smile, a, c); g.stroke(); }
+  g.strokeStyle = INK; g.lineWidth = 2.6; draw(outer); g.stroke(); g.lineCap = 'butt';
 }
 function play(which) {
   const src = which || rec;
@@ -560,7 +578,7 @@ function guess(d, key) {
   $('gTitle').textContent = d.name ? 'זמזום מאת ' + d.name : 'זמזמו לך שיר';
   chainLine('gChain', d.streak, 'ברצף שלכם. זיהוי נכון מעלה אותו, טעות מאפסת.');
   document.querySelector('#guess .stage').classList.remove('party'); $('bragMsg').textContent = '';
-  $('after').hidden = true; cast(CAST[d.char] ? d.char : 0);
+  $('after').hidden = true; cast(0);
   $('gMsg').textContent = mine ? 'זה הזמזום ששלחת. כך רואים אותו בצד השני.' : d.verdict === 1 ? 'השופט כבר נכשל בזמזום הזה. עכשיו תורך.' : d.verdict === 2 ? 'השופט כבר זיהה. עכשיו תורך.' : 'לוחצים על השמע, ומנחשים.';
   let x = d.seed * 7919 + d.song; const rnd = () => (x = (x * 16807 + 11) % 2147483647) / 2147483647;
   /* שירה שחזרה אלינו: מקשיבים וקובעים אם זה השיר */
@@ -625,7 +643,7 @@ async function croon() {
   btn.classList.add('on'); btn.textContent = 'סיימתי לשיר'; $('dMsg').textContent = 'עם אוזניות יוצא הכי טוב. מתחילים...';
   await Promise.race([done, new Promise(r => setTimeout(r, 900))]);
   let started = 0;
-  if (!drop && t0) { play(); started = playing && playing.voice ? playing.voice.t0 - base.lead : 0; $('dMsg').textContent = 'עכשיו לשיר את המילים, לפי הנקודה הקופצת.'; document.querySelector('#guess canvas').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); await Promise.race([done, new Promise(r => setTimeout(r, (base.d.length / Voice.SR + .5) * 1000))]); }
+  if (!drop && t0) { play(); started = playing && playing.voice ? playing.voice.t0 - base.lead : 0; $('dMsg').textContent = 'עכשיו לשיר את המילים, לפי השפתיים.'; document.querySelector('#guess canvas').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); await Promise.race([done, new Promise(r => setTimeout(r, (base.d.length / Voice.SR + .5) * 1000))]); }
   halt(); sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback'); btn.classList.remove('on'); btn.textContent = 'לשיר את המילים'; duo = null;
   if (drop || link !== at) return;
   const n = parts.length * 4096, loud = parts.slice(Math.ceil(.9 * ac.sampleRate / 4096)).some(p => p.some(v => Math.abs(v) > .02));
