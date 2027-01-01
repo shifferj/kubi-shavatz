@@ -9,7 +9,14 @@ window.TUNE = {
   16: {t0:4.94,m:".....O...OOOOOOO....................TW.aa.cdggg.kkk.ll..gikkkkgggggggggggggg..",lo:0.45,hi:0.80},
   17: {t0:42.96,m:"kheeef..........gffgh.hgffefe......gillkkkkikklkgghggh...oo...eefeeddg",lo:0.59,hi:0.80},
   18: {t0:90.76,m:"ggggggggg.hg..._.___.k.k....k...k...._._gggg.ggggggg...kkkk_",lo:0.53,hi:0.80},
-  21: {t0:58.52,m:".ggZb..fgAA.gggkjkkkkkkkklkkkikkffgfgfh.......fgg.aZgg.a..hgi",lo:0.51,hi:0.80}
+  21: {t0:58.52,m:".ggZb..fgAA.gggkjkkkkkkkklkkkikkffgfgfh.......fgg.aZgg.a..hgi",lo:0.51,hi:0.80},
+  28: {t0:15.1,m:".......jjjj..eed.d.mTTSS..ighigikhh..jj.cd.dccdc.............jijik..dce....TTTShh.g.........x..0..0cc",lo:0.37,hi:0.80},
+  30: {t0:7.6,m:"giiijj...gggg.....cccca.c..jjj.E....OOO..P..PQTT.VVV......opqroqqrpnnn.fiii.......gggg",lo:0.36,hi:0.80},
+  33: {t0:201.9,m:"................u..u...PPPPQQ..XWWWWWVXjm.hkkk..ghgggggghhhg............lk.hjkkk.hgggg",lo:0.42,hi:0.80},
+  34: {t0:37.8,m:"gggggggggggggggggggg..uuyy.W..WW...WWW.kk.gggggggg..aaY..lmoooWW....WWWW......o..",lo:0.35,hi:0.80},
+  39: {t0:49.3,m:"dgg.y11..ggfce.fdb.........ccc.fgkk..fc.u.u.ihgg.mm.....mn..mmmmn.mln..bd......hhdc.gd",lo:0.39,hi:0.80},
+  40: {t0:27.2,m:".....hh..Zbbccdfg.hhiiiigggggfhh.hhhhh.......XYccdd.d.d..dcc..ccaaaa.a...W....h..hhh.....nn",lo:0.55,hi:0.80},
+  41: {t0:73.2,m:"........immmmmlmlmlk.kjljhg.....ikkjkkkkmm.fgggggggggggggggeffggfggfggg.lk.mml..bcbbcc",lo:0.43,hi:0.80}
 };
 /* כמה הזמזום קרוב למנגינה ששר הזמר בקטע. ההשוואה היא לטביעת גובה גסה שנמדדה מהשיר (TUNE.m), בלי תווים ובלי מילים.
    לא משנה באיזה גובה מזמזמים, ומותר להקדים או לאחר קצת. */

@@ -24,5 +24,15 @@ window.SONGS = [
   { id: 19, he: 0, title: "Eye of the Tiger", artist: "Survivor", yt: "btPJPFnesV4", start: 82 },
   { id: 20, he: 0, title: "Macarena", artist: "Los del Río", yt: "zWaymcVmJ-A", start: 41 },
   { id: 21, he: 0, title: "Rolling in the Deep", artist: "Adele", yt: "rYEDA3JcQqw", start: 58 },
-  { id: 22, he: 0, title: "Seven Nation Army", artist: "The White Stripes", yt: "0J2QdDbelmY", start: 0 }
+  { id: 22, he: 0, title: "Seven Nation Army", artist: "The White Stripes", yt: "0J2QdDbelmY", start: 0 },
+  { id: 25, he: 1, title: "בשנה הבאה", artist: "אילנית", yt: "PvKQTQ9fFz0", start: 27 },
+  { id: 28, he: 1, title: "תודה", artist: "חיים משה", yt: "nqvKB1wD38I", start: 15 },
+  { id: 29, he: 1, title: "אדון עולם", artist: "עוזי חיטמן", yt: "v6MfMZ7x028", start: 31 },
+  { id: 30, he: 1, title: "אין לי ארץ אחרת", artist: "גלי עטרי", yt: "YG0zMYODlhk", start: 7 },
+  { id: 31, he: 1, title: "לתת", artist: "בועז שרעבי", yt: "IG2waIDW7Cc", start: 11 },
+  { id: 33, he: 0, title: "Hey Jude", artist: "The Beatles", yt: "mQER0A0ej0M", start: 201 },
+  { id: 34, he: 0, title: "Let It Be", artist: "The Beatles", yt: "QDYfEBY9NM4", start: 37 },
+  { id: 39, he: 0, title: "Mamma Mia", artist: "ABBA", yt: "unfzfe8f9NI", start: 48 },
+  { id: 40, he: 0, title: "Can't Help Falling in Love", artist: "Elvis Presley", yt: "vGJTaP6anOU", start: 27 },
+  { id: 41, he: 0, title: "Someone Like You", artist: "Adele", yt: "hLQl3WQQoQ0", start: 73 }
 ];
