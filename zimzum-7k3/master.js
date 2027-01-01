@@ -35,7 +35,7 @@
     return { say, off: P.off, worst: P.worst, gaps, sec, fixable: P.off > .05 };
   }
   /* שינוי גובה עדין על ההקלטה עצמה: מזיזים מחזורי קול שלמים, בלי ליצור קול חדש */
-  function shift(d, period, ratio) {
+  function shift(d, period, ratio, body = 1) {
     const marks = []; let t = 0;
     while (t < d.length) {
       const T = period(t), R = Math.round(T * (marks.length ? .22 : .5)); let b = Math.round(t), bv = -1e9;
@@ -46,7 +46,7 @@
     while (s < d.length) {
       while (k + 1 < marks.length && Math.abs(marks[k + 1].t - s) <= Math.abs(marks[k].t - s)) k++;
       const g = marks[k], L = Math.round(g.T), c = Math.round(s), r = g.v ? ratio(s) : 1;
-      for (let i = -L; i <= L; i++) { const w = .5 + .5 * Math.cos(Math.PI * i / L), q = c + i, u = g.t + i; if (q >= 0 && q < d.length) { out[q] += (d[u] || 0) * w; nor[q] += w; } }
+      const H = Math.round(L / body); for (let i = -H; i <= H; i++) { const w = .5 + .5 * Math.cos(Math.PI * i / H), q = c + i, x = g.t + i * body, u = Math.floor(x), m = x - u; if (q >= 0 && q < d.length) { out[q] += ((d[u] || 0) * (1 - m) + (m ? (d[u + 1] || 0) * m : 0)) * w; nor[q] += w; } }
       s += (k + 1 < marks.length ? marks[k + 1].t - g.t : g.T) / r;
     }
     for (let i = 0; i < d.length; i++) out[i] /= Math.max(.5, nor[i]); return out;
@@ -63,5 +63,29 @@
     if (mx > .95) for (let i = 0; i < d.length; i++) d[i] *= .95 / mx;
     return { rec: { d, lead: rec.lead }, hum: { ...hum, p: hum.p.map((v, i) => v == null ? v : v + sm[i]) } };
   }
-  root.Master = { mid: med, notes, plan, listen, polish, shift };
+  /* החלפת קול בתוך הטלפון, בחינם ובלי לשלוח כלום: מזיזים את הגובה ואת גודל הגרון יחד. המנגינה לא משתנה.
+     to = הגובה האמצעי של הקול החדש, body = גודל הגרון (קטן מ־1 = גרון גדול) */
+  const CAST = { man: { to: 51, body: .84 }, woman: { to: 60, body: 1.17 }, kid: { to: 68, body: 1.32 }, giant: { to: 42, body: .74 }, deep: { by: -3, body: .87 }, light: { by: 3, body: 1.13 } };
+  function morph(rec, hum, who) {
+    const { to, body, by = Math.round(to - med(hum.p.filter(v => v != null))) } = CAST[who], n = hum.p.length, r = 2 ** (by / 12), at = t => { const k = Math.round((t / SR - rec.lead) * FR); return hum.p[k] ?? hum.p[k - 1] ?? hum.p[k + 1] ?? null; };
+    const d = shift(rec.d, t => { const p = at(t); return p == null ? 0 : SR / (440 * 2 ** ((p - 69) / 12)); }, () => r, body), pw = a => { let m = 0, e = 0, c = 0; for (const v of a) m = Math.max(m, Math.abs(v)); for (const v of a) if (Math.abs(v) > m * .05) { e += v * v; c++; } return [Math.sqrt(e / (c || 1)), m]; }, [e, m] = pw(d), g = Math.min(.18 / (e || 1), .95 / (m || 1));
+    for (let i = 0; i < d.length; i++) d[i] *= g; return { rec: { d, lead: rec.lead }, hum: { ...hum, p: hum.p.map(v => v == null ? v : v + by) }, by };
+  }
+  /* קול חדש על המנגינה של המזמזם. שירות ההמרה מזיז את המרחקים בין הצלילים, אז מחזירים כל רגע לגובה המקורי,
+     חוץ מהזזה אחת קבועה שמתאימה לקול החדש. d = ההקלטה המומרת, want = הזמזום המקורי, lead = איפה הוא מתחיל */
+  function dub(d, want, lead) {
+    const h = root.Hum.analyze(d, SR); if (!h) return null; const n = Math.ceil(d.length / SR * FR), B = new Array(n).fill(null), A = new Array(n).fill(null), o = Math.round(lead * FR), f = Math.round(h.from * FR);
+    h.p.forEach((v, i) => { if (f + i < n) B[f + i] = v; }); want.p.forEach((v, i) => { if (o + i < n) A[o + i] = v; }); let best = null;
+    for (let s = -15; s <= 15; s++) {
+      const x = [], y = []; A.forEach((v, i) => { const w = B[i + s]; if (v != null && w != null) { x.push(v); y.push(w); } }); if (x.length < 25) continue;
+      const mx = x.reduce((a, b) => a + b) / x.length, my = y.reduce((a, b) => a + b) / y.length; let a = 0, b = 1e-9, c = 1e-9; x.forEach((v, i) => { a += (v - mx) * (y[i] - my); b += (v - mx) ** 2; c += (y[i] - my) ** 2; });
+      const r = a / Math.sqrt(b * c); if (!best || r > best.r) best = { s, r, c: med(y.map((v, i) => v - x[i])) };
+    }
+    if (!best || best.r < .5) return null; let last = 0;
+    const fx = B.map((v, i) => { const w = A[i - best.s]; return v == null || w == null ? last : (last = Math.max(-9, Math.min(9, w + best.c - v))); }), sm = fx.map((_, i) => { let s = 0, c = 0; for (let k = -2; k <= 2; k++) if (fx[i + k] != null) { s += fx[i + k]; c++; } return s / c; }), K = t => Math.max(0, Math.min(n - 1, Math.round(t / SR * FR)));
+    const q = shift(d, t => { const v = B[K(t)]; return v == null ? 0 : SR / (440 * 2 ** ((v - 69) / 12)); }, t => 2 ** (sm[K(t)] / 12));
+    let e = 0, m = 0, mx = 0; for (const v of q) mx = Math.max(mx, Math.abs(v)); for (const v of q) if (Math.abs(v) > mx * .05) { e += v * v; m++; } const g = Math.min(.18 / (Math.sqrt(e / (m || 1)) || 1), .95 / (mx || 1)); for (let i = 0; i < q.length; i++) q[i] *= g;
+    return { rec: { d: q, lead: Math.max(0, lead + best.s / FR) }, hum: { p: want.p.map(v => v == null ? v : v + best.c), e: [...want.e] }, r: best.r };
+  }
+  root.Master = { dub, morph, CAST, mid: med, notes, plan, listen, polish, shift };
 })(typeof window === 'undefined' ? globalThis : window);

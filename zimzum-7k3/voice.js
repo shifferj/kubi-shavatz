@@ -43,8 +43,10 @@ window.STORE = 'https://script.google.com/macros/s/AKfycbxkmsSEkUluwOMq18J0D1Joa
   const U = 255, LU = Math.log(1 + U);
   function pack(d) { let s = ''; for (const v of d) s += String.fromCharCode(Math.round((Math.sign(v) * Math.log(1 + U * Math.min(1, Math.abs(v))) / LU + 1) * 127.5)); return btoa(s); }
   function unpack(t) { const s = atob(t), d = new Float32Array(s.length); for (let i = 0; i < d.length; i++) { const y = s.charCodeAt(i) / 127.5 - 1; d[i] = Math.abs(y) < .005 ? 0 : Math.sign(y) * (Math.pow(1 + U, Math.abs(y)) - 1) / U; } return d; }
-  const ask = async (url, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 25000); try { return await (await fetch(url, { ...o, signal: c.signal })).json(); } finally { clearTimeout(t); } };
+  const ask = async (url, o, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 25000); try { return await (await fetch(url, { ...o, signal: c.signal })).json(); } finally { clearTimeout(t); } };
   async function save(d) { const r = await ask(root.STORE, { method: 'POST', body: pack(d) }); if (!r.id) throw Error(r.error || 'store'); return r.id; }
+  /* קול של מישהו אחר. ההקלטה נשלחת לשירות חיצוני דרך המחסן, ולא נשמרת אצלנו. sex = m או f */
+  async function change(d, sex, who) { const r = await ask(root.STORE, { method: 'POST', body: `voice:${sex}:${who}:${pack(d)}` }, 55000); if (!r.a) throw Error(r.error || 'store'); return unpack(r.a); }
   /* מי פתח ומי זיהה. אם זה נכשל המשחק ממשיך כרגיל */
   const mark = (id, who, ok) => ask(root.STORE, { method: 'POST', body: JSON.stringify({ id, who, ok: ok ? 1 : 0 }) }).catch(() => null);
   const seen = ids => ask(root.STORE + '?seen=' + ids.join(',')).then(r => r.seen || {}).catch(() => ({}));
@@ -66,5 +68,5 @@ window.STORE = 'https://script.google.com/macros/s/AKfycbxkmsSEkUluwOMq18J0D1Joa
     s.connect(g); s.connect(cv); cv.connect(wet); wet.connect(g); g.connect(dest); const t = ctx.currentTime + .06; s.start(t);
     return { t0: t + lead, dur: d.length / SR - lead + .5, stop() { const n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .04); try { s.stop(n + .25); } catch (e) {} setTimeout(() => g.disconnect(), 500); } };
   }
-  root.Voice = { SR, clean, mix, trim, pack, unpack, save, load, mark, seen, play };
+  root.Voice = { SR, clean, mix, trim, pack, unpack, save, load, change, mark, seen, play };
 })(window);

@@ -122,6 +122,9 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <div id="cut" hidden><label>לחתוך מההתחלה <input type="range" id="cutA" min="0" step="0.1" value="0"></label><label>לחתוך מהסוף <input type="range" id="cutB" min="0" step="0.1" value="0"></label><p class="msg" id="cutMsg" role="status"></p></div>
     <h3 class="up">להפוך אותו לכיפי</h3>
     <div class="pair"><button class="soft" id="drums" aria-pressed="false"></button><button class="soft" id="guitar" aria-pressed="false"></button></div>
+    <div class="pair"><button class="soft" id="voxM" aria-pressed="false"></button><button class="soft" id="voxF" aria-pressed="false"></button></div>
+    <div class="pair"><button class="soft" id="voxD" aria-pressed="false"></button><button class="soft" id="voxL" aria-pressed="false"></button></div>
+    <p class="msg" style="font-size:16px" id="voxMsg" role="status"></p>
     <button class="soft wide" id="advice"></button>
     <ul class="tips" id="tips" role="status" hidden></ul>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
@@ -168,14 +171,14 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   </section>
 </main>
 
-<script src="songs.js?3"></script>
+<script src="songs.js?4"></script>
 <script src="tunes.js?1"></script>
 <script src="hum.js?8"></script>
-<script src="voice.js?5"></script>
-<script src="coins.js?1"></script>
+<script src="voice.js?6"></script>
+<script src="coins.js?2"></script>
 <script src="band.js?1"></script>
 <script src="answer.js?1"></script>
-<script src="master.js?3"></script>
+<script src="master.js?5"></script>
 <script src="judge.js?1"></script>
 <script>
 'use strict';
@@ -231,7 +234,7 @@ function judge() {
 /* ---------- המומחה המוזיקלי: עצה ושיפוץ לפני השליחה ---------- */
 let raw0 = null, fixed = null;                       // raw0 = ההקלטה כפי שנקלטה, fixed = אחרי שיפוץ
 function coach(level) {
-  raw0 = { rec, hum }; fixed = null; polished = false; $('tips').hidden = true; $('advice').hidden = false; $('advice').textContent = `עצה מפורטת מהמומחה ב־${COIN.advice}`; gearUp(); $('cut').hidden = true; $('cutOpen').setAttribute('aria-expanded', false); $('cutMsg').textContent = ''; ['cutA', 'cutB'].forEach(i => { $(i).max = Math.max(0, hum.p.length / 50 - 1.5).toFixed(1); $(i).value = 0; }); const r = Master.listen(hum, level); marking = r.say !== 'quiet' && r.say !== 'flat';
+  raw0 = { rec, hum }; vox = null; voxes = {}; voxUp(); $('voxMsg').textContent = VOXNOTE; fixed = null; polished = false; $('tips').hidden = true; $('advice').hidden = false; $('advice').textContent = `עצה מפורטת מהמומחה ב־${COIN.advice}`; gearUp(); $('cut').hidden = true; $('cutOpen').setAttribute('aria-expanded', false); $('cutMsg').textContent = ''; ['cutA', 'cutB'].forEach(i => { $(i).max = Math.max(0, hum.p.length / 50 - 1.5).toFixed(1); $(i).value = 0; }); const r = Master.listen(hum, level); marking = r.say !== 'quiet' && r.say !== 'flat';
   say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: style === 'ta' ? 'יש הרבה הפסקות. כדאי להצמיד את ההברות זו לזו, בלי לעצור ביניהן.' : 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
     tune: r.off > .27 ? 'הרבה צלילים ברחו. ' + (styleTip() || 'אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.') : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]); const now = score(last.get(song.id)); if (now) last.set(song.id, now); if (gear.drums || gear.guitar) apply(); else if (!playing) line(1e9);
   $('fix').textContent = `לשפץ ב־${COIN.fix} מטבעות`; $('fix').hidden = !r.fixable || r.say === 'quiet' || r.say === 'flat';
@@ -239,7 +242,7 @@ function coach(level) {
 /* מה שנשמע ונשלח = המקור או המשופץ, אחרי החיתוך. מה שנחתך לא נשמר ולא נשלח */
 let polished = false;
 function apply() {
-  const src = polished ? fixed : raw0, len = src.hum.p.length / 50, a = +$('cutA').value, b = +$('cutB').value; halt();
+  const own = polished ? fixed : raw0, src = dress(own), len = src.hum.p.length / 50, a = +$('cutA').value, b = +$('cutB').value; halt();
   if (!a && !b) ({ rec, hum } = src);
   else {
     const i = Math.round(a * 50), j = src.hum.p.length - Math.round(b * 50), from = a ? Math.round((src.rec.lead + a) * Voice.SR) : 0, to = b ? Math.round((src.rec.lead + len - b) * Voice.SR) : src.rec.d.length, d = src.rec.d.slice(from, to), F = Voice.SR * .03;
@@ -252,6 +255,34 @@ function apply() {
 /* שדרוגים: קונים פעם אחת לשיר, ואז מדליקים ומכבים בחינם, גם אחרי הקלטה חוזרת */
 let gear = { drums: false, guitar: false }, bought = {}, gearSong = 0;
 const TRACK = { drums: 'תופים', guitar: 'גיטרה' };
+/* קול של אדם אחר (ElevenLabs, עולה לנו כסף) או קול עמוק או צעיר יותר (בתוך הטלפון, חינם).
+   משלמים על כל הקלטה, ורק אחרי שהצליח. אחרי זה עוברים בין הקולות בחינם */
+const PEOPLE = false;   // קול של אדם אחר: להפוך ל־true רק אחרי שהמחסן החדש הופעל
+let vox = null, voxes = {}, voxBusy = false;
+const VOX = { m: 'voxM', f: 'voxF', deep: 'voxD', light: 'voxL' }, FAR = k => k === 'm' || k === 'f', VOXNOTE = PEOPLE ? 'לקול של אדם אחר ההקלטה נשלחת לשירות חיצוני. קול עמוק או צעיר נעשה בתוך הטלפון.' : '';
+$('voxM').parentElement.style.display = PEOPLE ? '' : 'none';
+const manly = () => !raw0 || Master.mid(raw0.hum.p.filter(v => v != null)) < 55;
+function voxUp() {
+  const man = manly(), T = { m: man ? 'קול של גבר אחר' : 'קול של גבר', f: man ? 'קול של אישה' : 'קול של אישה אחרת', deep: 'הקול שלי, עמוק', light: 'הקול שלי, צעיר' };
+  $('voxM').style.order = man ? 0 : 1; $('voxF').style.order = man ? 1 : 0;
+  for (const k in VOX) { const b = $(VOX[k]); b.textContent = vox === k ? 'לחזור לקול שלי' : T[k] + (voxes[k] ? '' : ` ב־${FAR(k) ? COIN.person : COIN.voice}`); b.setAttribute('aria-pressed', vox === k); b.disabled = voxBusy; }
+}
+for (const k in VOX) $(VOX[k]).onclick = async () => {
+  if (!raw0 || voxBusy) return; const mine = raw0, cost = FAR(k) ? COIN.person : COIN.voice;
+  if (!voxes[k]) {
+    if (!Coins.can(cost)) { $('voxMsg').textContent = POOR; return; }
+    let d = true, why = '';
+    if (FAR(k)) {
+      voxBusy = true; voxUp(); $('voxMsg').textContent = 'מחליף קול. זה לוקח כמה שניות...';
+      try { d = await Voice.change(mine.rec.d, k, Coins.me()); if (!Master.dub(d, mine.hum, mine.rec.lead)) { d = null; why = 'novoice'; } } catch (e) { d = null; why = e.message; }
+      voxBusy = false; if (raw0 !== mine) { voxUp(); return; }
+    }
+    if (!d) { voxUp(); $('voxMsg').textContent = why === 'novoice' ? 'לא הצלחתי להחליף קול לזמזום הזה. ב״טה טה״ או ב״לה לה״ זה עובד טוב יותר. לא ירדו מטבעות.' : why === 'full' ? 'נגמרו החלפות הקול להיום. קול עמוק או צעיר עדיין עובד. לא ירדו מטבעות.' : 'החלפת הקול לא עבדה עכשיו. לא ירדו מטבעות.'; return; }
+    voxes[k] = d; Coins.pay(cost);
+  }
+  vox = vox === k ? null : k; voxUp(); $('voxMsg').textContent = vox ? 'המנגינה שלך, בקול אחר. זה מה שהחבר ישמע.' : VOXNOTE; if (!$('send').hidden) apply();
+};
+const dress = own => !vox ? own : FAR(vox) ? Master.dub(voxes[vox], own.hum, raw0.rec.lead) || own : Master.morph(own.rec, own.hum, vox);
 function gearUp() {
   if (gearSong !== song.id) { gearSong = song.id; gear = { drums: false, guitar: false }; bought = {}; }
   for (const k in TRACK) { $(k).textContent = !bought[k] ? `להוסיף ${TRACK[k]} ב־${COIN.track}` : gear[k] ? `להוריד ${TRACK[k]}` : `להחזיר ${TRACK[k]}`; $(k).setAttribute('aria-pressed', gear[k]); }
@@ -482,30 +513,22 @@ function mouth(g, at, w, h, L, two, lo, hi) {
   g.save(); g.translate(w / 2, h / 2 - (live && !reduce ? y * 9 + up : 0) - 1 + hum1); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
   const big = h / 97; g.scale(big, big); lips(g, 76, open, Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), on ? 0 : 1); g.restore();
 }
-/* ציור מקורי בסגנון פופ: ורוד אדום, הצללה כהה, פס בהיר וברק */
+/* ציור מקורי: צינור עגול אחד מסביב לפה, בלי קשת של שפתון, כדי שיתאים לגבר ולאישה */
 function lips(g, W, open, round, smile) {
-  const a = W / 2 * (1 - .26 * round * open), d = W * .29 * open, c = -6 * smile, b = a * .8, INK = '#0d0608', RED = '#ee1a49', DARK = '#9c0313';
-  const outer = () => { g.moveTo(-a, c); g.bezierCurveTo(-a * .78, -d * .8 - 5, -a * .5, -d - 17, -a * .27, -d - 17); g.bezierCurveTo(-a * .14, -d - 17, -a * .08, -d - 13, 0, -d - 13); g.bezierCurveTo(a * .08, -d - 13, a * .14, -d - 17, a * .27, -d - 17); g.bezierCurveTo(a * .5, -d - 17, a * .78, -d * .8 - 5, a, c); g.bezierCurveTo(a * .78, d * .9 + 12, a * .5, d + 20, 0, d + 20); g.bezierCurveTo(-a * .5, d + 20, -a * .78, d * .9 + 12, -a, c); };
-  const inner = () => { g.moveTo(-b, c * .7); g.bezierCurveTo(-b * .5, -d * 1.05 - 1, -b * .25, -d * 1.05 - 2, 0, -d * .95); g.bezierCurveTo(b * .25, -d * 1.05 - 2, b * .5, -d * 1.05 - 1, b, c * .7); g.bezierCurveTo(b * .55, d * 1.1 + 2 * smile, -b * .55, d * 1.1 + 2 * smile, -b, c * .7); };
-  const draw = (f, fill) => { g.beginPath(); f(); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } }, curve = (col, lw, ...q) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke(); };
-  const gloss = (x, y, rx, ry, r) => { g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, 7); g.fill(); };
-  g.lineJoin = g.lineCap = 'round';
-  g.save(); draw(outer, DARK); g.clip();
-  g.save(); g.translate(-1, -4.5); draw(outer, RED); g.restore();
-  g.save(); g.translate(0, -3); draw(outer); g.clip(); g.strokeStyle = DARK; g.lineWidth = 7; draw(inner); g.stroke(); g.restore();
-  curve('#ff7f86', 1.8, -a * .58, -d * .9 - 9, -a * .38, -d - 14.5, -a * .2, -d - 13.5); curve('#ff7f86', 1.8, a * .2, -d - 13.5, a * .38, -d - 14.5, a * .58, -d * .9 - 9);
-  curve('#ff7f86', 1.6, -a * .4, d + 6.5, 0, d + 9, a * .34, d + 6.5);
-  g.fillStyle = '#ffd9e0'; gloss(a * .36, -d - 9.5, 4.2, 1.7, .25); gloss(a * .53, -d * .95 - 6.5, 1.3, 1.1, 0); gloss(a * .2, d + 12, 6, 2.1, -.1); gloss(a * .42, d + 10, 1.7, 1.7, 0); gloss(-a * .02, d + 11.6, 1.3, 1.2, 0);
+  const o = round * open, a = W * .5 * (1 - .46 * o), d = W * .3 * open * (.82 + .3 * round), grin = (1 - round) * open, c = -7 * smile - 5 * grin, top = -d - 2.5 + 5 * smile + 5 * grin, bot = d + 3.5 + 4 * smile, ht = 5 + d * .75, T = 13;
+  const ring = () => { g.beginPath(); g.moveTo(-a, c); g.bezierCurveTo(-a, c - ht, -a * .55, top - 2 * (smile + grin), 0, top); g.bezierCurveTo(a * .55, top - 2 * (smile + grin), a, c - ht, a, c); g.bezierCurveTo(a, c + ht, a * .6, bot, 0, bot); g.bezierCurveTo(-a * .6, bot, -a, c + ht, -a, c); g.closePath(); };
+  const line = (col, lw, dy) => { g.save(); g.translate(0, dy || 0); ring(); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); g.restore(); };
+  g.save(); g.lineJoin = g.lineCap = 'round';
+  g.save(); ring(); g.fillStyle = '#1a0708'; g.fill(); g.clip();
+  if (d > 3) {
+    g.fillStyle = '#ee6f74'; g.beginPath(); g.ellipse(0, bot - 1, a * .56, d * .78, 0, 0, 7); g.fill(); g.strokeStyle = '#c94a52'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, bot - d * .55); g.lineTo(0, bot); g.stroke();
+    const th = T / 2 + Math.min(9, d * .55), row = (y, k, h) => { const n = 6, tw = a * 1.5 / n; for (let i = 0; i < n; i++) { const x = (i - n / 2) * tw, m = Math.abs(i + .5 - n / 2) / (n / 2), yy = y + k * m * m * 4; g.beginPath(); g.roundRect(x + .4, yy, tw - .8, h, 2.4); g.fillStyle = '#fff'; g.fill(); } };
+    row(top, smile + grin > .3 ? -1 : 1, th); if (open > .6) row(bot - T / 2 - 4, -1, T);
+  }
   g.restore();
-  if (d > 2) {
-    g.save(); draw(inner, '#3f0206'); g.clip();
-    g.fillStyle = '#b80c2c'; g.beginPath(); g.ellipse(0, d * .72, b * .62, d * .72, 0, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = .8;
-    g.beginPath(); g.moveTo(-b * .66, -d * 1.3); g.lineTo(-b * .58, -d * .42); g.quadraticCurveTo(0, -d * .24, b * .58, -d * .42); g.lineTo(b * .66, -d * 1.3); g.closePath(); g.fill(); g.stroke();
-    if (open > .55) { const t = d * (1.02 - .5 * (open - .55)); g.beginPath(); g.moveTo(-b * .6, d * 1.5); g.lineTo(-b * .56, t * .5); g.quadraticCurveTo(0, t * 1.02, b * .56, t * .5); g.lineTo(b * .6, d * 1.5); g.closePath(); g.fill(); g.stroke(); }
-    g.restore(); g.strokeStyle = INK; g.lineWidth = 1.8; draw(inner); g.stroke();
-  } else { g.strokeStyle = INK; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-a, c); g.bezierCurveTo(-a * .5, 1 + 3 * smile, -a * .2, -2.5 + 4 * smile, 0, 1 + 4 * smile); g.bezierCurveTo(a * .2, -2.5 + 4 * smile, a * .5, 1 + 3 * smile, a, c); g.stroke(); }
-  g.strokeStyle = INK; g.lineWidth = 2.6; draw(outer); g.stroke(); g.lineCap = 'butt';
+  line('#8f1d28', T + 2.4); line('#d8404a', T); g.save(); ring(); line('#f4626a', T - 4.5, -1); line('#ff8f92', 2.6, -2.8); g.restore();
+  if (open < .32) { const y = (top + bot) / 2; g.strokeStyle = '#4d0a13'; g.lineWidth = 2.4 + open * 5; g.beginPath(); g.moveTo(-a + 1, c); g.quadraticCurveTo(0, 2 * y - c, a - 1, c); g.stroke(); }
+  g.restore();
 }
 function play(which) {
   const src = which || rec;
