@@ -293,7 +293,7 @@ let gear = { drums: false, guitar: false }, bought = {}, gearSong = 0;
 const TRACK = { drums: 'תופים', guitar: 'גיטרה' };
 /* קול של אדם אחר (ElevenLabs, עולה לנו כסף) או קול עמוק או צעיר יותר (בתוך הטלפון, חינם).
    משלמים על כל הקלטה, ורק אחרי שהצליח. אחרי זה עוברים בין הקולות בחינם */
-const PEOPLE = false;   // קול של אדם אחר: להפוך ל־true רק אחרי שהמחסן החדש הופעל
+const PEOPLE = true;   // קול של אדם אחר, דרך המחסן
 let vox = null, voxes = {}, voxBusy = false;
 const VOX = { m: 'voxM', f: 'voxF', deep: 'voxD', light: 'voxL' }, FAR = k => k === 'm' || k === 'f', VOXNOTE = PEOPLE ? 'לקול של אדם אחר ההקלטה נשלחת לשירות חיצוני. קול עמוק או צעיר נעשה בתוך הטלפון.' : '';
 $('voxM').parentElement.style.display = PEOPLE ? '' : 'none';
