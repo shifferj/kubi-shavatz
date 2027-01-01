@@ -1,0 +1,23 @@
+/* ההשמעה: כל הקולות של השרשרת יחד, נשימה לפני שורה, חדר קטן חם וליווי רך. הכול נוצר בטלפון. */
+(root => {
+  const OUT = 44100, SR = 16000, ROLE = { melody: [1, 0], free: [.95, 0], harmony: [.62, .28], bass: [.85, -.12], beatbox: [.7, -.25], spice: [.6, .35] };
+  let air = null; const load = async () => { try { air = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await (await fetch('sounds/breath.wav')).arrayBuffer()); } catch (e) { air = null; } };
+  const rooms = {}; function room(c, sec) { const n = Math.round(sec * OUT), b = rooms[sec] || (rooms[sec] = (() => { const q = [0, 1].map(() => { const r = new Float32Array(n); let y = 0, s = 0; for (let i = Math.round(.009 * OUT); i < n; i++) { y += (Math.random() * 2 - 1 - y) * .22; r[i] = y * Math.exp(-5 * i / n); s += r[i] * r[i]; } const g = 1 / Math.sqrt(s); return r.map(v => v * g); }); return q; })()), a = c.createBuffer(2, n, OUT); a.copyToChannel(b[0], 0); a.copyToChannel(b[1], 1); return a; }
+  /* מיתר פרוט ורך */
+  function pluck(o, at, m, v) { const P = OUT / (440 * 2 ** ((m - 69) / 12)), N = Math.round(P), q = new Float32Array(N); let y = 0; for (let i = 0; i < N; i++) { y += ((Math.random() * 2 - 1) - y) * .25; q[i] = y; } const a = Math.round(at * OUT); let k = 0, l = 0; for (let i = 0; i < 1.9 * OUT && a + i < o.length; i++) { const x = q[k]; l += (.5 * (x + q[(k + 1) % N]) - l) * .9; q[k] = l * .996; if (a + i >= 0) o[a + i] += x * v * Math.min(1, i / 60); if (++k === N) k = 0; } }
+  function strings(song, key) { const o = new Float32Array(Math.round(song.len * OUT)); song.chords.forEach((c, b) => { const near = 12 * Math.round((45 - c.root - key) / 12), r = c.root + key + near, up = c.pc.map(p => { let m = p + key; while (m < 55) m += 12; while (m >= 67) m -= 12; return m; }).sort((x, y) => x - y); for (let k = 0; k < (b === 3 ? 1 : 4); k++) { const t = song.head + c.t + k * song.beat; if (!k || k === 2) pluck(o, t, k ? up[0] : r, .5); if (k || b === 3) up.forEach((m, i) => pluck(o, t + i * .018, m, .22)); } }); return o; }
+  /* L = [{d, role}], opt = {key, band, body, room, double, plain} */
+  async function render(L, song, { key = 0, band = true, body = false, big = false, double = false, plain = false } = {}) {
+    const c = new OfflineAudioContext(2, Math.round((song.len + .5) * OUT), OUT), out = c.createDynamicsCompressor(); out.threshold.value = -9; out.ratio.value = 4; out.knee.value = 8; out.connect(c.destination);
+    const put = (d, sr, to, at = 0) => { const b = c.createBuffer(1, d.length, sr), s = c.createBufferSource(); b.copyToChannel(d, 0); s.buffer = b; s.connect(to); s.start(at); return s; }, gain = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
+    if (plain) { L.forEach(l => put(l.d, SR, gain(1.5, out))); return c.startRendering(); }
+    const wet = gain(big ? .42 : .17, out), cv = c.createConvolver(); cv.buffer = room(c, big ? .75 : .3); cv.connect(wet);
+    for (const l of L) { const [g, pan] = ROLE[l.role] || ROLE.melody, p = c.createStereoPanner(); p.pan.value = pan; p.connect(out); p.connect(cv); let x = gain(g * 1.55, p); const eq = (type, f, v, Q = .8) => { const q = c.createBiquadFilter(); q.type = type; q.frequency.value = f; q.gain.value = v; q.Q.value = Q; q.connect(x); x = q; };
+      if (l.role !== 'beatbox') { eq('highshelf', 4500, -4); eq('peaking', 2900, -2); } eq('peaking', 200, body ? 5 : 2); eq('highpass', 60, 0, .7); const sq = c.createDynamicsCompressor(); sq.threshold.value = -24; sq.ratio.value = 2.2; sq.attack.value = .015; sq.release.value = .2; sq.connect(x); put(l.d, SR, sq);
+      if (double && (l.role === 'melody' || l.role === 'free')) for (const [at, side, hz] of [[.019, -.7, .37], [.028, .7, .29]]) { const dl = c.createDelay(.1), w = c.createOscillator(), a = c.createGain(), v = gain(.3, (() => { const q = c.createStereoPanner(); q.pan.value = side; q.connect(out); q.connect(cv); return q; })()); dl.delayTime.value = at; w.frequency.value = hz; a.gain.value = .002; w.connect(a); a.connect(dl.delayTime); w.start(); x.connect(dl); dl.connect(v); }
+      if (air && (l.role === 'melody' || l.role === 'free')) for (const [a] of song.breath) { const s = c.createBufferSource(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3200; s.buffer = air; s.connect(f); f.connect(gain(.35, out)); s.start(Math.max(0, song.head + a), 0, .45); } }
+    if (band) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; f.connect(gain(.3, out)); f.connect(cv); put(strings(song, key), OUT, f); }
+    return c.startRendering();
+  }
+  root.Mix = { load, render };
+})(window);
