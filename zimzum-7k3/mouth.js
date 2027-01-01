@@ -14,8 +14,8 @@ vec3 tooth(vec2 p0, vec4 b, float a, out float hit){ vec2 q = turn(p0, b, a), g;
   vec3 n = normalize(vec3(g * t * 1.35 + s * .38, 1.)), l = normalize(vec3(-.38, -.62, .72)); float f = clamp(dot(n, l), 0., 1.); vec3 c = mix(vec3(.78, .69, .70), vec3(1., .99, .965), smoothstep(.15, .74, f)); c += .16 * pow(clamp(dot(n, normalize(l + vec3(0., 0., 1.))), 0., 1.), 22.); return c * (1. - .16 * smoothstep(12., 36., abs(b.x))); }
 float cap(vec2 q, vec2 a, vec2 b, float ra, float rb){ vec2 s = b - a; float h = clamp(dot(q - a, s) / max(dot(s, s), .001), 0., 1.); return length(q - a - s * h) - mix(ra, rb, h * h * (3. - 2. * h)); }
 vec3 tongue(vec2 q, vec2 a, vec2 b, float ra, float rb){ float e = .6, d = cap(q, a, b, ra, rb); vec2 g = vec2(cap(q + vec2(e, 0.), a, b, ra, rb) - cap(q - vec2(e, 0.), a, b, ra, rb), cap(q + vec2(0., e), a, b, ra, rb) - cap(q - vec2(0., e), a, b, ra, rb)) / (2. * e);
-  float k = clamp(-d / 10., 0., 1.), t = pow(1. - k, 1.5); vec2 s = normalize(b - a + vec2(0., .01)), r = vec2(s.y, -s.x); float x = dot(q - a, r), y = dot(q - a, s), len = length(b - a); float gr = exp(-x * x / 5.) * smoothstep(0., .6, k) * (1. - smoothstep(len - 2., len + 6., y));
-  vec3 n = normalize(vec3(g * t * 1.7 - r * sign(x) * gr * .35 * smoothstep(0., 1.5, abs(x)), 1.)); vec2 bp = fract(q * .42) - .5; n.xy += bp * .16 * smoothstep(.45, .2, length(bp)) * k;
+  float k = clamp(-d / 10., 0., 1.), t = pow(1. - k, 1.5); vec2 s = normalize(b - a + vec2(0., .01)), r = vec2(s.y, -s.x); float x = dot(q - a, r), y = dot(q - a, s), len = length(b - a); float gr = .6 * exp(-x * x / 9.) * smoothstep(0., .6, k) * (1. - smoothstep(len - 2., len + 6., y));
+  vec3 n = normalize(vec3(g * t * 1.7 - r * sign(x) * gr * .35 * smoothstep(0., 1.5, abs(x)), 1.)); 
   n = normalize(n); vec3 l = normalize(vec3(-.35, -.55, .75)); float f = clamp(dot(n, l), 0., 1.); vec3 c = mix(vec3(.60, .13, .22), vec3(1., .56, .60), smoothstep(.1, .95, f)); c *= 1. - .22 * gr; float h = pow(clamp(dot(n, normalize(l + vec3(0., 0., 1.))), 0., 1.), 26.); return c + .22 * h; }
 void main(){
   float best = 1e9, R = 7., w = 0., l0 = 1e9; vec2 dir = vec2(0., -1.); vec3 a = P[${NP - 1}];
@@ -24,7 +24,7 @@ void main(){
   if (w > .5) {
     al = 1.; c = mix(vec3(.05, .01, .02), vec3(.30, .05, .09), smoothstep(-24., 26., p.y - C.y));
     for (int i = 0; i < 6; i++) if (V[i].z > 0.) { vec3 t = tooth(p, V[i], Va[i], h); c = mix(c, t, h); }
-    if (D.z > 0. && out1 < .5) { vec2 q = (p - D.xy) / D.zw; float e = length(q) + .13 * exp(-q.x * q.x * 14.) * smoothstep(.2, -.6, q.y), k = smoothstep(1., .2, e); vec3 n = normalize(vec3(q * pow(min(e, 1.), 1.6) * 1.25 - vec2(sign(q.x) * .30 * exp(-q.x * q.x * 30.) * smoothstep(0., .12, abs(q.x)), 0.), 1.)); float f = clamp(dot(n, normalize(vec3(-.3, -.6, .75))), 0., 1.); vec3 t = mix(vec3(.55, .12, .19), vec3(.98, .50, .53), smoothstep(.15, .95, f)) * (1. - .2 * exp(-q.x * q.x * 60.) * k); c = mix(c, t, 1. - smoothstep(1. - px / D.w * 1.5, 1. + px / D.w, e)); }
+    if (D.z > 0. && out1 < .5) { vec2 q = (p - D.xy) / D.zw; float e = pow(pow(abs(q.x), 2.5) + pow(abs(q.y), 2.2), .42), k = clamp(1. - e, 0., 1.), gr = exp(-q.x * q.x * 90.) * smoothstep(-.95, -.35, q.y); vec3 n = normalize(vec3(q * vec2(.75, 1.15) * pow(min(e, 1.), 1.3) * 1.3 - vec2(sign(q.x) * .22 * gr * smoothstep(0., .08, abs(q.x)), 0.), 1.));  vec3 l = normalize(vec3(-.3, -.62, .72)); float f = clamp(dot(n, l), 0., 1.); vec3 t = mix(vec3(.58, .10, .19), vec3(1., .50, .54), smoothstep(.2, .96, f)) * (1. - .13 * gr); t += .20 * pow(clamp(dot(n, normalize(l + vec3(0., 0., 1.))), 0., 1.), 24.); c = mix(c, t, 1. - smoothstep(1. - px / D.w * 1.5, 1. + px / D.w, e)); }
     c = mix(c, tongue(p, A.xy, B.xy, A.z, B.z), ton);
     float un = 1.; for (int i = 0; i < 6; i++) if (U[i].z > 0.) { vec2 g; un = min(un, .6 + .4 * smoothstep(0., 5., box(turn(p, U[i], Ua[i]), U[i], 2., g))); } c *= un;
     c *= mix(vec3(.30, .15, .18), vec3(1.), max(ton * .9, smoothstep(0., 9., dm - R + 1.5)));
@@ -33,14 +33,14 @@ void main(){
   } else { float sh = (1. - smoothstep(0., 13., dm - R)) * smoothstep(-.5, .8, dir.y); al = .30 * sh * sh; c = vec3(.45, .16, .05); }
   float lip = 1. - smoothstep(-px, px * .6, dm - R);
   if (lip > 0.) {
-    float s = clamp(dm / R, 0., .999), z = sqrt(1. - s * s); vec3 n = normalize(vec3(dir * s, z * .92)), l = normalize(vec3(-.38, -.68, .66)), v = vec3(0., 0., 1.);
+    vec2 nl = p - dir * dm - C; float s = clamp(dm / R, 0., .999), z = sqrt(1. - s * s); vec3 n = normalize(vec3(dir * s, z * .92)), l = normalize(vec3(-.38, -.68, .66)), v = vec3(0., 0., 1.);
     float f = dot(n, l), wrap = clamp((f + .35) / 1.35, 0., 1.); vec3 k = mix(vec3(.50, .07, .13), vec3(.86, .23, .26), smoothstep(.05, .5, wrap)); k = mix(k, vec3(1., .47, .44), smoothstep(.45, 1., wrap));
     float fr = pow(1. - z, 2.5); k += vec3(.34, .17, .06) * fr * clamp(n.y * .8 + .25, 0., 1.);
-    float sp = pow(clamp(dot(n, normalize(l + v)), 0., 1.), 20.); k = mix(k, vec3(1., .80, .75), sp * .55); k *= 1. - .30 * w * smoothstep(.55, 1., s);
+    float sp = pow(clamp(dot(n, normalize(l + v)), 0., 1.), 20.); float gl2 = smoothstep(.55, .9, pow(clamp(dot(n, normalize(l + v)), 0., 1.), 60.)) * step(0., nl.y) * exp(-pow((p.x + 13.) / 13., 2.)); k = mix(k, vec3(1., .96, .94), gl2 * .75); k = mix(k, vec3(1., .86, .82), sp * .62); k *= 1. - .30 * w * smoothstep(.55, 1., s);
     k *= 1. - .4 * (1. - smoothstep(0., 7., td)) * step(.02, out1) * smoothstep(-2., 6., dot(p - A.xy, normalize(B.xy - A.xy + .001)));
     c = mix(al > .9 ? c : k, k, lip); al = max(al, lip);
   }
-  if (ton > 0. && dot(p - A.xy, B.xy - A.xy) > 0. && !(w > .5 && dm > R)) { c = mix(al > .5 ? c : vec3(.6, .13, .22), tongue(p, A.xy, B.xy, A.z, B.z), ton); al = max(al, ton); }
+  vec2 nr = p - dir * dm; float over = B.y < A.y ? 1. - smoothstep(C.y - 1., C.y + 1., nr.y) : smoothstep(C.y - 1., C.y + 1., nr.y); if (ton > 0. && over > 0. && !(w > .5 && dm > R)) { ton *= over; c = mix(al > .5 ? c : vec3(.6, .13, .22), tongue(p, A.xy, B.xy, A.z, B.z), ton); al = max(al, ton); }
   gl_FragColor = vec4(c * al, al);
 }`;
   const VS = 'attribute vec2 v; varying vec2 p; uniform vec4 X; void main(){ p = X.xy + (v * vec2(.5, -.5) + .5) * X.zw; gl_Position = vec4(v, 0., 1.); }';
@@ -63,16 +63,16 @@ void main(){
     const kiss = clip(o.kiss || 0), open = clip(o.open || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, ton = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0), lift = clip(o.lift || 0), lx = o.lx || 0;
     const T = lerp(14.5, 17, round), hw = lerp(50, 27, round) - T / 2, gap = Math.max(1.1, open * lerp(38, 44, round), grit * 19, ton * 20), e = lerp(2.7, 2, round), bend = smile * lerp(15, 4, round), near = T * .47;
     const pt = (v, d) => { const s = Math.pow(Math.max(0, 1 - Math.abs(v) ** e), 1 / e), c = bend * (.45 - v * v) + tilt * v * 9, k = near * Math.pow(Math.max(0, 1 - v * v), .22); return [v * hw, c + d * (k * s + gap * (.5 + d * .1 * smile) * s)]; };
-    const P = []; for (let i = 0; i < NP; i++) { const th = Math.PI * i / M2, v = -Math.cos(th), d = i < M2 ? -1 : 1, q = pt(v, d), m = Math.sqrt(Math.max(0, 1 - v * v)); P.push(q[0], q[1], T * (d < 0 ? .47 + .03 * m - .05 * Math.exp(-v * v * 60) * (1 - round) : .47 + .09 * m)); }
+    const P = []; for (let i = 0; i < NP; i++) { const th = Math.PI * i / M2, v = -Math.cos(th), d = i < M2 ? -1 : 1, q = pt(v, d), m = Math.sqrt(Math.max(0, 1 - v * v)); P.push(q[0], q[1], T * lerp(d < 0 ? .30 + .20 * m ** 1.4 + .045 * Math.exp(-((Math.abs(v) - .24) ** 2) * 26) - .05 * Math.exp(-v * v * 70) : .30 + .33 * m ** 1.5, d < 0 ? .46 + .03 * m : .46 + .12 * m, round)); }
     const up = pt(0, -1)[1], mid = pt(0, 1)[1], room = mid - up - T, U = new Float32Array(24), V = new Float32Array(24), Ua = new Float32Array(6), Va = new Float32Array(6), c = (up + mid) / 2;
     const teeth = (L, A, d, n, len, r) => { const q0 = (6 - n) / 2, arc = t => r * Math.sin(1.1 * t) / Math.sin(1.1); for (let i = 0; i < n; i++) { const a = arc(-1 + 2 * i / n), b = arc(-1 + 2 * (i + 1) / n), m = (a + b) / 2, y = pt(m, d)[1], l = T * .44 + len * (1 - .22 * m * m), e1 = pt(m - .06, d), e2 = pt(m + .06, d); A[i + q0] = clip(Math.atan2(e2[1] - e1[1], e2[0] - e1[0]) * .85, -.55, .55); L.set([(a + b) / 2 * hw, y - d * (l - T * .25) / 2, (b - a) * hw / 2 + .1, (l + T * .25) / 2], (i + q0) * 4); } };
     if (room > 2.5) { const n = round > .5 ? 4 : 6; teeth(U, Ua, -1, n, grit > .5 ? room * .52 : Math.min(12.5, room * .46), .82); if (grit > .5) teeth(V, Va, 1, n, room * .5, .82); }
-    const by = mid - T * .5 - 3, tip = [(o.sway || 0) * 4 + lx * hw * .9, lerp(by + 6 + 22 * ton, up - 2 - 3 * ton, lift)], tr = lerp(15.5, 12, Math.max(lift, Math.min(1, Math.abs(lx)))) * lerp(.6, 1, Math.min(1, ton * 2));
+    const by = mid - T * .5 - 3, tip = [(o.sway || 0) * 4 + lx * hw * .9, lerp(by + 6 + 22 * ton, up - 2 - 3 * ton, lift)], tr = lerp(18.5, 12.5, Math.max(lift, Math.min(1, Math.abs(lx)))) * lerp(.6, 1, Math.min(1, ton * 2));
     const t = g.getTransform(), q = Math.hypot(t.a, t.b) * W / 100, w = Math.max(64, Math.ceil(fine * Math.min(600, BOX[2] * q))); if (cv.width !== w) cv.width = cv.height = w;
     gl.viewport(0, 0, w, w); gl.uniform4f(loc.X, ...BOX); gl.uniform1f(loc.px, BOX[2] / w); gl.uniform3fv(loc.P, new Float32Array(P)); gl.uniform4fv(loc.U, U); gl.uniform4fv(loc.V, V); gl.uniform1fv(loc.Ua, Ua); gl.uniform1fv(loc.Va, Va); gl.uniform2f(loc.C, 0, c); gl.uniform1f(loc.out1, ton > .05 ? 1 : 0);
-    gl.uniform4f(loc.A, tip[0] * .8, lerp(by, c + 2, lift), lerp(18, 15, lift) * lerp(.6, 1, Math.min(1, ton * 2)), mid - T * .35 + 4); gl.uniform4f(loc.B, tip[0], tip[1], tr, grit > .5 || room < 4 ? 0 : Math.min(hw * .55, 8 + room * .32));
+    gl.uniform4f(loc.A, tip[0] * .8, lerp(by, c + 2, lift), lerp(17, 15, lift) * lerp(.6, 1, Math.min(1, ton * 2)), mid - T * .35 + 4); gl.uniform4f(loc.B, tip[0], tip[1], tr, grit > .5 || room < 4 ? 0 : Math.min(hw * .55, 8 + room * .32));
     /* הלשון בפנים: רחבה ושטוחה, שוכבת על רצפת הפה ונעה קצת כל הזמן */
-    const s1 = performance.now() / 1000, ry = Math.min(17, 5 + room * .34), rx = (hw - T * .5) * lerp(.66, .8, round); gl.uniform4f(loc.D, 2.4 * Math.sin(s1 * 1.9) + tilt * 3, mid - T * .5 + ry * .28 + 1.3 * Math.sin(s1 * 2.7), grit > .3 || room < 6 ? 0 : rx, ry);
+    const s1 = performance.now() / 1000, ry = Math.min(24, 5 + room * .52), rx = (hw - T * .4) * lerp(.80, .86, round); gl.uniform4f(loc.D, 2.4 * Math.sin(s1 * 1.9) + tilt * 3, mid - T * .5 + ry * .30 + 1.1 * Math.sin(s1 * 2.7), grit > .3 || room < 6 ? 0 : rx, ry);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const u = W / 100; g.drawImage(cv, BOX[0] * u, BOX[1] * u, BOX[2] * u, BOX[3] * u); return true;
   }
   function draw(g, W, o) {

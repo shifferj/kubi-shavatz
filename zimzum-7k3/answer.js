@@ -20,10 +20,12 @@
     for (let n = Math.max(1, k - 1); n <= k + 1; n++) for (let i = 0; i + n <= A.length; i++) if (far(A.slice(i, i + n).join(''), T) <= slack) return true;
     return false;
   }
+  /* מי מהכתיבים למעלה הוא זמר או להקה, ולא שם של שיר */
+  const WHO = new Set(['netta', 'נטע', 'חלב ודבש', 'גלי עטרי', 'gali atari', 'milk and honey', 'עומר אדם', 'אריסה', 'omer adam', 'סטטיק', 'בן אל', 'סטטיק ובן אל', 'static and ben el', 'נדב גדג', 'nadav guedj', 'ofra haza', 'kaveret', 'poogy', 'איינשטיין', 'arik einstein', 'יזהר כהן', 'izhar cohen', 'דנה', 'dana international', 'mashina', 'noa kirel', 'נועה קירל', 'מייקל גקסון', 'אבבא', 'אבא', 'אהא', 'אה הא', 'ביטלס', 'הביטלס', 'beatles', 'מדונה', 'בון גובי', 'סורבייבר', 'סרבייבר', 'לוס דל ריו', 'אדל', 'ווייט סטרייפס', 'white stripes', 'אילן ואילנית', 'haim moshe', 'חיטמן', 'uzi hitman', 'שרעבי', 'boaz sharabi', 'אלביס', 'אלביס פרסלי'].map(norm));
   /* מחזיר 'song', 'artist' או null */
   function check(ans, s) {
     if (hit(ans, s.title)) return 'song'; if (hit(ans, s.artist)) return 'artist';
-    return (ALT[s.id] || []).some(a => hit(ans, a)) ? 'song' : null;
+    const more = (ALT[s.id] || []).filter(a => hit(ans, a)); return !more.length ? null : more.some(a => !WHO.has(norm(a))) ? 'song' : 'artist';
   }
   root.Answer = { check, norm };
 })(typeof window === 'undefined' ? globalThis : window);
