@@ -101,7 +101,6 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <p><span id="how"></span> <span id="price"></span></p>
     <div class="pair styles" id="styles" role="group" aria-label="סגנון הזמזום"></div>
     <p id="styleTip" aria-live="polite"></p>
-    <label class="with" id="withBox"><input type="checkbox" id="with"><span>יש לי אוזניות, שהשיר ימשיך לנגן</span></label>
     <div style="display:flex;flex-direction:column">
       <button class="rec" id="rec">זמזם</button>
       <div class="bar"><i id="bar"></i></div>
@@ -169,9 +168,9 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   </section>
 </main>
 
-<script src="songs.js?2"></script>
+<script src="songs.js?3"></script>
 <script src="tunes.js?1"></script>
-<script src="hum.js?7"></script>
+<script src="hum.js?8"></script>
 <script src="voice.js?5"></script>
 <script src="coins.js?1"></script>
 <script src="band.js?1"></script>
@@ -351,7 +350,7 @@ const YT_HOST = 'https://www.youtube.com';
 function player(box, s, auto) {
   if (FILE) { const a = document.createElement('a'); a.href = `https://www.youtube.com/watch?v=${s.yt}&t=${s.start}s`; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.style.cssText = 'color:#fff7e2;width:100%;height:100%;text-decoration:underline'; a.textContent = 'לשמוע את הקטע ביוטיוב'; $(box).replaceChildren(a); return; }
   const f = document.createElement('iframe');
-  f.src = `${YT_HOST}/embed/${s.yt}?start=${s.start}&end=${s.start + 25}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `${YT_HOST}/embed/${s.yt}?start=${s.start}${box === 'p1' ? '' : '&end=' + (s.start + 25)}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
   f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'השיר ביוטיוב';
   if (box === 'p1') { yt = { state: -1, t: 0 }; f.onload = () => [0, 600, 1800].forEach(ms => setTimeout(() => f.contentWindow && f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_HOST), ms)); }
   $(box).replaceChildren(f);
@@ -362,30 +361,31 @@ const pauseVideo = () => tell('pauseVideo');
 let yt = { state: -1, t: 0 };
 addEventListener('message', e => {
   if (e.origin !== YT_HOST || !$('p1').firstChild || e.source !== $('p1').firstChild.contentWindow) return;
-  try { const i = JSON.parse(e.data).info; if (i && typeof i === 'object') { if (typeof i.playerState === 'number') yt.state = i.playerState; if (typeof i.currentTime === 'number') yt.t = i.currentTime; } } catch (x) {}
+  try { const i = JSON.parse(e.data).info; if (i && typeof i === 'object') { if (typeof i.playerState === 'number') yt.state = i.playerState; if (typeof i.currentTime === 'number') yt.t = i.currentTime; loop(); } } catch (x) {}
 });
-/* הווידאו ממשיך בזמן ההקלטה. בלי אוזניות הוא ממשיך בלי קול, אחרת השיר עצמו ייכנס להקלטה והחבר ישמע אותו */
-function keepVideo(loud) {
-  tell(loud ? 'unMute' : 'mute');
-  if (![1, 3].includes(yt.state) || yt.t < song.start - 1 || yt.t > song.start + 25 - LIMIT) tell('seekTo', [song.start, true]);
-  tell('playVideo');
+/* הקטע חוזר בלופ עד שלוחצים זמזם. בזמן ההקלטה השיר עצור, כדי שהחבר ישמע רק את הזמזום */
+const CLIP = 12;
+function loop() {
+  if (run || $('sing').hidden || !(yt.state === 0 || yt.state === 1 && yt.t >= song.start + CLIP)) return;
+  yt.t = song.start; yt.state = 3; tell('seekTo', [song.start, true]); tell('playVideo');
 }
+const NOMIC = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.';
 function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); }
 
 /* ---------- זמזום ---------- */
 function sing(s) {
   link = null; document.querySelectorAll('[data-play]').forEach(b => b.disabled = false);
   song = s; show('sing'); $('singTitle').textContent = s.title; $('singArtist').textContent = s.artist;
-  $('msg').textContent = ''; $('bar').style.width = 0; $('with').checked = !!box.get('phones', false); prices(); styles(); memory();
+  $('msg').textContent = ''; $('bar').style.width = 0; prices(); styles(); memory();
 }
 /* מהזיכרון: יוטיוב לא נטען בכלל. הבחירה נשמרת לשירים הבאים */
 function memory() {
-  const m = !!box.get('mem', false); $('p1').hidden = $('withBox').hidden = m; if (m) $('p1').replaceChildren(); else player('p1', song);
-  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('how').textContent = m ? 'לא שומעים כלום. מזמזמים את החלק הכי מוכר בשיר כמו שזוכרים אותו.' : 'שומעים ומזמזמים.';
+  const m = !!box.get('mem', false); $('p1').hidden = m; if (m) $('p1').replaceChildren(); else player('p1', song); $('msg').textContent = '';
+  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('how').textContent = m ? 'לא שומעים כלום. מזמזמים את החלק הכי מוכר בשיר כמו שזוכרים אותו.' : 'הקטע חוזר שוב ושוב. מקשיבים כמה שרוצים, ואז מזמזמים לבד.';
 }
 const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
-const LIMIT = 7; let run = null;
+const LIMIT = 9; let run = null;
 /* משלמים פעם אחת על הזמזום, ומנסים שוב בחינם עד ששולחים */
 let opened = 0;
 function prices() {
@@ -395,12 +395,11 @@ function prices() {
 async function record() {
   if (run) { run.stop && run.stop(); return; }
   if (!TEACH && opened !== song.id && !Coins.can(COIN.hum)) { $('msg').textContent = POOR; return; }
-  const btn = $('rec'), ac = audio(), along = $('with').checked && !FILE && !box.get('mem', false);
-  const video = !!$('p1').firstChild && !FILE; if (video) { box.set('phones', along); keepVideo(along); }
+  const btn = $('rec'), ac = audio();
   if (!navigator.mediaDevices || !window.MediaRecorder) { $('msg').textContent = 'אין כאן גישה למיקרופון. פתחו את הקישור בכרום או בספארי.'; return; }
-  run = {}; session('play-and-record'); let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: along, noiseSuppression: false, autoGainControl: true } }); }
-  catch (e) { run = null; tell('unMute'); session('playback'); $('msg').textContent = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.'; return; }
+  run = {}; pauseVideo(); session('play-and-record'); let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+  catch (e) { run = null; session('playback'); $('msg').textContent = NOMIC; return; }
   if ($('sing').hidden) { stream.getTracks().forEach(t => t.stop()); run = null; return; }
   const parts = [], mr = new MediaRecorder(stream), an = ac.createAnalyser(), src = ac.createMediaStreamSource(stream), buf = new Float32Array(1024); an.fftSize = 1024; src.connect(an);
   mr.ondataavailable = e => parts.push(e.data);
@@ -408,10 +407,8 @@ async function record() {
   const stop = run.stop = () => { if (mr.state !== 'inactive') mr.stop(); };
   const tick = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; btn.style.setProperty('--lv', Math.min(1, Math.sqrt(s / 1024) * 6)); const t = (performance.now() - t0) / 1000; $('bar').style.width = Math.min(100, t / LIMIT * 100) + '%'; raf = requestAnimationFrame(tick); };
   const cut = setTimeout(stop, LIMIT * 1000);
-  /* פתיחת המיקרופון עוצרת וידאו בחלק מהטלפונים, אז ממשיכים אותו */
-  let tries = 0; const again = !video ? 0 : setInterval(() => { if (yt.state === 1 || ++tries > 6) { if (yt.state === 1) tries = 0; return; } tell('playVideo'); }, 350);
-  mr.start(); btn.classList.add('on'); btn.textContent = 'סיימתי'; $('msg').textContent = along ? 'השיר ממשיך באוזניות. לזמזם יחד איתו.' : video ? 'מקליט. הווידאו ממשיך בלי קול, לזמזם עכשיו.' : 'מקליט. לזמזם עכשיו.'; tick();
-  await done; clearInterval(again); pauseVideo(); tell('unMute'); clearTimeout(cut); cancelAnimationFrame(raf); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback');
+  mr.start(); btn.classList.add('on'); btn.textContent = 'סיימתי'; $('msg').textContent = 'מקליט. לזמזם עכשיו, עד 8 שניות.'; tick();
+  await done; clearTimeout(cut); cancelAnimationFrame(raf); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback');
   btn.classList.remove('on'); btn.textContent = 'זמזם'; btn.style.setProperty('--lv', 0); run = null;
   if (!$('sing').hidden) await take(new Blob(parts, { type: mr.mimeType }));
 }

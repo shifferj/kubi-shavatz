@@ -15,7 +15,7 @@ window.SONGS = [
   { id: 11, he: 1, title: "אבניבי", artist: "יזהר כהן והאלפבית", yt: "uFd5nk2sXow", start: 127 },
   { id: 12, he: 1, title: "דיווה", artist: "דנה אינטרנשיונל", yt: "4No1oClTp_E", start: 145 },
   { id: 13, he: 0, title: "Billie Jean", artist: "Michael Jackson", yt: "Zi_XLOBDo_Y", start: 86 },
-  { id: 14, he: 0, title: "Dancing Queen", artist: "ABBA", yt: "xFrGuyw1V8s", start: 84 },
+  { id: 14, he: 0, title: "Dancing Queen", artist: "ABBA", yt: "xFrGuyw1V8s", start: 105 },
   { id: 15, he: 0, title: "Take On Me", artist: "a-ha", yt: "djV11Xbc914", start: 53 },
   { id: 16, he: 0, title: "Yesterday", artist: "The Beatles", yt: "NrgmdOz227I", start: 4 },
   { id: 17, he: 0, title: "La Isla Bonita", artist: "Madonna", yt: "zpzdgmqIHOQ", start: 42 },
