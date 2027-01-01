@@ -43,7 +43,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible{outline:4px solid #f
 .fig img{height:100%;display:block}
 .fig svg{height:96%;display:block}
 .mouth{transform-box:fill-box;transform-origin:50% 30%;transform:scale(calc(.75 + var(--m,0)*.35),calc(.22 + var(--m,0)*1.1))}
-canvas{display:block;width:100%;height:min(36dvh,290px);margin:10px 0 2px}
+canvas{display:block;width:calc(100% + 36px);height:min(46dvh,400px);margin:4px -18px 2px}
 .cast{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 14px}
 .cast button{flex-direction:column;padding:6px 1px;font-size:14px;line-height:1.1;border:3px solid transparent;gap:2px;overflow:hidden;min-width:0}
 .cast button[aria-pressed=true]{border-color:var(--ink);background:#fff5}
@@ -70,7 +70,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 .chain{display:flex;align-items:baseline;gap:12px;border-block:3px solid var(--ink);padding:8px 0;margin:10px 0}
 .chain b{font:700 52px/.8 Karantina,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(22dvh,175px)}#send canvas{height:min(28dvh,225px)}
+#send .stage{height:min(22dvh,175px)}#send canvas{height:min(40dvh,345px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.styles .soft{padding:10px 2px;white-space:nowrap}.soft.on{background:var(--hot);color:#fff}
 #cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
@@ -129,6 +129,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <ul class="tips" id="tips" role="status" hidden></ul>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
     <button class="main wa" id="share">שלח לחבר</button>
+    <button class="main" id="film" hidden></button>
     <button class="soft wide" id="drop"></button>
     <p class="msg" style="font-size:16px">החבר ישמע את ההקלטה שלך. היא נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
     <p class="msg" id="shareMsg" role="status"></p>
@@ -250,7 +251,7 @@ function apply() {
     rec = { d, lead: a ? 0 : src.rec.lead }; hum = { p: src.hum.p.slice(i, j), e: src.hum.e.slice(i, j) };
   }
   if (gear.drums || gear.guitar) rec = Band.mix(rec, hum, beats(hum), gear);
-  $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; play();
+  $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; filmUp(); play();
 }
 /* שדרוגים: קונים פעם אחת לשיר, ואז מדליקים ומכבים בחינם, גם אחרי הקלטה חוזרת */
 let gear = { drums: false, guitar: false }, bought = {}, gearSong = 0;
@@ -509,9 +510,9 @@ function mouth(g, at, w, h, L, two, lo, hi) {
   let open = 0; const k = Math.floor(at), on = live && cur && at < cur.z;
   if (on) { let e = 0, c = 0; for (let q = Math.max(0, k - 1); q <= Math.min(hum.e.length - 1, k + 1); q++) { e += hum.e[q]; c++; } open = (.3 + .7 * Math.min(1, e / c)) * Math.min(1, (at - cur.a + 1) / 4) * Math.min(1, (cur.z - at) / 4); }
   const closed = two && style === 'mm', hum1 = on && closed && !reduce ? Math.sin(at * 2.4) * 1.6 : 0; if (closed) open *= .07;
-  const slip = two && on && Math.abs(cur.dev) > .25;
-  g.save(); g.translate(w / 2, h / 2 - (live && !reduce ? y * 9 + up : 0) - 1 + hum1); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
-  const big = h / 97; g.scale(big, big); lips(g, 76, open, Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), on ? 0 : 1); g.restore();
+  const slip = two && on && Math.abs(cur.dev) > .25, big = Math.min(h / 88, w / 98);   // השפתיים הן הכוכב: כמעט כל הרוחב
+  g.save(); g.translate(w / 2, h / 2 + (hum1 - (live && !reduce ? y * 5 + up * .6 : 0)) * big); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
+  g.scale(big, big); lips(g, 76, open, Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), on ? 0 : 1); g.restore();
 }
 /* ציור מקורי: צינור עגול אחד מסביב לפה, בלי קשת של שפתון, כדי שיתאים לגבר ולאישה */
 function lips(g, W, open, round, smile) {
@@ -585,6 +586,45 @@ async function ship(id, label, msg, what, still, link, text) {
   if (r === 'tap') { btn.textContent = 'ההקלטה מוכנה. לשלוח'; return false; }   // חלק מהטלפונים דורשים לחיצה נוספת אחרי המתנה
   return r;
 }
+/* סרטון השפתיים: מצולם בטלפון עצמו בזמן ההשמעה, ונשלח לחבר כקובץ. שם השיר לא מופיע בו */
+const CLIP_TYPE = window.MediaRecorder ? ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) : '';
+let clip = null; const HEAD = "Karantina, Assistant, Arial, sans-serif";
+const filmUp = () => { $('film').hidden = !CLIP_TYPE; $('film').textContent = clip && clip.rec === rec ? 'הסרטון מוכן. לשלוח' : 'לשלוח סרטון של השפתיים'; };
+function poster(g, W, H, at, L, lo, hi, who) {
+  g.fillStyle = '#d4b455'; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * .5); g.rotate(reduce ? 0 : at / 260); g.fillStyle = '#e3c76c'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, H, i * Math.PI / 6, (i + .5) * Math.PI / 6); g.fill(); } g.restore();
+  g.fillStyle = '#17130f'; g.textAlign = 'center'; g.direction = 'rtl'; const fit = (t, px, y) => { g.font = `700 ${px}px ${HEAD}`; const w = g.measureText(t).width; if (w > W * .9) g.font = `700 ${px * W * .9 / w}px ${HEAD}`; g.fillText(t, W / 2, y); };
+  fit('איזה שיר זה?', 128, H * .155); fit(who ? `זמזום מאת ${who}` : 'מזמזמים לך שיר', 64, H * .225); fit('הזמזמן', 84, H * .93);
+  g.save(); g.translate(0, H * .24); mouth(g, at, W, H * .6, L, false, lo, hi); g.restore();
+}
+async function film(what, type) {
+  halt(); pauseVideo(); const ac = audio(); if (ac.state !== 'running') await ac.resume(); await document.fonts.ready;
+  const C = document.createElement('canvas'); C.width = 720; C.height = 1280; const g = C.getContext('2d'), L = pills(hum), lo = Math.min(...L.map(o => o.m)) - 1, hi = Math.max(...L.map(o => o.m)) + 1, who = $('name').value.trim();
+  const out = ac.createDynamicsCompressor(), vol = ac.createGain(), tape = ac.createMediaStreamDestination(); vol.gain.value = 1.5; vol.connect(out); out.connect(ac.destination); out.connect(tape);
+  poster(g, 720, 1280, -20, L, lo, hi, who); const st = C.captureStream(30); tape.stream.getAudioTracks().forEach(t => st.addTrack(t));
+  const mr = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 }), bits = [], me = { raf: 0, voice: null, timer: 0 }; playing = me; mr.ondataavailable = e => e.data.size && bits.push(e.data);
+  const end = new Promise(r => mr.onstop = r); mr.start(500); me.voice = Voice.play(ac, vol, what.d, what.lead); const last = me.voice.dur + .5;
+  const ok = await new Promise(done => {
+    const fin = v => { clearInterval(tick); clearTimeout(late); document.removeEventListener('visibilitychange', hid); done(v); }, hid = () => document.hidden && fin(false);
+    const tick = setInterval(() => { if (playing !== me) return fin(false); const t = ac.currentTime - me.voice.t0; poster(g, 720, 1280, t * Hum.RATE, L, lo, hi, who); line(t * Hum.RATE); if (t > last) fin(true); }, 33), late = setTimeout(() => fin(false), last * 1000 + 6000);
+    document.addEventListener('visibilitychange', hid);
+  });
+  mr.stop(); await end; st.getTracks().forEach(t => t.stop()); if (playing === me) halt(); if (!ok) throw Error('stopped');
+  return new File(bits, 'zimzum.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type: type.split(';')[0] });
+}
+$('film').onclick = async () => {
+  if (FILE) { $('shareMsg').textContent = 'אפשר לשלוח רק אחרי שהמשחק יעלה לאתר.'; return; }
+  const what = rec, btn = $('film'), msg = $('shareMsg');
+  if (!clip || clip.rec !== what) {
+    btn.disabled = true; btn.textContent = 'מצלם את השפתיים...'; msg.textContent = 'לא לצאת מהמסך עד שהסרטון מוכן.';
+    try { const keep = what.id ? 0 : Voice.save(what.d).then(id => { what.id = id; }); keep && keep.catch(() => 0); const file = await film(what, CLIP_TYPE); await keep; clip = { rec: what, file }; msg.textContent = ''; }
+    catch (e) { msg.textContent = 'הסרטון לא הושלם. לוחצים שוב ונשארים במסך.'; }
+    btn.disabled = false; filmUp(); return;
+  }
+  const url = makeLink(what.id), text = 'זמזמתי לך שיר בהזמזמן. מזהים אותו? עונים כאן:\n' + url, pack = { files: [clip.file], text };
+  if (navigator.canShare && navigator.canShare(pack)) { try { await navigator.share(pack); } catch (e) { if (e.name !== 'AbortError') msg.textContent = 'לא הצלחתי לפתוח את השיתוף. לוחצים שוב.'; return; } msg.textContent = 'אם הקישור לא נשלח יחד עם הסרטון, שולחים גם אותו בכפתור הירוק.'; }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(clip.file); a.download = clip.file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); msg.textContent = 'הסרטון ירד לטלפון. את הקישור שולחים בכפתור הירוק.'; }
+  Coins.sent(what.id); box.set('chain', null); opened = 0; prices();
+};
 $('brag').onclick = () => { const n = box.get('ears', 0), r = rank(n); send(`${r ? `התואר שלי בהזמזמן: ${r[1]}. ` : ''}זיהיתי כבר ${n === 1 ? 'זמזום אחד' : n + ' זמזומים'}. בואו לזמזם לי משהו קשה.`, location.origin + location.pathname, 'bragMsg', ''); };
 $('teachSend').onclick = () => send('ZIMZUM ' + JSON.stringify(box.get('teach', {})), '', 'teachMsg', '');
 
