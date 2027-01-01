@@ -72,7 +72,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 .chain{display:flex;align-items:baseline;gap:12px;background:var(--soft);border-radius:14px;padding:6px 16px;margin:10px 0}
 .chain b{font:800 40px/1 Heebo,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(22dvh,175px)}#hello{display:block;width:100%;height:226px;margin:-10px 0 -14px}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#sing.calm .bar{display:none}#choose .wide{width:100%}#chAt{width:100%;accent-color:var(--ink);height:44px;margin:4px 0 0;direction:ltr}#sing.calm #lane{height:132px}#send canvas{height:min(40dvh,345px)}
+#send .stage{height:min(22dvh,175px)}#hello{display:block;width:100%;height:226px;margin:-10px 0 -14px}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#sing.calm .bar{display:none}#choose .wide{width:100%}#chAt{width:100%;accent-color:var(--ink);height:44px;margin:4px 0 0;direction:ltr}#sing.calm{flex:1;display:flex;flex-direction:column}#sing.calm #lane{flex:1 1 150px;height:0;min-height:150px;max-height:54dvh;cursor:pointer}#sing.calm>p{text-align:center}#sing.calm .rec{flex:none}#sing.head .rec{width:136px;height:136px;font-size:25px}#send canvas{height:min(40dvh,345px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 #send #score{display:none}.grade{display:flex;align-items:center;gap:14px;margin:2px 0 10px}.grade b{font:800 62px/1 Heebo,sans-serif;flex:none}.grade p{margin:0;font-size:17px;line-height:1.35}body{overflow-x:clip}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:var(--soft);font-size:16px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
@@ -457,9 +457,36 @@ const free = () => !TEACH;   // זמזום חופשי: בלי ספירה, בלי
 const G = () => loose() ? { p: [[10, 18]], beat: .6, ph: 10 } : (window.GUIDE || {})[song.id] || { p: [[song.start, song.start + 8]], beat: .5, ph: song.start };
 const span = () => { const my = picked(); if (my != null) { const z = part(song)[1]; return { from: my, a: my, z, end: z, go: my, n: .5, pre: 0 }; } const g = G(), a = g.p[0][0], z = g.p[g.p.length - 1][1], go = g.ph + Math.floor((a + .1 - g.ph) / g.beat) * g.beat, n = g.beat < .5 ? 2 * g.beat : g.beat; return { from: Math.max(0, a - 1.6), a, z, end: free() ? Math.min(z + 2, a - 1.6 + LONG) : z + .7, go, n, pre: a - go + 3 * n }; };
 /* פה אחד גדול. בהקשבה הוא מתנועע עם השיר, ובהקלטה הוא נפתח לפי הקול */
-function calm(lv, u) {
-  const c = $('lane'), w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio || 1; if (!w) return; if (c.width !== Math.round(w * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
-  const g = c.getContext('2d'), b = reduce ? 0 : Math.sin(Math.PI * u), k = h / 92; g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h); g.translate(w / 2, h / 2); g.rotate(b * .05); g.scale(k, k); Mouth.draw(g, 92, { open: lv, smile: .9 - .5 * lv, round: .5 * lv });
+const face = o => ({ open: 0, round: 0, smile: 0, kiss: 0, tilt: 0, grit: 0, size: 1, turn: 0, x: 0, y: 0, ...o });
+function show1(o, c = $('lane')) {
+  const disc = c.id === 'lane' && c.clientHeight > 230, w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio || 1; if (!w || !h) return; if (c.width !== Math.round(w * q) || c.height !== Math.round(h * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
+  const g = c.getContext('2d'), k = Math.min(h / 104, w / (disc ? 128 : 112)) * o.size; g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h); if (disc) { const R = Math.min(h / 2 - 4, w / 2 - 14); g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(w / 2, h / 2, R * (1.02 - .02 * o.size), R * (.96 + .03 * o.size), 0, 0, 7); g.fill(); }
+  g.translate(w / 2 + o.x * k, h / 2 + o.y * k); g.rotate(o.turn); g.scale(k, k); Mouth.draw(g, 92, o);
+}
+function calm(lv, u) { show1(face({ open: lv, smile: .9 - .5 * lv, round: .5 * lv, turn: reduce ? 0 : Math.sin(Math.PI * u) * .05 })); }
+/* כשלא קורה כלום: השפתיים נושמות, ומדי פעם עושות פרצוף. נגיעה בהן מחליפה פרצוף. t = שניות מתחילת הפרצוף */
+const breath = t => { const b = .5 - .5 * Math.cos(t * 1.9); return { open: .05 + .13 * b, smile: .75, size: .92 + .05 * b, y: -1.5 * b }; };
+const FACES = [
+  [2.2, t => ({ open: .72, smile: 1, turn: .05 * Math.sin(t * 3) })],                                                            // חיוך ענק
+  [2.4, t => ({ kiss: 1, size: 1.4 + .25 * Math.max(0, Math.sin(t * 5.2)), y: -2 })],                                                // נשיקות
+  [3.2, t => ({ open: Math.min(1, t / 1.3), round: .75, smile: -.2, size: 1.28, turn: -.07 * Math.min(1, t / 1.3), y: -2 })],      // פיהוק
+  [2.6, t => ({ open: .16, round: 1, size: 1.35 + .03 * Math.sin(t * 30), turn: .16 * Math.sin(t * 2.4), x: 5 * Math.sin(t * 2.4) })], // שריקה
+  [2.2, t => ({ grit: 1, smile: .5, x: 1.3 * Math.sin(t * 34) })],                                                               // שיניים קפוצות
+  [2.4, t => ({ open: .3 + .4 * Math.abs(Math.sin(t * 9)), smile: 1, y: 2.5 * Math.sin(t * 18) })],                               // צחוק
+  [2.4, t => ({ smile: .5, tilt: 1.3 * Math.sin(Math.min(1, t) * 1.57), turn: .1, x: 3 })],                                       // חיוך עקום
+  [2.6, t => ({ open: .1 + .12 * Math.abs(Math.sin(t * 5)), x: 7 * Math.sin(t * 5), tilt: .8 * Math.sin(t * 5), smile: .2 })],     // לעיסה
+  [2, t => ({ open: .8, round: 1, size: 1.3 + .05 * Math.sin(t * 12) })],                                                          // הפתעה
+  [2.2, () => ({ smile: -1, size: .95, y: 3 })]                                                                                 // פרצוף עצוב
+];
+let mood = null;
+function nextFace(now, poke) {
+  const was = mood, rest = !poke && was && was.i >= 0; let i = -1; if (!rest) do i = Math.floor(Math.random() * FACES.length); while (was && i === was.last);
+  mood = { i, last: i < 0 ? was.last : i, t0: now, dur: i < 0 ? 2.6 : FACES[i][0], from: was ? was.now : face(breath(0)) };
+}
+function idle(c) {
+  const now = performance.now() / 1000; if (reduce) { show1(face(breath(1)), c); return; }
+  if (!mood) mood = { i: -1, last: -1, t0: now, dur: 1.6, from: face(breath(0)) }; if (now - mood.t0 > mood.dur) nextFace(now);
+  const t = now - mood.t0, to = face(mood.i < 0 ? breath(t) : FACES[mood.i][1](t)), e = ease(t / .32); mood.now = Object.fromEntries(Object.keys(to).map(k => [k, mood.from[k] + (to[k] - mood.from[k]) * e])); show1(mood.now, c);
 }
 function lane(t, rec) {
   const c = $('lane'), w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio || 1; if (!w) return; if (c.width !== Math.round(w * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
@@ -478,12 +505,13 @@ let guideRaf = 0;
 function guide() {
   cancelAnimationFrame(guideRaf); if ($('sing').hidden) return; guideRaf = requestAnimationFrame(guide); if (run) return;
   marking4(); const s = span();
-  if (choosing && document.activeElement !== $('chAt') && yt.state === 1) $('chAt').value = Math.round(ytNow()); if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); calm(on ? .25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)) : .12, on ? (ytNow() - ph) / beat / 2 : performance.now() / 2400); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
+  if (choosing && document.activeElement !== $('chAt') && yt.state === 1) $('chAt').value = Math.round(ytNow()); if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); if (on) calm(.25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)), (ytNow() - ph) / beat / 2); else idle(); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
 }
 const NOMIC = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.';
 function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); }
 
 /* ---------- זמזום ---------- */
+$('lane').onclick = () => { if (!run && free() && (loose() || yt.state !== 1)) nextFace(performance.now() / 1000, true); };
 $('chOpen').onclick = () => { if (run) return; chooseUp(true); tell('playVideo'); };
 $('chAt').oninput = () => { if (mark != null) { mark = null; markUp(); } yt.t = +$('chAt').value; yt.at = performance.now(); tell('seekTo', [yt.t, true]); tell('playVideo'); };
 $('chAt').onchange = () => $('chAt').blur();
@@ -502,8 +530,8 @@ function sing(s) {
 function memory() {
   const m = loose(); $('how2').hidden = !!song.own; $('p1').hidden = m; $('msg').textContent = '';
  if (m) $('p1').replaceChildren(); else player('p1', song);
-  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('sing').classList.toggle('calm', free()); chooseUp(false);
-  $('how').textContent = m ? 'מזמזמים את החלק שהכי זכור לך, ועוצרים מתי שרוצים.' : 'מקשיבים כמה שרוצים. אחר כך מזמזמים בקצב שלך, ועוצרים מתי שרוצים.';
+  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('sing').classList.toggle('calm', free()); $('sing').classList.toggle('head', m); chooseUp(false);
+  $('how').textContent = m ? 'מזמזמים את החלק שהכי זכור לך.' : 'מקשיבים כמה שרוצים. אחר כך מזמזמים בקצב שלך, ועוצרים מתי שרוצים.';
 }
 const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
@@ -654,6 +682,33 @@ function cheer() {
   }; step();
 }
 function chime() { const ac = audio(), t = ac.currentTime + .02; [0, 4, 7, 12].forEach((n, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = 523.25 * 2 ** (n / 12); g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.22, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .5); o.connect(g); g.connect(ac.destination); o.start(t + i * .09); o.stop(t + i * .09 + .55); }); }
+/* השפתיים אומרות לחבר שלום ורק אז מזמזמות. הקול הוא הקול העברי של הטלפון, ואם אין כזה הן ממלמלות והמילים על המסך */
+let greeting = null; const heVoice = () => window.speechSynthesis ? speechSynthesis.getVoices().find(v => /^(he|iw)/i.test(v.lang)) : null; heVoice();
+const hello4 = n => `היי! קיבלת חידה מזומזמת${n ? gift(n).replace('קיבלת חידת זמזום', '').replace('!', '') : ''}. איזה שיר זה?`;
+function mumble(ac, n) {
+  const t0 = ac.currentTime + .05, f = ac.createBiquadFilter(), v = ac.createGain(), o = ac.createOscillator(); o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 3; v.gain.value = 0; o.connect(f); f.connect(v); v.connect(ac.destination);
+  for (let i = 0; i < n; i++) { const t = t0 + i * .15; o.frequency.setValueAtTime(130 + 70 * Math.random() + (i > n - 3 ? 60 : 0), t); f.frequency.setValueAtTime(450 + 900 * Math.random(), t); v.gain.setTargetAtTime(.5, t, .012); v.gain.setTargetAtTime(0, t + .09, .018); }
+  o.start(t0); o.stop(t0 + n * .15 + .1); return () => { try { o.stop(); } catch (e) {} };
+}
+function greet(d) {
+  halt(); d.greeted = true; const ac = audio(), c = $('guess').querySelector('canvas'), text = hello4(d.name), words = text.split(' '), T = $('gTitle'), old = T.textContent; let t0 = performance.now(), hush = () => {}, late = 0, raf = 0, total = words.length * .36;
+  T.replaceChildren(...words.flatMap(w => { const b = document.createElement('span'); b.textContent = w; b.style.opacity = .15; return [b, ' ']; })); document.querySelectorAll('#guess [data-play]').forEach(b => b.textContent = 'עצור');
+  return new Promise(done => {
+    const me = greeting = { stop(ok) { if (greeting !== me) return; greeting = null; clearTimeout(late); cancelAnimationFrame(raf); hush(); if (link === d && !d.done) T.textContent = old; done(!!ok); } }, end = () => me.stop(true);
+    const fallback = () => { if (greeting !== me) return; if (window.speechSynthesis) speechSynthesis.cancel(); t0 = performance.now(); hush = mumble(ac, Math.round(total / .15)); clearTimeout(late); late = setTimeout(end, total * 1000 + 250); };
+    const v = heVoice(); if (v) {
+      const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.05; u.pitch = .8; let on = false; u.onstart = () => { on = true; t0 = performance.now(); clearTimeout(late); late = setTimeout(end, 9000); }; u.onend = () => on && end(); u.onerror = () => greeting === me && !on && fallback();
+      hush = () => { u.onend = u.onerror = null; speechSynthesis.cancel(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); late = setTimeout(() => { if (!on) { u.onend = u.onerror = null; fallback(); } }, 1200);
+    } else fallback();
+    const step = () => {
+      const t = (performance.now() - t0) / 1000, n = Math.ceil(t / total * words.length); [...T.querySelectorAll('span')].forEach((b, i) => b.style.opacity = i < n ? 1 : .15);
+      show1(face({ open: reduce ? .4 : .12 + .55 * Math.abs(Math.sin(t * 10.5)) * (.6 + .4 * Math.sin(t * 3.7)), round: .35 + .35 * Math.sin(t * 6.3), smile: .6, turn: reduce ? 0 : .05 * Math.sin(t * 4), size: .97 }), c); raf = requestAnimationFrame(step);
+    }; step();
+  });
+}
+/* עד שלוחצים על השמע, השפתיים אצל החבר עושות פרצופים */
+let waitRaf = 0;
+function waiting() { cancelAnimationFrame(waitRaf); const d = link; if (!d || d.done || $('guess').hidden) return; waitRaf = requestAnimationFrame(waiting); if (!playing && !greeting && !d.greeted && !duo) idle($('guess').querySelector('canvas')); }
 function play(which, whole) {
   const src = which || rec;
   halt(); pauseVideo(); const ac = audio(), out = ac.createDynamicsCompressor(), vol = ac.createGain(); vol.gain.value = 1.5; vol.connect(out); out.connect(ac.destination);
@@ -669,12 +724,13 @@ function play(which, whole) {
   ac.state === 'running' ? go() : ac.resume().then(go);
 }
 function halt() {
+  if (greeting) greeting.stop();
   if (playing) { cancelAnimationFrame(playing.raf); clearTimeout(playing.timer); playing.voice && playing.voice.stop(); playing = null; }
   document.querySelectorAll('[data-play]').forEach(b => b.textContent = 'השמע'); document.querySelectorAll('.fig').forEach(f => { f.style.setProperty('--m', 0); f.style.setProperty('--r', 0); });
   $('dPlay').textContent = 'לשמוע את שנינו יחד';
   if (hum) line(1e9);
 }
-document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playing ? halt() : link && link.id && !rec ? fetchVoice(link).then(() => rec && play()) : play());
+document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playing || greeting ? halt() : link && !link.greeted && !link.done && link.verdict !== 3 && !$('guess').hidden ? greet(link).then(ok => { if (ok && link && !$('guess').hidden) rec ? play() : fetchVoice(link).then(() => rec && play()); }) : link && link.id && !rec ? fetchVoice(link).then(() => rec && play()) : play());
 
 /* ---------- שליחה ---------- */
 const NAME = 'sintifun-name'; try { $('name').value = localStorage.getItem(NAME) || ''; } catch (e) {}
@@ -804,6 +860,7 @@ function guess(d, key) {
   };
   $('moreHum').onclick = () => openPart(); $('foul').onclick = () => end(false, false, true); $('yes').onclick = () => end(true); $('no').onclick = () => end(false);
   if (d.id) fetchVoice(d);
+  waiting();
   if (state === 'ok' || state === 'no') end(state === 'ok', true);
 }
 /* ---------- תשובה בקול ---------- */
