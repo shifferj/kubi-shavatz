@@ -75,7 +75,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 #send .stage{height:min(22dvh,175px)}#hello{display:block;width:100%;height:226px;margin:-10px 0 -14px}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#sing.calm .bar{display:none}#choose .wide{width:100%}#chAt{width:100%;accent-color:var(--ink);height:44px;margin:4px 0 0;direction:ltr}#chBox p{margin:0 0 8px}#sing.calm #lane{height:132px}#send canvas{height:min(40dvh,345px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 #send #score{display:none}.grade{display:flex;align-items:center;gap:14px;margin:2px 0 10px}.grade b{font:800 62px/1 Heebo,sans-serif;flex:none}.grade p{margin:0;font-size:17px;line-height:1.35}body{overflow-x:clip}
-.pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:var(--soft);font-size:16px;padding:10px 8px;min-height:52px}.styles .soft{padding:10px 2px;white-space:nowrap}.soft.on{background:var(--hot);color:#fff}
+.pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:var(--soft);font-size:16px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
 #cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
 .grow{flex:1}
 .stage,.cast{display:none!important}.party+canvas{animation:hop .5s ease-in-out infinite alternate}
@@ -130,8 +130,6 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
     <p class="msg" id="msg" role="status"></p>
     <button class="soft wide" id="stepNext" hidden>להמשיך ככה</button>
     <p><span id="how"></span> <span id="price"></span></p>
-    <div class="pair styles" id="styles" role="group" aria-label="סגנון הזמזום"></div>
-    <p id="styleTip" aria-live="polite"></p>
     <div class="center"><button class="quiet" id="up">יש לי הקלטה מוכנה</button><input type="file" id="file" accept="audio/*,video/mp4" hidden></div>
   </section>
 
@@ -268,8 +266,8 @@ function judge() {
 let raw0 = null, fixed = null;                       // raw0 = ההקלטה כפי שנקלטה, fixed = אחרי שיפוץ
 function coach(level) {
   raw0 = { rec, hum }; vox = null; voxes = {}; voxUp(); $('voxMsg').textContent = VOXNOTE; fixed = null; polished = false; $('tips').hidden = true; $('advice').hidden = false; $('advice').textContent = `עצה מפורטת מהמומחה ב־${COIN.advice}`; gearUp(); $('cut').hidden = true; $('cutOpen').setAttribute('aria-expanded', false); $('cutMsg').textContent = ''; ['cutA', 'cutB'].forEach(i => { $(i).max = Math.max(0, hum.p.length / 50 - 1.5).toFixed(1); $(i).value = 0; }); const r = Master.listen(hum, level); marking = r.say !== 'quiet' && r.say !== 'flat';
-  say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: style === 'ta' ? 'יש הרבה הפסקות. כדאי להצמיד את ההברות זו לזו, בלי לעצור ביניהן.' : 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
-    tune: r.off > .27 ? 'הרבה צלילים ברחו. ' + (styleTip() || 'אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.') : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]); grade(hum, r.say); const now = score(last.get(song.id)); if (now) last.set(song.id, now); if (gear.drums || gear.guitar) apply(); else if (!playing) line(1e9);
+  say('coach', { quiet: 'בקושי שומעים. כדאי להקליט שוב, קרוב יותר לטלפון.', flat: 'הכול באותו גובה, וככה קשה לזהות שיר. כדאי לעלות ולרדת עם המנגינה.', short: 'קצר מדי בשביל לזהות. כדאי להקליט שוב, עם עוד כמה צלילים.', broken: 'יש הרבה הפסקות. כדאי לזמזם ברצף.',
+    tune: r.off > .27 ? 'הרבה צלילים ברחו. ' + 'אפשר לשפץ, אבל הקלטה נוספת תעזור יותר.' : 'כמה צלילים ברחו קצת. אפשר ליישר אותם, והקול נשאר שלך.', good: r.fixable ? 'יפה ויציב. אפשר ללטש עוד קצת, או לשלוח ככה.' : 'נקי ויציב. אפשר לשלוח.' }[r.say]); grade(hum, r.say); const now = score(last.get(song.id)); if (now) last.set(song.id, now); if (gear.drums || gear.guitar) apply(); else if (!playing) line(1e9);
   $('fix').textContent = `לשפץ ב־${COIN.fix} מטבעות`; $('fix').hidden = !r.fixable || r.say === 'quiet' || r.say === 'flat';
 }
 /* מה שנשמע ונשלח = המקור או המשופץ, אחרי החיתוך. מה שנחתך לא נשמר ולא נשלח */
@@ -310,7 +308,7 @@ for (const k in VOX) $(VOX[k]).onclick = async () => {
       try { d = await Voice.change(mine.rec.d, k, Coins.me()); if (!Master.dub(d, mine.hum, mine.rec.lead)) { d = null; why = 'novoice'; } } catch (e) { d = null; why = e.message; }
       voxBusy = false; if (raw0 !== mine) { voxUp(); return; }
     }
-    if (!d) { voxUp(); $('voxMsg').textContent = why === 'novoice' ? 'לא הצלחתי להחליף קול לזמזום הזה. ב״טה טה״ או ב״לה לה״ זה עובד טוב יותר. לא ירדו מטבעות.' : why === 'full' ? 'נגמרו החלפות הקול להיום. קול עמוק או צעיר עדיין עובד. לא ירדו מטבעות.' : 'החלפת הקול לא עבדה עכשיו. לא ירדו מטבעות.'; return; }
+    if (!d) { voxUp(); $('voxMsg').textContent = why === 'novoice' ? 'לא הצלחתי להחליף קול לזמזום הזה. עם צלילים ברורים יותר זה עובד טוב יותר. לא ירדו מטבעות.' : why === 'full' ? 'נגמרו החלפות הקול להיום. קול עמוק או צעיר עדיין עובד. לא ירדו מטבעות.' : 'החלפת הקול לא עבדה עכשיו. לא ירדו מטבעות.'; return; }
     voxes[k] = d; Coins.pay(cost);
   }
   vox = vox === k ? null : k; voxUp(); $('voxMsg').textContent = vox ? 'המנגינה שלך, בקול אחר. זה מה שהחבר ישמע.' : VOXNOTE; if (!$('send').hidden) apply();
@@ -332,7 +330,6 @@ function advise() {
   bad.forEach(o => out.push(`${nth(o.i)} יצא קצת ${o.dev > 0 ? 'גבוה' : 'נמוך'}. בפעם הבאה ${o.dev > 0 ? 'להוריד' : 'להעלות'} אותו טיפה.`)); if (!bad.length) out.push('כל הצלילים נקיים. אין מה לתקן בגובה.');
   const on = beats(hum), st = Band.steady(hum, on); if (on.length > 3) out.push(st > .09 ? 'הקצב קצת בורח. עוזר לעקוב אחרי השפתיים הקופצות.' : 'הקצב יציב מהתחלה ועד הסוף.');
   const lv = L.map(o => Math.max(...hum.e.slice(o.a, o.z))), md = Master.mid(lv), weak = lv.findIndex(x => x < md * .55); if (weak >= 0) out.push(`${nth(weak)} חלש מהאחרים. לזמזם אותו חזק יותר.`);
-  const tip = styleTip(); if (tip) out.splice(Math.min(out.length, 3), 0, tip);
   $('tips').replaceChildren(...out.slice(0, 5).map(t => { const li = document.createElement('li'); li.textContent = t; return li; })); $('tips').hidden = false; $('advice').hidden = true;
 }
 $('advice').onclick = () => { if (!raw0) return; if (!Coins.pay(COIN.advice)) { say('coach', POOR); $('coach').scrollIntoView({ block: 'center' }); return; } advise(); };
@@ -345,26 +342,6 @@ $('cutOpen').onclick = () => { const h = $('cut').hidden = !$('cut').hidden; $('
 ['cutA', 'cutB'].forEach((id, n) => { const el = $(id), other = $(n ? 'cutA' : 'cutB');
   el.oninput = () => { const len = raw0.hum.p.length / 50; if (+el.value > len - 1.5 - other.value) el.value = Math.max(0, len - 1.5 - other.value); $('cutMsg').textContent = `נשארו ${(len - $('cutA').value - $('cutB').value).toFixed(1)} שניות. החלק שנחתך לא יישלח.`; };
   el.onchange = () => { el.oninput(); apply(); }; });
-/* ---------- סגנון הזמזום ---------- */
-/* המשחק לא מזהה איזו הברה נאמרה. הבחירה קובעת רק את ההדרכה ואת העצות */
-const STYLES = { ta: ['טה טה', 'הברה קצרה לכל צליל.'], la: ['לה לה', 'הברה רכה לכל צליל.'], mm: ['ממממ', 'בפה סגור. נעים, אבל פחות מדויק.'], free: ['חופשי', 'כל הברה שבא לך, עדיף אותה אחת עד הסוף.'] };
-const SOFT = [2, 6, 8, 10, 16, 17]; let style = 'ta', styleSong = 0;
-const bestStyle = () => SOFT.includes(song.id) ? 'la' : 'ta';
-function styles() {
-  if (styleSong !== song.id) { styleSong = song.id; style = bestStyle(); }
-  $('styles').replaceChildren(...Object.keys(STYLES).map(k => { const b = document.createElement('button'); b.className = 'soft'; b.textContent = STYLES[k][0]; b.setAttribute('aria-pressed', k === style); b.onclick = () => { if (run) return; style = k; styles(); $('styles').children[Object.keys(STYLES).indexOf(k)].focus(); }; return b; }));
-  $('styleTip').textContent = (style === bestStyle() ? 'מומלץ לשיר הזה. ' : '') + STYLES[style][1];
-}
-/* עצה לפי הסגנון. ריק = אין מה להוסיף */
-function styleTip() {
-  const n = beats(hum).length, slow = n < hum.p.length / 50;
-  if (style === 'mm') return 'ב״ממממ״ הצלילים נמרחים. שווה לנסות את אותו קטע ב״טה טה״ ולהשוות.';
-  if (style === 'ta' && slow) return 'כדאי להתחיל כל צליל ב־ט ברורה, כדי שישמעו איפה הוא מתחיל.';
-  if (style === 'la' && slow) return 'כדאי לתת לכל צליל לה משלו, ולא למרוח כמה צלילים יחד.';
-  if (style === 'free') return 'הברה אחת שחוזרת עוזרת לדייק יותר מהברות שמתחלפות.';
-  return '';
-}
-
 /* ---------- תארים ---------- */
 const RANKS = [[3, 'אוזן חדה'], [7, 'זמזמן מוסמך'], [15, 'אוזן מוחלטת'], [30, 'אגדת זמזום']];
 const rank = n => RANKS.filter(r => n >= r[0]).pop(), nextRank = n => RANKS.find(r => n < r[0]);
@@ -461,16 +438,25 @@ function loop() {
 let st = null;   // משפט אחר משפט: {id, c: משפטים, i: איפה אנחנו, got: מה כבר הוקלט}
 /* המזמזם בוחר מאיפה בשיר. נשמר לכל שיר בטלפון הזה */
 let choosing = false;
-const mine4 = s => s && !s.own ? box.get('from', {})[s.id] ?? null : null;
+const LONG = 15, SHORT = 4, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const part = s => { const v = s && !s.own ? box.get('from', {})[s.id] : null; return v == null ? null : Array.isArray(v) ? v : [v, v + LONG]; };   // [התחלה, סוף]
+const mine4 = s => { const v = part(s); return v && v[0]; };
+let mark = null;   // ההתחלה שסומנה, עד שמסמנים גם סוף
 const picked = () => free() && !loose() ? mine4(song) : null;
 function setFrom(v) { const a = box.get('from', {}); if (v == null) delete a[song.id]; else a[song.id] = v; box.set('from', a); }
 function chooseUp(open) {
-  choosing = open; $('choose').hidden = !free() || loose() || FILE; $('chBox').hidden = !open; $('chOpen').hidden = open; $('chOpen').setAttribute('aria-expanded', open);
-  $('chOpen').textContent = picked() == null ? 'לבחור קטע אחר בשיר' : 'הקטע שבחרת. להחליף?'; if (open) { $('chAt').max = Math.floor((yt.dur || 240) - 10); $('chAt').value = Math.round(yt.t || span().from); }
+  choosing = open; mark = null; $('choose').hidden = !free() || loose() || FILE; $('chBox').hidden = !open; $('chOpen').hidden = open; $('chOpen').setAttribute('aria-expanded', open);
+  const my = picked() == null ? null : part(song); $('chOpen').textContent = my ? `הקטע שלך: ${clock(my[0])} עד ${clock(my[1])}. להחליף?` : 'לבחור קטע אחר בשיר';
+  if (open) { $('chAt').max = Math.floor((yt.dur || 240) - 10); $('chAt').value = Math.round(yt.t || span().from); markUp(); }
 }
+function markUp() {
+  const on = mark != null; $('chOk').textContent = on ? 'עד כאן' : 'להתחיל מכאן'; $('chAt').hidden = on; $('chNo').textContent = on ? 'לבחור התחלה אחרת' : 'לקטע הרגיל';
+  $('chMsg').textContent = on ? `מתחיל ב־${clock(mark)}. כשהחלק נגמר, לוחצים עד כאן.` : 'מזיזים את הפס לחלק שאוהבים. כשהוא מתחיל, לוחצים:';
+}
+function endPart(z) { const a = mark; z = Math.round(Math.max(a + SHORT, Math.min(a + LONG, z))); setFrom([a, z]); chooseUp(false); hear(); $('msg').textContent = `הקטע שלך: ${clock(a)} עד ${clock(z)}. מקשיבים, ואז לוחצים זמזם.`; }
 const free = () => !st && !TEACH;   // זמזום חופשי: בלי ספירה, בלי פס שרץ ובלי סוף שנקבע מראש
 const G = () => st ? { ...GUIDE[song.id], p: [st.c[st.i]] } : loose() ? { p: [[10, 18]], beat: .6, ph: 10 } : (window.GUIDE || {})[song.id] || { p: [[song.start, song.start + 8]], beat: .5, ph: song.start };
-const span = () => { const my = picked(); if (my != null) return { from: my, a: my, z: my + 15, end: my + 15, go: my, n: .5, pre: 0 }; const g = G(), a = g.p[0][0], z = g.p[g.p.length - 1][1], go = g.ph + Math.floor((a + .1 - g.ph) / g.beat) * g.beat, n = g.beat < .5 ? 2 * g.beat : g.beat; return { from: Math.max(0, a - (st ? .5 : 1.6)), a, z, end: free() ? Math.max(z + .7, a + 15) : z + (st ? .25 : .7), go, n, pre: a - go + 3 * n }; };
+const span = () => { const my = picked(); if (my != null) { const z = part(song)[1]; return { from: my, a: my, z, end: z, go: my, n: .5, pre: 0 }; } const g = G(), a = g.p[0][0], z = g.p[g.p.length - 1][1], go = g.ph + Math.floor((a + .1 - g.ph) / g.beat) * g.beat, n = g.beat < .5 ? 2 * g.beat : g.beat; return { from: Math.max(0, a - (st ? .5 : 1.6)), a, z, end: free() ? Math.max(z + .7, a + 15) : z + (st ? .25 : .7), go, n, pre: a - go + 3 * n }; };
 /* פה אחד גדול. בהקשבה הוא מתנועע עם השיר, ובהקלטה הוא נפתח לפי הקול */
 function calm(lv, u) {
   const c = $('lane'), w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio || 1; if (!w) return; if (c.width !== Math.round(w * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
@@ -492,7 +478,8 @@ function lane(t, rec) {
 let guideRaf = 0;
 function guide() {
   cancelAnimationFrame(guideRaf); if ($('sing').hidden) return; guideRaf = requestAnimationFrame(guide); if (run) return;
-  const s = span(); if (choosing && document.activeElement !== $('chAt') && yt.state === 1) $('chAt').value = Math.round(ytNow()); if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); calm(on ? .25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)) : .12, on ? (ytNow() - ph) / beat / 2 : performance.now() / 2400); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
+  const s = span(); if (choosing && mark != null && yt.state === 1) { const t = ytNow() - mark; if (t >= LONG) endPart(mark + LONG); else if (t > 0) $('chMsg').textContent = `מ־${clock(mark)} עד ${clock(mark + t)}. כשהחלק נגמר, לוחצים עד כאן.`; }
+  if (choosing && document.activeElement !== $('chAt') && yt.state === 1) $('chAt').value = Math.round(ytNow()); if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); calm(on ? .25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)) : .12, on ? (ytNow() - ph) / beat / 2 : performance.now() / 2400); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
 }
 const NOMIC = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.';
 function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); }
@@ -501,12 +488,16 @@ function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); 
 $('chOpen').onclick = () => { if (run) return; chooseUp(true); tell('playVideo'); };
 $('chAt').oninput = () => { yt.t = +$('chAt').value; yt.at = performance.now(); tell('seekTo', [yt.t, true]); tell('playVideo'); };
 $('chAt').onchange = () => $('chAt').blur();
-$('chOk').onclick = () => { setFrom(Math.max(0, Math.round(yt.state === 1 ? ytNow() - 1 : +$('chAt').value))); chooseUp(false); hear(); $('msg').textContent = 'זה הקטע שלך. מקשיבים, ואז לוחצים זמזם.'; };
-$('chNo').onclick = () => { setFrom(null); chooseUp(false); hear(); $('msg').textContent = ''; };
+$('chOk').onclick = () => {
+  const t = yt.state === 1 ? ytNow() : +$('chAt').value;
+  if (mark == null) { mark = Math.max(0, Math.round(t - (yt.state === 1 ? .7 : 0))); markUp(); if (yt.state !== 1) { yt.t = mark; yt.at = performance.now(); tell('seekTo', [mark, true]); tell('playVideo'); } return; }
+  if (t < mark + 1) return; endPart(t);
+};
+$('chNo').onclick = () => { if (mark != null) { mark = null; markUp(); return; } setFrom(null); chooseUp(false); hear(); $('msg').textContent = ''; };
 function sing(s) {
   link = null; document.querySelectorAll('[data-play]').forEach(b => b.disabled = false);
   song = s; show('sing'); $('singTitle').textContent = s.title; $('singArtist').textContent = s.artist;
-  $('msg').textContent = ''; $('bar').style.width = 0; prices(); styles(); memory(); guide();
+  $('msg').textContent = ''; $('bar').style.width = 0; prices(); memory(); guide();
 }
 /* מהזיכרון: יוטיוב לא נטען בכלל. הבחירה נשמרת לשירים הבאים */
 function memory() {
@@ -581,7 +572,7 @@ async function take(blob, from = null) {
     if (TEACH) { const t = box.get('teach', {}); t[song.id] = Judge.sketch(h); box.set('teach', t); show('pick'); pick(); return; }
     rec = await Voice.trim(ab, h.from, h.to, h);
     humAt = from == null ? null : from + h.from;
-    if (opened !== song.id) { Coins.pay(COIN.hum); opened = song.id; } prices(); hum = h; show('send'); $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; cast(char); play(); judge();
+    if (opened !== song.id) { Coins.pay(COIN.hum); opened = song.id; } prices(); hum = h; show('send'); filmUp(); $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; cast(char); play(); judge();
     { const c = ab.getChannelData(0); let e = 0, k = 0; for (let i = Math.floor(h.from * ab.sampleRate); i < h.to * ab.sampleRate && i < c.length; i += 4) { e += c[i] * c[i]; k++; } coach(Math.sqrt(e / (k || 1))); }
   } catch (e) { $('msg').textContent = 'ההקלטה לא נפתחה. אפשר לנסות שוב.'; }
 }
@@ -652,9 +643,8 @@ function mouth(g, at, w, h, L, two, lo, hi) {
   let open = 0, life = 0; const k = Math.floor(at), on = live && cur && at < cur.z;
   if (on) { let e = 0, c = 0; for (let q = Math.max(0, k - 1); q <= Math.min(hum.e.length - 1, k + 1); q++) { e += hum.e[q]; c++; } life = Math.max(0, Math.min(1, (at - cur.a + 1) / 4) * Math.min(1, (cur.z - at) / 4)); open = (.3 + .7 * Math.min(1, e / c)) * life; }
   if (!playing) { open = .75; life = 0; }   // במנוחה: חיוך פתוח
-  const closed = two && style === 'mm', hum1 = on && closed && !reduce ? Math.sin(at * 2.4) * 1.6 : 0; if (closed) open *= .07;
   const slip = two && on && Math.abs(cur.dev) > .25, big = Math.min(h / 88, w / 98);   // השפתיים הן הכוכב: כמעט כל הרוחב
-  g.save(); g.translate(w / 2, h / 2 + (hum1 - (live && !reduce ? y * 5 + up * .6 : 0)) * big); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
+  g.save(); g.translate(w / 2, h / 2 - (live && !reduce ? y * 5 + up * .6 : 0) * big); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
   g.scale(big, big); Mouth.draw(g, 92, { open, round: .85 * life * Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), smile: 1 - .8 * life }); g.restore();
 }
 /* ---------- הניחוש נפתח חלק אחרי חלק ---------- */
@@ -748,7 +738,7 @@ async function ship(id, label, msg, what, still, link, text) {
 /* סרטון השפתיים: מצולם בטלפון עצמו בזמן ההשמעה, ונשלח לחבר כקובץ. שם השיר לא מופיע בו */
 const CLIP_TYPE = window.MediaRecorder ? ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) : '';
 let clip = null; const HEAD = "Heebo, Arial, sans-serif";
-const filmUp = () => { $('film').hidden = !CLIP_TYPE; $('film').textContent = clip && clip.rec === rec ? 'הסרטון מוכן. לשלוח' : 'לשלוח סרטון של השפתיים'; };
+const filmUp = () => { $('film').hidden = !CLIP_TYPE; $('film').textContent = clip && clip.rec === rec ? 'הסרטון מוכן. לשלוח' : 'לשלוח כסרטון מצויר'; };
 function poster(g, W, H, at, L, lo, hi, who) {
   g.fillStyle = '#ffd65c'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#1c1c1e'; g.textAlign = 'center'; g.direction = 'rtl'; const fit = (t, px, y) => { g.font = `800 ${px}px ${HEAD}`; const w = g.measureText(t).width; if (w > W * .9) g.font = `800 ${px * W * .9 / w}px ${HEAD}`; g.fillText(t, W / 2, y); };
@@ -774,7 +764,7 @@ $('film').onclick = async () => {
   if (FILE) { $('shareMsg').textContent = 'אפשר לשלוח רק אחרי שהמשחק יעלה לאתר.'; return; }
   const what = rec, btn = $('film'), msg = $('shareMsg');
   if (!clip || clip.rec !== what) {
-    btn.disabled = true; btn.textContent = 'מצלם את השפתיים...'; msg.textContent = 'לא לצאת מהמסך עד שהסרטון מוכן.';
+    btn.disabled = true; btn.textContent = 'מכין את הסרטון...'; msg.textContent = 'השפתיים המצוירות זזות לפי הקול שלך. המצלמה לא פועלת. לא לצאת מהמסך עד שמוכן.';
     try { const keep = what.id ? 0 : Voice.save(what.d).then(id => { what.id = id; }); keep && keep.catch(() => 0); const file = await film(what, CLIP_TYPE); await keep; clip = { rec: what, file }; msg.textContent = ''; }
     catch (e) { msg.textContent = 'הסרטון לא הושלם. לוחצים שוב ונשארים במסך.'; }
     btn.disabled = false; filmUp(); return;
