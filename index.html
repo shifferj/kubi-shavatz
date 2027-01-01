@@ -1309,7 +1309,31 @@ function solved() {
   $("share").textContent = "שיתוף";
   showScore();
   trackPuzzle("solved", { points: points(), ...effort() });
+  turnTip();
   if (duel) duelUI.over(false);
+}
+// אחרי פתרון בטלפון עומד: הצעה להשכיב. מי שכבר השכיב פעם, או ראה אותה שלוש פעמים, לא יראה אותה שוב
+const TURNS = 3, lying = matchMedia("(orientation: landscape) and (max-height: 500px)");
+const laidDown = () => { if (lying.matches) store("kubi-turn", TURNS); };
+laidDown(); lying.addEventListener("change", laidDown);
+// כמה גדולות יהיו הקוביות של החידה הזאת בטלפון שוכב. ביטוי של כמה מילים נכנס שם לשורה אחת, ולפעמים דווקא קטן
+function lyingSize() {
+  const lens = shown.text.split(" ").map(w => w.length), all = lineLen(lens), L = all <= W_MAX ? all : split(lens).len;
+  return Math.min(innerHeight * .98 / ((L - 1) * GAP + 2.15), (innerWidth - 210) / 2.9);   // 210: שורת הדפדפן, הכפתורים וההגדרה
+}
+function turnTip() {
+  laidDown();
+  const tip = $("rotateTip"), mine = shown, n = stored("kubi-turn");
+  tip.classList.remove("on");
+  if (duel || shown.taste || n >= TURNS || lyingSize() < view.u * 1.15 || !matchMedia("(orientation: portrait) and (max-width: 600px)").matches) return;
+  setTimeout(() => {
+    if (shown !== mine || !scored || document.querySelector("#cats.on")) return;
+    const st = stage.getBoundingClientRect(), low = st.top + Math.max(...cubes.map(screenY)) + view.u;
+    tip.classList.add("on");
+    const h = tip.offsetHeight, top = low + 24 + h / 2 < st.bottom - h ? (low + st.bottom - h) / 2 : st.bottom - h - 4;
+    if (!h || top < low + 4) return tip.classList.remove("on");   // אין מקום בלי להסתיר קוביות: בפעם הבאה
+    tip.style.top = top + "px"; store("kubi-turn", n + 1);
+  }, 1800);
 }
 function resetScore() { seconds = 0; fines = 0; scored = false; spent = false; $("clock").classList.remove("hit", "spent"); showScore(); }
 (function clockToggle() {   // הסתרת תיבת הניקוד. הבחירה נשמרת, והניקוד ממשיך להיספר ברקע
@@ -3043,7 +3067,7 @@ const duelUI = (() => {
 </script>
 <style>
   /* החידה הראשונה: רק ההגדרה, הקוביות ומשפט אחד. שאר הכפתורים מופיעים אחר כך */
-  body.first #clock, body.first #clockBack, body.novice #rotateTip { display: none !important; }
+  body.first #clock, body.first #clockBack { display: none !important; }
   body.first #know, body.first #typeBtn, body.first #levels { visibility: hidden !important; }
   body.first #giveUp, body.first #reset { display: none; }
   body.first #msg { font-size: 20px; }
@@ -3057,12 +3081,13 @@ const duelUI = (() => {
   .tipBubble.under::after { top: auto; bottom: 100%; border: 9px solid transparent; border-bottom-color: #ffd36a; border-top: 0; }
 </style>
 <!-- /duel -->
-<div id="rotateTip">🔄 סובב את המסך לרוחב, זה נוח יותר</div>
+<div id="rotateTip" role="status"><i aria-hidden="true"></i><span>השכיבו את הטלפון,<br>והקוביות יגדלו</span></div>
 <style>
-  #rotateTip { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap; pointer-events: none;
-               font-size: 16px; color: #24190a; background: #d8b36a; border-radius: 999px; padding: 6px 16px; animation: tipGone 7s forwards; }
-  @keyframes tipGone { 0%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-  @media (orientation: portrait) and (max-width: 600px) { #rotateTip { display: block; } }
+  #rotateTip { display: none; position: fixed; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap; pointer-events: none; align-items: center; gap: 16px;
+               padding: 10px 20px 12px; font-size: 19px; font-weight: 700; line-height: 1.25; text-align: right; }
+  @media (orientation: portrait) and (max-width: 600px) { body.solved:not(.duel):not(.taste) #rotateTip.on { display: flex; animation: fadeUp .4s both; } }
+  #rotateTip i { flex: none; width: 24px; height: 42px; margin: 0 9px; box-sizing: border-box; border: 3px solid #14100a; border-bottom-width: 7px; border-radius: 6px; background: #fff; animation: layDown 2.4s ease-in-out infinite; }
+  @keyframes layDown { 0%, 20% { transform: none; } 50%, 85% { transform: rotate(-90deg); } 100% { transform: none; } }
 </style>
 <style id="porcelain">
   /* שפה אחת לכל המסכים: אריחי חרסינה כמו הקוביות. בולט = אפשר ללחוץ, שקוע = נבחר או מקום לכתוב */
