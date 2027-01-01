@@ -41,17 +41,22 @@ void main(){
   gl_FragColor = vec4(c * al, al);
 }`;
   const VS = 'attribute vec2 v; varying vec2 p; uniform vec4 X; void main(){ p = X.xy + (v * vec2(.5, -.5) + .5) * X.zw; gl_Position = vec4(v, 0., 1.); }';
-  let gl = null, cv, loc, dead = false;
+  let gl = null, cv, loc, dead = false, fine = 1, seen = 0, lag = 0, last = 0;
   function boot() {
-    cv = document.createElement('canvas'); gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl) { dead = true; return; }
+    cv = document.createElement('canvas'); gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: true }); if (!gl) { dead = true; return; }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
     const bad = m => { root.Mouth.error = m; dead = true; }, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) bad(gl.getShaderInfoLog(x)); return x; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (dead || !gl.getProgramParameter(pr, gl.LINK_STATUS)) { bad(root.Mouth.error || gl.getProgramInfoLog(pr)); return; }
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const v = gl.getAttribLocation(pr, 'v'); gl.enableVertexAttribArray(v); gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
     loc = {}; for (const n of ['P', 'U', 'V', 'A', 'B', 'C', 'px', 'out1', 'X']) loc[n] = gl.getUniformLocation(pr, n);
   }
+  /* טלפון חלש: אם הציור מאט את המסך, מורידים חדות, ואם גם זה לא עוזר עוברים לפה השטוח. אחרת הכפתורים נתקעים */
+  function pace() {
+    const now = performance.now(), d = now - last; last = now; if (d < 4 || d > 400) return; lag += d; if (++seen < 14) return;
+    if (lag / seen > 85) { fine *= .62; if (fine < .3) dead = true; } seen = lag = 0;
+  }
   function solid(g, W, o) {
-    if (dead) return false; if (!gl || gl.isContextLost()) boot(); if (dead || !gl) return false;
+    if (!dead) pace(); if (dead) return false; if (!gl || gl.isContextLost()) boot(); if (dead || !gl) return false;
     const kiss = clip(o.kiss || 0), open = clip(o.open || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, ton = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0), lift = clip(o.lift || 0), lx = o.lx || 0;
     const T = lerp(14.5, 17, round), hw = lerp(50, 27, round) - T / 2, gap = Math.max(1.1, open * lerp(38, 44, round), grit * 19, ton * 20), e = lerp(2.7, 2, round), bend = smile * lerp(15, 4, round), near = T * .47;
     const pt = (v, d) => { const s = Math.pow(Math.max(0, 1 - Math.abs(v) ** e), 1 / e), c = bend * (.45 - v * v) + tilt * v * 9, k = near * Math.pow(Math.max(0, 1 - v * v), .22); return [v * hw, c + d * (k * s + gap * (.5 + d * .1 * smile) * s)]; };
@@ -60,7 +65,7 @@ void main(){
     const teeth = (L, d, n, len, r) => { const q0 = (6 - n) / 2; for (let i = 0; i < n; i++) { const a = -r + 2 * r * i / n, b = a + 2 * r / n, m = (a + b) / 2, y = pt(m, d)[1], l = T * .42 + len * (1 - .25 * m * m), x0 = a * hw, x1 = b * hw; L.set([(x0 + x1) / 2, y - d * (T * .1 + l) / 2 + 0, (x1 - x0) / 2 - .25, (l + T * .1) / 2 + .2], (i + q0) * 4); } };
     if (room > 2.5) { const n = round > .5 ? 4 : 6; teeth(U, -1, n, grit > .5 ? room * .5 : Math.min(9.5, room * .38), .8); if (grit > .5 || room > 15) teeth(V, 1, grit > .5 ? n : 4, grit > .5 ? room * .48 : 4.5, grit > .5 ? .8 : .5); }
     const by = mid - T * .5 - 3, tip = [(o.sway || 0) * 4 + lx * hw * .9, lerp(by + 6 + 22 * ton, up - 2 - 3 * ton, lift)], tr = lerp(15.5, 12, Math.max(lift, Math.min(1, Math.abs(lx)))) * lerp(.6, 1, Math.min(1, ton * 2));
-    const t = g.getTransform(), q = Math.hypot(t.a, t.b) * W / 100, w = Math.max(64, Math.min(760, Math.ceil(BOX[2] * q))); if (cv.width !== w) cv.width = cv.height = w;
+    const t = g.getTransform(), q = Math.hypot(t.a, t.b) * W / 100, w = Math.max(64, Math.ceil(fine * Math.min(600, BOX[2] * q))); if (cv.width !== w) cv.width = cv.height = w;
     gl.viewport(0, 0, w, w); gl.uniform4f(loc.X, ...BOX); gl.uniform1f(loc.px, BOX[2] / w); gl.uniform3fv(loc.P, new Float32Array(P)); gl.uniform4fv(loc.U, U); gl.uniform4fv(loc.V, V); gl.uniform2f(loc.C, 0, c); gl.uniform1f(loc.out1, ton > .05 ? 1 : 0);
     gl.uniform4f(loc.A, tip[0] * .8, lerp(by, c + 2, lift), lerp(18, 15, lift) * lerp(.6, 1, Math.min(1, ton * 2)), mid - T * .35 + 4); gl.uniform4f(loc.B, tip[0], tip[1], tr, grit > .5 || room < 4 ? 0 : Math.min(hw * .55, 8 + room * .32));
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const u = W / 100; g.drawImage(cv, BOX[0] * u, BOX[1] * u, BOX[2] * u, BOX[3] * u); return true;
@@ -100,5 +105,5 @@ void main(){
     if (tongue > .05) { const sw = (o.sway || 0) * 4 * u, y0 = mid - T * .55, L = (12 + 20 * tongue) * u, w = 15 * u; const q = new Path2D(); q.moveTo(-w, y0); q.bezierCurveTo(-w * 1.15, y0 + L * .9, sw - w * .7, y0 + L * 1.15, sw, y0 + L * 1.15); q.bezierCurveTo(sw + w * .7, y0 + L * 1.15, w * 1.15, y0 + L * .9, w, y0); q.closePath(); const G = g.createLinearGradient(0, y0, 0, y0 + L); G.addColorStop(0, '#d9515f'); G.addColorStop(.35, '#ff8f98'); G.addColorStop(1, '#ffa5ab'); g.fillStyle = G; g.fill(q); g.strokeStyle = '#d9606c'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(0, y0 + 2 * u); g.quadraticCurveTo(sw * .3, y0 + L * .5, sw * .6, y0 + L * .75); g.stroke(); }
     g.restore(); return true;
   }
-  root.Mouth = { draw };
+  root.Mouth = { draw, get fine() { return dead ? 0 : fine; } };
 })(window);

@@ -201,7 +201,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 <script src="songs.js?6"></script>
 <script src="stories.js?1"></script>
 <script src="guide.js?7"></script>
-<script src="mouth.js?4"></script>
+<script src="mouth.js?6"></script>
 <script src="tunes.js?1"></script>
 <script src="tune.js?3"></script>
 <script src="hum.js?11"></script>
@@ -561,18 +561,21 @@ function hear() { const w = span(); yt.t = w.from; yt.at = performance.now(); te
 /* משלמים פעם אחת על הזמזום, ומנסים שוב בחינם עד ששולחים */
 let opened = 0;
 function prices() {
-  const free = opened === song.id; $('price').textContent = free ? 'ניסיון נוסף בחינם, עד ששולחים.' : `עולה ${COIN.hum} מטבעות, וניסיון נוסף בחינם עד ששולחים.`;
-  $('again').textContent = free ? 'להקליט שוב' : `להקליט שוב ב־${COIN.hum}`; $('drop').textContent = free ? 'לא לשלוח, לנסות שוב' : 'לזמזם אותו שוב';
+  const free = opened === song.id; $('price').textContent = free ? 'ניסיון נוסף בחינם, עד ששולחים.' : !Coins.can(COIN.hum) ? 'נגמרו המטבעות, אז הזמזום הזה עלינו.' : `עולה ${COIN.hum} מטבעות, וניסיון נוסף בחינם עד ששולחים.`;
+  $('again').textContent = free || !Coins.can(COIN.hum) ? 'להקליט שוב' : `להקליט שוב ב־${COIN.hum}`; $('drop').textContent = free ? 'לא לשלוח, לנסות שוב' : 'לזמזם אותו שוב';
+}
+/* אם משהו נכשל באמצע, הכפתור חוזר לעבוד ורואים מה קרה */
+async function record(keep) {
+  try { await record1(keep); } catch (e) { run = null; session('playback'); const b = $('rec'); b.classList.remove('on'); b.textContent = 'זמזם'; $('oops').hidden = true; $('sing').classList.remove('live'); $('msg').textContent = 'ההקלטה לא התחילה. אפשר ללחוץ שוב. (' + (e.name || 'תקלה') + ')'; }
 }
 /* keep = מיקרופון שכבר פתוח, כשמתחילים מחדש באמצע */
-async function record(keep) {
+async function record1(keep) {
   if (run) { run.stop && run.stop(); return; }
-  if (!TEACH && opened !== song.id && !Coins.can(COIN.hum)) { $('msg').textContent = POOR; return; }
   const btn = $('rec'), ac = audio();
   if (!navigator.mediaDevices || !window.MediaRecorder) { $('msg').textContent = 'אין כאן גישה למיקרופון. פתחו את הקישור בכרום או בספארי.'; return; }
-  const me = run = {}; if (choosing) chooseUp(false); pauseVideo(); session('play-and-record'); let stream;
+  const me = run = {}; if (choosing) chooseUp(false); pauseVideo(); session('play-and-record'); let stream; if (!keep) $('msg').textContent = 'פותח את המיקרופון...'; const slow = setTimeout(() => { if (run === me && !stream) $('msg').textContent = 'הדפדפן מחכה לאישור שלך למיקרופון.'; }, 2500);
   try { stream = keep || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
-  catch (e) { run = null; session('playback'); $('msg').textContent = NOMIC; return; }
+  catch (e) { run = null; session('playback'); $('msg').textContent = NOMIC; return; } finally { clearTimeout(slow); }
   if ($('sing').hidden) { stream.getTracks().forEach(t => t.stop()); run = null; return; }
   const parts = [], mr = new MediaRecorder(stream), an = ac.createAnalyser(), src = ac.createMediaStreamSource(stream), buf = new Float32Array(1024); an.fftSize = 1024; src.connect(an);
   mr.ondataavailable = e => parts.push(e.data);
