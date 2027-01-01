@@ -3267,5 +3267,17 @@ const duelUI = (() => {
   }
 </style>
 
+<style>
+  /* הניקוד מוסתר: אחרי פתרון נשאר רק כפתור השיתוף, ליד "ניקוד". לתיבה אין גובה, ולכן ההגדרה והקוביות לא זזות */
+  body.solved:not(.duel):not(.taste) #clock.off { display: block; width: 0; min-width: 0; height: 0; padding: 0 !important; background: none; box-shadow: none; animation: none; }
+  body.solved:not(.duel) #clock.off > :not(#result), body.solved:not(.duel) #clock.off::after { display: none; }
+  body.solved:not(.duel) #clock.off #result { position: absolute; top: 0; right: 68px; }
+  body.solved:not(.duel) #clock.off #share { margin: 0; padding: 4px 10px; font-size: 14px; white-space: nowrap; position: relative; }
+  body.solved:not(.duel) #clock.off #share::before { content: ""; position: absolute; inset: -9px -5px; }
+  /* כפתורי הרמה: נוחים לאצבע */
+  #levels button { min-height: 40px; min-width: 76px; padding: 6px 16px; font-size: 17px; }
+  @media (max-height: 500px) { #levels button { min-height: 34px; min-width: 46px; padding: 4px 7px; font-size: 15px; } #levels { gap: 6px; }
+    body.solved:not(.duel) #clock.off { top: 12px; } }
+</style>
 </body>
 </html>
