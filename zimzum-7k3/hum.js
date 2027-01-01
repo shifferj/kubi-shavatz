@@ -43,7 +43,7 @@
   }
 
   /* הקלטה ← {p: גובה בחצאי טונים או null, c: גוון לכל שתי נקודות, e: עוצמה 0..1 לתצוגה} */
-  function analyze(raw, rawSr) {
+  function analyze(raw, rawSr, least = .8) {
     const { pcm, sr } = shrink(raw, rawSr), W = Math.round(sr * .044), hop = sr / RATE, F = [];
     for (let t = 0; t + W < pcm.length; t += hop) { const b = pcm.subarray(Math.floor(t), Math.floor(t) + W); let s = 0; for (const v of b) s += v * v; F.push({ b, r: Math.sqrt(s / W), at: t + W / 2 }); }
     if (!F.length) return null;
@@ -58,7 +58,7 @@
     const first = p.findIndex(x => x != null); if (first < 0) return null;
     let last = p.length - 1; while (p[last] == null) last--;
     const a = Math.max(0, first - 2), z = Math.min(last + 3, a + MAX, p.length); p = p.slice(a, z); if (p.length & 1) p.push(null);
-    if (p.filter(x => x != null).length < RATE * .8) return null;
+    if (p.filter(x => x != null).length < RATE * least) return null;
     const c = []; let peak = -200;
     for (let i = 0; i < p.length; i += 2) { const v = p[i] ?? p[i + 1]; if (v == null) { c.push(null); continue; } const f = F[a + (p[i] != null ? i : i + 1)]; const k = colour(pcm, f.at, sr, 440 * 2 ** ((v - 69) / 12)); peak = Math.max(peak, ...k); c.push(k); }
     const q = c.map(k => k ? k.map(d => Math.max(0, Math.min(15, Math.round(15 + (d - peak) / STEP)))) : new Array(B).fill(0));
@@ -71,23 +71,28 @@
   const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   /* ערבוב קל, רק כדי שלא יהיה אפשר לראות את התשובה בקישור. זו לא הצפנה */
   const mask = (u, k) => u.map((x, i) => i ? x ^ ((k * 31 + i * 73 + (i * i) % 251) & 255) : x);
-  /* גרסה 5: ההקלטה עצמה במחסן. בקישור רק המספר שלה, קו המנגינה לציור, והרגעים שבהם מתחיל צליל (beats). גרסה 4 זהה, בלי beats */
-  function encode({ song, char, name, hum, id, beats = [], streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה
-    const nm = new TextEncoder().encode((name || '').slice(0, 14)), n = Math.ceil(hum.p.length / 4), key = 1 + Math.floor(Math.random() * 254);
-    const o = [key, 5, song, char, nm.length, ...nm, Math.min(255, streak), verdict, ...id.match(/../g).map(h => parseInt(h, 16)), n];
-    for (let i = 0; i < n; i++) { const v = med(hum.p.slice(4 * i, 4 * i + 4).filter(x => x != null)), e = Math.max(...hum.e.slice(4 * i, 4 * i + 4)); o.push(v ? Math.max(1, Math.min(255, Math.round((v - 36) * 5) + 1)) : 0, Math.round(e * 255)); }
-    o.push(...beats.slice(0, 80).map(x => Math.min(255, Math.round(x / 2))));
-    return b64(mask(Uint8Array.from(o), key));
+  /* גרסה 6: קישור קצר. רק מספר ההקלטה, השיר והשם. את קו המנגינה מחשבים מההקלטה אצל מי שפותח (sketch).
+     גרסאות 4 ו־5, עם המנגינה בתוך הקישור, ממשיכות להיפתח */
+  function encode({ song, char, name, id, streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה, 3 שירה מעל זמזום
+    const nm = new TextEncoder().encode((name || '').slice(0, 14)), key = 1 + Math.floor(Math.random() * 254);
+    return b64(mask(Uint8Array.from([key, 6, song, char, nm.length, ...nm, Math.min(255, streak), verdict, ...id.match(/../g).map(h => parseInt(h, 16))]), key));
+  }
+  /* הזמזום מתוך ההקלטה עצמה. אם אין בה גובה ברור, השפתיים זזות לפי העוצמה */
+  function sketch(d, sr) {
+    const h = analyze(d, sr); if (h) return { hum: h, lead: h.from };
+    const k = sr / RATE, n = Math.min(MAX, Math.floor(d.length / k)), e = Array.from({ length: n }, (_, i) => { let s = 0; for (let j = Math.floor(i * k); j < (i + 1) * k; j++) s += d[j] * d[j]; return Math.sqrt(s / k); }), mx = Math.max(...e, 1e-6);
+    return { hum: { p: e.map(v => v > mx * .12 ? 60 : null), e: e.map(v => v / mx) }, lead: 0 };
   }
   function decode(s) {
     try {
       const raw = unb64(s), u = mask(raw, raw[0]), ver = u[1]; let i = 2;
-      if (!(ver >= 1 && ver <= 5)) return null;
+      if (!(ver >= 1 && ver <= 6)) return null;
       const song = u[i++], char = u[i++], ln = u[i++]; if (ln > 60) return null;
       const name = new TextDecoder().decode(u.slice(i, i + ln)); i += ln;
       const streak = ver >= 3 ? u[i++] : 0, verdict = ver >= 3 ? u[i++] : 0;
       if (ver >= 4) {
         const id = Array.from(u.slice(i, i + 16), x => x.toString(16).padStart(2, '0')).join(''); i += 16;
+        if (ver === 6) return u.length === i && id.length === 32 ? { song, char, name, id, hum: { p: [], e: [] }, seed: raw[0], streak, verdict } : null;
         const n = u[i++], p = [], e = []; const end = i + 2 * n; if (!(n >= 5) || (ver === 4 ? u.length !== end : u.length <= end)) return null;
         for (; i < end; i += 2) for (let k = 0; k < 4; k++) { p.push(u[i] ? (u[i] - 1) / 5 + 36 : null); e.push(u[i + 1] / 255); }
         const hum = { p, e }; if (ver === 5) hum.b = Array.from(u.slice(end), x => x * 2);
@@ -163,5 +168,5 @@
     const t0 = ctx.currentTime + .06; src.start(t0);
     return { t0, dur: hum.p.length / RATE, stop() { const t = ctx.currentTime; bus.gain.setTargetAtTime(0, t, .015); try { src.stop(t + .1); } catch (e) {} setTimeout(() => bus.disconnect(), 200); } };
   }
-  root.Hum = { RATE, MAX, pitch, analyze, encode, decode, render, perform, VOICES };
+  root.Hum = { RATE, MAX, pitch, analyze, sketch, encode, decode, render, perform, VOICES };
 })(typeof window === 'undefined' ? globalThis : window);
