@@ -21,7 +21,7 @@ window.SONGS = [
   { id: 16, he: 0, title: "Yesterday", artist: "The Beatles", yt: "NrgmdOz227I", start: 4 },
   { id: 17, he: 0, title: "La Isla Bonita", artist: "Madonna", yt: "zpzdgmqIHOQ", start: 42 },
   { id: 18, he: 0, title: "Livin' on a Prayer", artist: "Bon Jovi", yt: "lDK9QqIzhwk", start: 90 },
-  { id: 19, he: 0, title: "Eye of the Tiger", artist: "Survivor", yt: "btPJPFnesV4", start: 82 },
+  { id: 19, he: 0, title: "Eye of the Tiger", artist: "Survivor", yt: "btPJPFnesV4", start: 84 },
   { id: 20, he: 0, title: "Macarena", artist: "Los del Río", yt: "zWaymcVmJ-A", start: 41 },
   { id: 21, he: 0, title: "Rolling in the Deep", artist: "Adele", yt: "rYEDA3JcQqw", start: 58 },
   { id: 22, he: 0, title: "Seven Nation Army", artist: "The White Stripes", yt: "0J2QdDbelmY", start: 0 },

@@ -75,9 +75,9 @@
   const mask = (u, k) => u.map((x, i) => i ? x ^ ((k * 31 + i * 73 + (i * i) % 251) & 255) : x);
   /* גרסה 6: קישור קצר. רק מספר ההקלטה, השיר והשם. את קו המנגינה מחשבים מההקלטה אצל מי שפותח (sketch).
      גרסאות 4 ו־5, עם המנגינה בתוך הקישור, ממשיכות להיפתח */
-  function encode({ song, char, name, id, streak = 0, verdict = 0 }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה, 3 שירה מעל זמזום
+  function encode({ song, char, name, id, streak = 0, verdict = 0, at = null }) {   // verdict: 0 לא נשאל, 1 השופט נכשל, 2 השופט זיהה, 3 שירה מעל זמזום
     const nm = new TextEncoder().encode((name || '').slice(0, 14)), key = 1 + Math.floor(Math.random() * 254);
-    return b64(mask(Uint8Array.from([key, 6, song, char, nm.length, ...nm, Math.min(255, streak), verdict, ...id.match(/../g).map(h => parseInt(h, 16))]), key));
+    return b64(mask(Uint8Array.from([key, 6, song, char, nm.length, ...nm, Math.min(255, streak), verdict, ...id.match(/../g).map(h => parseInt(h, 16)), ...(at == null ? [] : [at >> 8, at & 255])]), key));
   }
   /* הזמזום מתוך ההקלטה עצמה. אם אין בה גובה ברור, השפתיים זזות לפי העוצמה */
   function sketch(d, sr) {
@@ -94,7 +94,7 @@
       const streak = ver >= 3 ? u[i++] : 0, verdict = ver >= 3 ? u[i++] : 0;
       if (ver >= 4) {
         const id = Array.from(u.slice(i, i + 16), x => x.toString(16).padStart(2, '0')).join(''); i += 16;
-        if (ver === 6) return u.length === i && id.length === 32 ? { song, char, name, id, hum: { p: [], e: [] }, seed: raw[0], streak, verdict } : null;
+        if (ver === 6) return (u.length === i || u.length === i + 2) && id.length === 32 ? { song, char, name, id, hum: { p: [], e: [] }, seed: raw[0], streak, verdict, at: u.length > i ? u[i] * 256 + u[i + 1] : null } : null;   // at = השנייה בשיר שהמזמזם בחר
         const n = u[i++], p = [], e = []; const end = i + 2 * n; if (!(n >= 5) || (ver === 4 ? u.length !== end : u.length <= end)) return null;
         for (; i < end; i += 2) for (let k = 0; k < 4; k++) { p.push(u[i] ? (u[i] - 1) / 5 + 36 : null); e.push(u[i + 1] / 255); }
         const hum = { p, e }; if (ver === 5) hum.b = Array.from(u.slice(end), x => x * 2);
