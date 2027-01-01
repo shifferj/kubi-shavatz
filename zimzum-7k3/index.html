@@ -50,7 +50,8 @@ canvas{display:block;width:calc(100% + 36px);height:min(46dvh,400px);margin:4px 
 .cast .face{height:52px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .cast .face img{height:92px;align-self:flex-start}.cast .face svg{height:52px}
 /* הקלטה */
-.rec{width:148px;height:148px;border-radius:50%;background:var(--hot);color:#fff;font:700 34px/1 Karantina,sans-serif;align-self:center;margin:16px auto 8px;border:7px solid var(--ink);box-shadow:0 0 0 calc(var(--lv,0)*34px) #17130f2e}
+.now{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.now>*{margin:0}
+.rec{display:block;width:116px;height:116px;border-radius:50%;background:var(--hot);color:#fff;font:700 34px/1 Karantina,sans-serif;align-self:center;margin:6px auto 8px;border:7px solid var(--ink);box-shadow:0 0 0 calc(var(--lv,0)*34px) #17130f2e}
 .rec.on{background:var(--ink)}
 .bar{height:8px;background:#17130f2e;border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:var(--ink)}
 .msg{min-height:27px;text-align:center}
@@ -70,7 +71,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 .chain{display:flex;align-items:baseline;gap:12px;border-block:3px solid var(--ink);padding:8px 0;margin:10px 0}
 .chain b{font:700 52px/.8 Karantina,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(22dvh,175px)}#send canvas{height:min(40dvh,345px)}
+#send .stage{height:min(22dvh,175px)}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#send canvas{height:min(40dvh,345px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:#fff7e2;font-size:17px;padding:10px 8px;min-height:52px}.styles .soft{padding:10px 2px;white-space:nowrap}.soft.on{background:var(--hot);color:#fff}
 #cut label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;min-height:48px}#cut input{width:100%;height:36px;accent-color:var(--ink);direction:ltr}
@@ -95,17 +96,16 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
   </section>
 
   <section id="sing" hidden>
-    <h2 id="singTitle"></h2><p id="singArtist"></p>
+    <div class="now"><h2 id="singTitle"></h2><p id="singArtist"></p></div>
     <div class="pair"><button class="soft" id="withYt">עם יוטיוב</button><button class="soft" id="mem">מהזיכרון</button></div>
     <div class="player" id="p1"></div>
+    <canvas id="lane" role="img" aria-label="נקודה קופצת על ההברות"></canvas>
+    <button class="rec" id="rec">זמזם</button>
+    <div class="bar"><i id="bar"></i></div>
+    <p class="msg" id="msg" role="status"></p>
     <p><span id="how"></span> <span id="price"></span></p>
     <div class="pair styles" id="styles" role="group" aria-label="סגנון הזמזום"></div>
     <p id="styleTip" aria-live="polite"></p>
-    <div style="display:flex;flex-direction:column">
-      <button class="rec" id="rec">זמזם</button>
-      <div class="bar"><i id="bar"></i></div>
-      <p class="msg" id="msg" role="status"></p>
-    </div>
     <div class="center"><button class="quiet" id="up">יש לי הקלטה מוכנה</button><input type="file" id="file" accept="audio/*,video/mp4" hidden></div>
   </section>
 
@@ -121,7 +121,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
     <div class="center"><button class="quiet" id="cutOpen" aria-expanded="false">נפלטו מילים? חותכים אותן כאן</button></div>
     <div id="cut" hidden><label>לחתוך מההתחלה <input type="range" id="cutA" min="0" step="0.1" value="0"></label><label>לחתוך מהסוף <input type="range" id="cutB" min="0" step="0.1" value="0"></label><p class="msg" id="cutMsg" role="status"></p></div>
     <h3 class="up">להפוך אותו לכיפי</h3>
-    <div class="pair"><button class="soft" id="drums" aria-pressed="false"></button><button class="soft" id="guitar" aria-pressed="false"></button></div>
+    <div class="pair" hidden><button class="soft" id="drums" aria-pressed="false"></button><button class="soft" id="guitar" aria-pressed="false"></button></div>
     <div class="pair"><button class="soft" id="voxM" aria-pressed="false"></button><button class="soft" id="voxF" aria-pressed="false"></button></div>
     <div class="pair"><button class="soft" id="voxD" aria-pressed="false"></button><button class="soft" id="voxL" aria-pressed="false"></button></div>
     <p class="msg" style="font-size:16px" id="voxMsg" role="status"></p>
@@ -173,6 +173,7 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 </main>
 
 <script src="songs.js?4"></script>
+<script src="guide.js?1"></script>
 <script src="tunes.js?1"></script>
 <script src="hum.js?8"></script>
 <script src="voice.js?6"></script>
@@ -298,7 +299,7 @@ function advise() {
   const L = pills(hum), out = [], bad = L.map((o, i) => ({ ...o, i })).filter(o => Math.abs(o.dev) > .25).sort((a, b) => Math.abs(b.dev) - Math.abs(a.dev)).slice(0, 2), nth = i => NTH[i] ? 'הצליל ' + NTH[i] : 'אחד הצלילים בסוף';
   const best = L.map((o, i) => ({ ...o, i })).filter(o => Math.abs(o.dev) < .12).sort((a, b) => (b.z - b.a) - (a.z - a.a))[0]; if (best) out.push(`${nth(best.i)} הוא הכי טוב שלך: ארוך ויציב. ככה כדאי שכולם יישמעו.`);
   bad.forEach(o => out.push(`${nth(o.i)} יצא קצת ${o.dev > 0 ? 'גבוה' : 'נמוך'}. בפעם הבאה ${o.dev > 0 ? 'להוריד' : 'להעלות'} אותו טיפה.`)); if (!bad.length) out.push('כל הצלילים נקיים. אין מה לתקן בגובה.');
-  const on = beats(hum), st = Band.steady(hum, on); if (on.length > 3) out.push(st > .09 ? 'הקצב קצת בורח. עוזר לתופף עם הרגל בזמן הזמזום.' : gear.drums ? 'הקצב יציב, והתופים יושבים עליו.' : 'הקצב יציב, אז תופים יישבו עליו טוב.');
+  const on = beats(hum), st = Band.steady(hum, on); if (on.length > 3) out.push(st > .09 ? 'הקצב קצת בורח. עוזר לעקוב אחרי הנקודה הקופצת.' : 'הקצב יציב מהתחלה ועד הסוף.');
   const lv = L.map(o => Math.max(...hum.e.slice(o.a, o.z))), md = Master.mid(lv), weak = lv.findIndex(x => x < md * .55); if (weak >= 0) out.push(`${nth(weak)} חלש מהאחרים. לזמזם אותו חזק יותר.`);
   const tip = styleTip(); if (tip) out.splice(Math.min(out.length, 3), 0, tip);
   $('tips').replaceChildren(...out.slice(0, 5).map(t => { const li = document.createElement('li'); li.textContent = t; return li; })); $('tips').hidden = false; $('advice').hidden = true;
@@ -382,7 +383,7 @@ const YT_HOST = 'https://www.youtube.com';
 function player(box, s, auto) {
   if (FILE) { const a = document.createElement('a'); a.href = `https://www.youtube.com/watch?v=${s.yt}&t=${s.start}s`; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.style.cssText = 'color:#fff7e2;width:100%;height:100%;text-decoration:underline'; a.textContent = 'לשמוע את הקטע ביוטיוב'; $(box).replaceChildren(a); return; }
   const f = document.createElement('iframe');
-  f.src = `${YT_HOST}/embed/${s.yt}?start=${s.start}${box === 'p1' ? '' : '&end=' + (s.start + 25)}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `${YT_HOST}/embed/${s.yt}?start=${box === 'p1' && window.GUIDE && GUIDE[s.id] ? Math.floor(Math.max(0, GUIDE[s.id][0][0] - 1.6)) : s.start}${box === 'p1' ? '' : '&end=' + (s.start + 25)}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
   f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'השיר ביוטיוב';
   if (box === 'p1') { yt = { state: -1, t: 0 }; f.onload = () => [0, 600, 1800].forEach(ms => setTimeout(() => f.contentWindow && f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_HOST), ms)); }
   $(box).replaceChildren(f);
@@ -393,13 +394,40 @@ const pauseVideo = () => tell('pauseVideo');
 let yt = { state: -1, t: 0 };
 addEventListener('message', e => {
   if (e.origin !== YT_HOST || !$('p1').firstChild || e.source !== $('p1').firstChild.contentWindow) return;
-  try { const i = JSON.parse(e.data).info; if (i && typeof i === 'object') { if (typeof i.playerState === 'number') yt.state = i.playerState; if (typeof i.currentTime === 'number') yt.t = i.currentTime; loop(); } } catch (x) {}
+  try { const i = JSON.parse(e.data).info; if (i && typeof i === 'object') { if (typeof i.playerState === 'number') yt.state = i.playerState; if (typeof i.currentTime === 'number') { yt.t = i.currentTime; yt.at = performance.now(); } loop(); } } catch (x) {}
 });
 /* הקטע חוזר בלופ עד שלוחצים זמזם. בזמן ההקלטה השיר עצור, כדי שהחבר ישמע רק את הזמזום */
 const CLIP = 12;
 function loop() {
-  if (run || $('sing').hidden || !(yt.state === 0 || yt.state === 1 && yt.t >= song.start + CLIP)) return;
-  yt.t = song.start; yt.state = 3; tell('seekTo', [song.start, true]); tell('playVideo');
+  const w = span(); if (run || $('sing').hidden || !(yt.state === 0 || yt.state === 1 && yt.t >= w.end)) return;
+  yt.t = w.from; yt.at = performance.now(); yt.state = 3; tell('seekTo', [w.from, true]); tell('playVideo');
+}
+/* ---------- קריוקי: נקודה קופצת על ההברות ----------
+   אותו מסלול בהקשבה (לפי השעון של יוטיוב) ובהקלטה (לפי ספירה לאחור). בלי מילים: רק טה, לה או מ */
+const lines = () => (window.GUIDE || {})[song.id] || null;
+const span = () => { const L = lines(); return L ? { from: Math.max(0, L[0][0] - 1.6), a: L[0][0], z: L[L.length - 1].slice(-1)[0] + .5, end: L[L.length - 1].slice(-1)[0] + 1.1 } : { from: song.start, a: song.start, z: song.start + 8, end: song.start + CLIP }; };
+const SYL = { ta: 'טה', la: 'לה', mm: 'ממ', free: 'טה' }, COUNT = .75;
+/* t = השנייה בסרטון. בהקלטה, לפני ההתחלה, מוצג 3, 2, 1 */
+function lane(t, rec) {
+  const c = $('lane'), w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio || 1; if (!w) return; if (c.width !== Math.round(w * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
+  const g = c.getContext('2d'), L = lines(), s = span(); g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  const INK = '#17130f', HOT = '#c2321f', by = 62, ball = (x, y, k) => { g.fillStyle = HOT; g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 11 * (1 + k * .18), 11 * (1 - k * .18), 0, 0, 7); g.fill(); g.stroke(); };
+  const left = s.a - t, hop = u => reduce ? 0 : 4 * u * (1 - u);
+  if (rec && left > 0) { const n = Math.ceil(left / COUNT); if (n <= 3) { const u = 1 - (left / COUNT) % 1; g.fillStyle = INK; g.font = `700 ${Math.round(104 - 26 * (reduce ? 0 : u))}px ${HEAD}`; g.fillText(n, w * .27, h / 2 + 4); } }
+  if (!L) { const k = Math.max(0, Math.min(1, (t - s.a) / (s.z - s.a))), x = w - 28 - (w - 56) * k; g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 84); g.lineTo(w - 28, 84); g.stroke(); g.strokeStyle = HOT; g.beginPath(); g.moveTo(w - 28, 84); g.lineTo(x, 84); g.stroke(); ball(x, 68 - 26 * hop(((t - s.a) / .5 % 1 + 1) % 1), 0); return; }
+  let i = L.findIndex((l, k) => t < (L[k + 1] ? Math.max(l[l.length - 1] + .12, L[k + 1][0] - .55) : 1e9)); const l = L[i], n = l.length, step = Math.min(50, (w - 44) / n), x = k => w / 2 + (n - 1) * step / 2 - k * step, big = Math.min(38, step * .98);
+  const put = (row, y, size, st, al, now) => { const m = row.length; row.forEach((a, k) => { const X = w / 2 + (m - 1) * st / 2 - k * st, hit = now && t >= a; g.globalAlpha = al; g.fillStyle = hit ? HOT : INK; g.font = `700 ${size}px ${HEAD}`; g.fillText(SYL[style], X, y); }); g.globalAlpha = 1; };
+  if (rec && left > 0) g.globalAlpha = .3; put(l, by + 16, big, step, rec && left > .2 ? .35 : 1, true);
+  if (L[i + 1]) put(L[i + 1], h - 10, 17, Math.min(22, (w - 60) / L[i + 1].length), .45, false);
+  const k = l.filter(a => a <= t).length - 1;
+  if (k < 0) { const lead = Math.min(COUNT, i ? l[0] - L[i - 1][L[i - 1].length - 1] : COUNT), u = ((1 - (l[0] - t) / lead) % 1 + 1) % 1; if (!(rec && left > 3 * COUNT)) ball(x(0), by - 14 - 26 * hop(u), u < .12 || u > .88 ? 1 : 0); }
+  else if (k < n - 1) { const u = (t - l[k]) / (l[k + 1] - l[k]); ball(x(k) + (x(k + 1) - x(k)) * u, by - 14 - Math.min(26, 12 + 40 * (l[k + 1] - l[k])) * hop(u), u < .1 || u > .9 ? 1 : 0); }
+  else if (t < l[k] + .5) ball(x(k), by - 14, 0);
+}
+let guideRaf = 0;
+function guide() {
+  cancelAnimationFrame(guideRaf); if ($('sing').hidden) return; guideRaf = requestAnimationFrame(guide); if (run) return;
+  const s = span(); if (box.get('mem', false)) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else lane(yt.state === 1 ? yt.t + Math.min(1.5, (performance.now() - (yt.at || 0)) / 1000) : s.from, false);
 }
 const NOMIC = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.';
 function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); }
@@ -408,16 +436,16 @@ function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); 
 function sing(s) {
   link = null; document.querySelectorAll('[data-play]').forEach(b => b.disabled = false);
   song = s; show('sing'); $('singTitle').textContent = s.title; $('singArtist').textContent = s.artist;
-  $('msg').textContent = ''; $('bar').style.width = 0; prices(); styles(); memory();
+  $('msg').textContent = ''; $('bar').style.width = 0; prices(); styles(); memory(); guide();
 }
 /* מהזיכרון: יוטיוב לא נטען בכלל. הבחירה נשמרת לשירים הבאים */
 function memory() {
   const m = !!box.get('mem', false); $('p1').hidden = m; if (m) $('p1').replaceChildren(); else player('p1', song); $('msg').textContent = '';
-  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('how').textContent = m ? 'לא שומעים כלום. מזמזמים את החלק הכי מוכר בשיר כמו שזוכרים אותו.' : 'הקטע חוזר שוב ושוב. מקשיבים כמה שרוצים, ואז מזמזמים לבד.';
+  $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('how').textContent = m ? 'הנקודה מראה מתי כל הברה. אחרי זמזם סופרים 3, 2, 1 ומתחילים.' : 'זה מה שמזמזמים. מקשיבים ועוקבים אחרי הנקודה, כמה שרוצים. אחרי זמזם סופרים 3, 2, 1 ומתחילים.';
 }
 const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
-const LIMIT = 9; let run = null;
+let run = null;
 /* משלמים פעם אחת על הזמזום, ומנסים שוב בחינם עד ששולחים */
 let opened = 0;
 function prices() {
@@ -435,11 +463,12 @@ async function record() {
   if ($('sing').hidden) { stream.getTracks().forEach(t => t.stop()); run = null; return; }
   const parts = [], mr = new MediaRecorder(stream), an = ac.createAnalyser(), src = ac.createMediaStreamSource(stream), buf = new Float32Array(1024); an.fftSize = 1024; src.connect(an);
   mr.ondataavailable = e => parts.push(e.data);
+  const w = span(), len = Math.min(8, w.z - w.a), PRE = 3 * COUNT, GO = 'עכשיו! לזמזם יחד עם הנקודה.';
   const done = new Promise(r => mr.onstop = r), t0 = performance.now(); let raf = 0;
   const stop = run.stop = () => { if (mr.state !== 'inactive') mr.stop(); };
-  const tick = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; btn.style.setProperty('--lv', Math.min(1, Math.sqrt(s / 1024) * 6)); const t = (performance.now() - t0) / 1000; $('bar').style.width = Math.min(100, t / LIMIT * 100) + '%'; raf = requestAnimationFrame(tick); };
-  const cut = setTimeout(stop, LIMIT * 1000);
-  mr.start(); btn.classList.add('on'); btn.textContent = 'סיימתי'; $('msg').textContent = 'מקליט. לזמזם עכשיו, עד 8 שניות.'; tick();
+  const tick = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; btn.style.setProperty('--lv', Math.min(1, Math.sqrt(s / 1024) * 6)); const t = (performance.now() - t0) / 1000 - PRE; lane(w.a + t, true); if (t >= 0 && $('msg').textContent !== GO) $('msg').textContent = GO; $('bar').style.width = Math.max(0, Math.min(100, t / len * 100)) + '%'; raf = requestAnimationFrame(tick); };
+  const cut = setTimeout(stop, (PRE + len + .5) * 1000);
+  mr.start(); btn.classList.add('on'); btn.textContent = 'סיימתי'; $('msg').textContent = 'להתכונן...'; $('lane').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); tick();
   await done; clearTimeout(cut); cancelAnimationFrame(raf); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback');
   btn.classList.remove('on'); btn.textContent = 'זמזם'; btn.style.setProperty('--lv', 0); run = null;
   if (!$('sing').hidden) await take(new Blob(parts, { type: mr.mimeType }));
@@ -514,21 +543,28 @@ function mouth(g, at, w, h, L, two, lo, hi) {
   g.save(); g.translate(w / 2, h / 2 + (hum1 - (live && !reduce ? y * 5 + up * .6 : 0)) * big); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
   g.scale(big, big); lips(g, 76, open, Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), on ? 0 : 1); g.restore();
 }
-/* ציור מקורי: צינור עגול אחד מסביב לפה, בלי קשת של שפתון, כדי שיתאים לגבר ולאישה */
+/* ציור מקורי: שפתיים מנופחות ומבריקות כמו גלגל ים, לגבר ולאישה. הנפח = פסים שהולכים ומתבהרים. הלשון תמיד בפנים */
+const mixc = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t))})`, SKIN = [[126, 8, 24], [205, 16, 34], [236, 30, 44], [250, 62, 62]];
 function lips(g, W, open, round, smile) {
-  const o = round * open, a = W * .5 * (1 - .46 * o), d = W * .3 * open * (.82 + .3 * round), grin = (1 - round) * open, c = -7 * smile - 5 * grin, top = -d - 2.5 + 5 * smile + 5 * grin, bot = d + 3.5 + 4 * smile, ht = 5 + d * .75, T = 13;
-  const ring = () => { g.beginPath(); g.moveTo(-a, c); g.bezierCurveTo(-a, c - ht, -a * .55, top - 2 * (smile + grin), 0, top); g.bezierCurveTo(a * .55, top - 2 * (smile + grin), a, c - ht, a, c); g.bezierCurveTo(a, c + ht, a * .6, bot, 0, bot); g.bezierCurveTo(-a * .6, bot, -a, c + ht, -a, c); g.closePath(); };
-  const line = (col, lw, dy) => { g.save(); g.translate(0, dy || 0); ring(); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); g.restore(); };
+  const o = round * open, T = 17, a = W * .5 * (1 - .44 * o) - 1, d = W * .24 * open * (.9 + .35 * round), grin = (1 - round) * open, dip = 9 * smile + 11 * grin, c = -dip * .45, top = -d - 4.5 + dip * .62, bot = d + 4.5 + dip * .3, ht = 8 + d * .8, hump = top - dip * 1.15 + 3.4 * Math.max(0, 1 - dip / 8);
+  const ring = () => { g.beginPath(); g.moveTo(-a, c); g.bezierCurveTo(-a, c - ht, -a * .58, hump - 2, -a * .42, hump + dip * .2); g.bezierCurveTo(-a * .22, top - dip * .35, -a * .16, top, 0, top); g.bezierCurveTo(a * .16, top, a * .22, top - dip * .35, a * .42, hump + dip * .2); g.bezierCurveTo(a * .58, hump - 2, a, c - ht, a, c); g.bezierCurveTo(a, c + ht, a * .62, bot, 0, bot); g.bezierCurveTo(-a * .62, bot, -a, c + ht, -a, c); g.closePath(); };
+  const band = (col, lw, dx, dy) => { g.save(); g.translate(dx, dy); ring(); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); g.restore(); };
   g.save(); g.lineJoin = g.lineCap = 'round';
-  g.save(); ring(); g.fillStyle = '#1a0708'; g.fill(); g.clip();
+  g.save(); ring(); g.clip(); g.fillStyle = '#2a040c'; g.fillRect(-W, -W, 2 * W, 2 * W);
   if (d > 3) {
-    g.fillStyle = '#ee6f74'; g.beginPath(); g.ellipse(0, bot - 1, a * .56, d * .78, 0, 0, 7); g.fill(); g.strokeStyle = '#c94a52'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, bot - d * .55); g.lineTo(0, bot); g.stroke();
-    const th = T / 2 + Math.min(9, d * .55), row = (y, k, h) => { const n = 6, tw = a * 1.5 / n; for (let i = 0; i < n; i++) { const x = (i - n / 2) * tw, m = Math.abs(i + .5 - n / 2) / (n / 2), yy = y + k * m * m * 4; g.beginPath(); g.roundRect(x + .4, yy, tw - .8, h, 2.4); g.fillStyle = '#fff'; g.fill(); } };
-    row(top, smile + grin > .3 ? -1 : 1, th); if (open > .6) row(bot - T / 2 - 4, -1, T);
+    const tg = g.createLinearGradient(0, bot - d * 1.3, 0, bot); tg.addColorStop(0, '#e88bb4'); tg.addColorStop(1, '#b9557f'); g.fillStyle = tg; g.beginPath(); g.ellipse(0, bot, a * .6, d * .95, 0, 0, 7); g.fill();
+    const tooth = (x, y, w, h, up) => { const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(up ? 0 : 1, '#b9a9a6'); q.addColorStop(up ? .45 : .5, '#f1ece8'); q.addColorStop(up ? 1 : 0, '#ffffff'); g.fillStyle = q; g.beginPath(); g.roundRect(x - w / 2 + .35, y, w - .7, h, Math.min(3.2, w * .3)); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(x - w * .2, up ? y + h * .72 : y + h * .3, w * .09, h * .1, 0, 0, 7); g.fill(); };
+    const n = o > .55 ? 4 : 6, tw = a * 1.62 / n, hh = T / 2 + Math.min(11, d * .62 + 1);
+    for (let i = 0; i < n; i++) { const u = (i + .5 - n / 2) / (n / 2), lift = Math.sin(Math.min(1, Math.abs(u) * 1.25) * Math.PI / 2) * dip * .8; tooth(u * a * .81, top - lift, tw, hh * (1 - .16 * Math.abs(u)), true); }
+    if (open > .5) for (let i = 0; i < 4; i++) { const u = (i - 1.5) / 2; tooth(u * a * .66, bot - T / 2 - 5.5 * Math.min(1, open) - Math.abs(u) * 2.5, a * .33, T, false); }
+    for (let i = 0; i < 4; i++) band('rgba(30,0,8,.14)', T + 3 + i * 2.2, 0, 1.6);
   }
   g.restore();
-  line('#8f1d28', T + 2.4); line('#d8404a', T); g.save(); ring(); line('#f4626a', T - 4.5, -1); line('#ff8f92', 2.6, -2.8); g.restore();
-  if (open < .32) { const y = (top + bot) / 2; g.strokeStyle = '#4d0a13'; g.lineWidth = 2.4 + open * 5; g.beginPath(); g.moveTo(-a + 1, c); g.quadraticCurveTo(0, 2 * y - c, a - 1, c); g.stroke(); }
+  const N = 11; for (let i = 0; i < N; i++) { const t = i / (N - 1), k = Math.min(2.999, t * 3), j = Math.floor(k); band(mixc(SKIN[j], SKIN[j + 1], k - j), T * (1 - t * .86), 0, -t * T * .11); }
+  for (let i = 0; i < 5; i++) band(`rgba(255,${176 + i * 12},${170 + i * 13},.2)`, 5.6 - i * 1.1, 0, -T * .2);
+  const shine = (x, y, rx, ry, r) => { for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,255,255,${.25 + i * .2})`; g.beginPath(); g.ellipse(x, y, rx * (1 - i * .25), ry * (1 - i * .25), r, 0, 7); g.fill(); } };
+  shine(-a * .52, hump - 2.2, a * .13, 1.5, -.12); shine(a * .6, hump + .6, a * .07, 1.3, .3); shine(a * .3, bot - 3.6, a * .12, 1.3, -.08);
+  if (d <= 5.5) { const y = (top + bot) / 2; g.strokeStyle = '#4a0412'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-a + 1, c); g.bezierCurveTo(-a * .5, y - dip * .1, -a * .3, y + 1, 0, y + 1); g.bezierCurveTo(a * .3, y + 1, a * .5, y - dip * .1, a - 1, c); g.stroke(); }
   g.restore();
 }
 function play(which) {
