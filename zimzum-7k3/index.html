@@ -31,7 +31,7 @@ button,.btn{font:700 17px/1.2 Heebo,Arial,sans-serif;color:var(--ink);background
 button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .main{background:var(--ink);color:var(--paper);width:100%;min-height:62px;font-size:20px}
 .main:active{transform:translateY(2px)}.main:disabled{opacity:.45}
-.wa{background:#0b6b45;color:#fff}
+.wa{background:#0b6b45;color:#fff}#share{margin-bottom:12px}#film{min-height:56px}
 .quiet{font-weight:500;font-size:16px;padding:10px 12px}
 .songs{display:grid;gap:10px;margin:18px 0 10px}
 .song{justify-content:space-between;text-align:right;background:var(--paper);padding:14px 18px;border-radius:14px;width:100%;gap:12px}
@@ -72,7 +72,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 .chain{display:flex;align-items:baseline;gap:12px;background:var(--soft);border-radius:14px;padding:6px 16px;margin:10px 0}
 .chain b{font:800 40px/1 Heebo,sans-serif}
 .taught small::after{content:" ✓";font-weight:700}
-#send .stage{height:min(22dvh,175px)}#hello{display:block;width:100%;height:226px;margin:-10px 0 -14px}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#sing.calm .bar{display:none}#choose .wide{width:100%}#tape{position:relative;height:84px;margin:6px -18px 12px;direction:ltr;user-select:none;-webkit-user-select:none}#film4{height:100%;overflow-x:scroll;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;cursor:grab}#film4::-webkit-scrollbar{display:none}#reel{position:relative;height:100%;background:var(--soft)}#reel u{position:absolute;bottom:0;width:2px;height:12px;background:var(--ink);opacity:.28;border-radius:2px}#reel u.ten{height:24px;opacity:.7}#reel span{position:absolute;bottom:28px;transform:translateX(-50%);font-size:15px}#reel em{position:absolute;top:0;height:24px;background:#ec6a66;color:var(--ink);font:700 14px/24px Heebo,sans-serif;text-align:center;border-radius:0 0 8px 8px;overflow:hidden}#win{position:absolute;top:-4px;bottom:-4px;border:5px solid var(--ink);border-radius:14px;pointer-events:none;box-sizing:border-box}#win i{position:absolute;top:0;bottom:0;left:0;width:3px;background:var(--hot);border-radius:2px}#winEnd{position:absolute;top:-5px;bottom:-5px;right:-26px;width:44px;pointer-events:auto;touch-action:none;cursor:ew-resize}#winEnd::after{content:"";position:absolute;left:13px;top:0;bottom:0;width:18px;border-radius:0 12px 12px 0;background:var(--ink) linear-gradient(var(--paper),var(--paper)) center/3px 24px no-repeat}#sing.calm{flex:1;display:flex;flex-direction:column}#sing.calm #lane{flex:1 1 150px;height:0;min-height:150px;max-height:54dvh;cursor:pointer}#sing.calm>p{text-align:center}#verse{margin:10px 0}#verse label{font-weight:700;font-size:20px}#verse .soft{white-space:nowrap;padding:10px 16px}#stakes{display:flex;gap:6px;margin:8px 0}#stakes[hidden]{display:none}#stakes span{flex:1;background:var(--soft);border-radius:12px;padding:8px 4px;text-align:center;font-size:15px;line-height:1.25}#stakes span:first-child{flex:1.25;background:var(--ink);color:var(--paper)}#stakes b{display:block;font-size:22px}#stakes .got{background:#ec6a66;color:var(--ink)}#enough{width:100%}#hop{display:flex;align-items:center;gap:8px;margin:0 0 4px}#hop button{flex:1;min-height:48px;direction:ltr;unicode-bidi:isolate}#choose:not([hidden])~#lane{min-height:92px!important}#choose:not([hidden])~.rec{width:104px;height:104px;margin:8px auto}@media(max-height:740px){#sing .now{margin:0}#sing .player{width:84%;margin:6px auto}#tape{height:68px;margin-bottom:8px}#sing:not(.live) #choose:not([hidden])~#lane{flex:none!important;height:112px!important;min-height:0!important;width:58%;margin:0;align-self:flex-end}#sing:not(.live) #choose:not([hidden])~.rec{width:96px;height:96px;font-size:20px;margin:-104px 14px 8px;align-self:flex-start}}#hop #chNo{flex:1.5;font-size:16px;line-height:1.25;padding:4px}#sing.live .player,#sing.live #how2,#sing.live #choose,#sing.live .now{display:none}#sing.calm.live #lane{max-height:62dvh}#sing.calm .rec{flex:none}#sing.head .rec{width:136px;height:136px;font-size:25px}#send canvas{height:min(40dvh,345px)}
+#send .stage{height:min(22dvh,175px)}#hello{display:block;width:100%;height:226px;margin:-10px 0 -14px}#lane{display:block;width:calc(100% + 36px);height:112px;margin:0 -18px}#sing.calm .bar{display:none}#choose .wide{width:100%}#tape{position:relative;height:104px;margin:14px -18px 2px;direction:ltr;user-select:none;-webkit-user-select:none}#film4{position:absolute;inset:0;overflow-x:scroll;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;cursor:grab}#film4::-webkit-scrollbar{display:none}#reel{height:100%}#wave{position:absolute;inset:0;width:100%!important;height:100%!important;margin:0!important;pointer-events:none}#win{position:absolute;top:0;bottom:0;background:var(--paper);border-radius:22px}#tape button{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 0 0 5px var(--bg);display:grid;place-items:center;cursor:pointer}#tape button:disabled{opacity:.25}#hopB{left:12px}#hopN{right:12px}#chNo{min-height:44px}#chNo:disabled{visibility:hidden}#sing.calm{flex:1;display:flex;flex-direction:column}#sing.calm #lane{flex:1 1 150px;height:0;min-height:150px;max-height:54dvh;cursor:pointer}#sing.calm>p{text-align:center}#verse{margin:10px 0}#verse label{font-weight:700;font-size:20px}#verse .soft{white-space:nowrap;padding:10px 16px}#stakes{display:flex;gap:6px;margin:8px 0}#stakes[hidden]{display:none}#stakes span{flex:1;background:var(--soft);border-radius:12px;padding:8px 4px;text-align:center;font-size:15px;line-height:1.25}#stakes span:first-child{flex:1.25;background:var(--ink);color:var(--paper)}#stakes b{display:block;font-size:22px}#stakes .got{background:#ec6a66;color:var(--ink)}#enough{width:100%}#choose:not([hidden])~.rec{width:148px;height:148px;font-size:28px;margin:10px auto 14px}#sing:not(.live) #choose:not([hidden])~#lane{display:none}@media(max-height:740px){#sing .now{margin:0}#sing .player{width:84%;margin:6px auto}#tape{height:88px;margin-top:10px}#choose:not([hidden])~.rec{width:124px;height:124px;font-size:25px;margin:6px auto 10px}}#sing.live .player,#sing.live #how2,#sing.live #choose,#sing.live .now{display:none}#sing.live #choose:not([hidden])~.rec{width:104px;height:104px;font-size:20px}#sing.calm.live #lane{max-height:62dvh}#sing.calm .rec{flex:none}#sing.head .rec{width:136px;height:136px;font-size:25px}#send canvas{height:min(40dvh,345px)}
 .say{display:flex;gap:8px;margin:6px 0 8px}.say .main{width:auto;min-height:52px;font-size:19px;padding:10px 18px}
 #send #score{display:none}.grade{display:flex;align-items:center;gap:14px;margin:2px 0 10px}.grade b{font:800 62px/1 Heebo,sans-serif;flex:none}.grade p{margin:0;font-size:17px;line-height:1.35}body{overflow-x:clip}
 .pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}.soft{background:var(--soft);font-size:16px;padding:10px 8px;min-height:52px}.soft.on{background:var(--hot);color:#fff}
@@ -116,8 +116,8 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
     <div class="pair" id="how2"><button class="soft" id="withYt">עם השיר</button><button class="soft" id="mem">מהזיכרון</button></div>
     <div class="player" id="p1"></div>
     <div id="choose" hidden>
-      <div id="tape"><div id="film4" tabindex="0" role="group" aria-label="גוררים את השיר מתחת לחלון"><div id="reel"></div></div><div id="win"><i></i><b id="winEnd" role="separator" aria-label="לקצר את הקטע"></b></div></div>
-      <div id="hop" dir="ltr"><button class="soft" id="hopB" aria-label="הקטע הקודם"><svg width="11" height="18" viewBox="0 0 11 18" aria-hidden="true" style="vertical-align:-3px;margin:0 7px"><path d="M9 2 2 9l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><bdi>קודם</bdi></button><button class="quiet" id="chNo"></button><button class="soft" id="hopN" aria-label="הקטע הבא"><bdi>הבא</bdi><svg width="11" height="18" viewBox="0 0 11 18" aria-hidden="true" style="vertical-align:-3px;margin:0 7px"><path d="M2 2l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div id="tape"><div id="win"></div><canvas id="wave" aria-hidden="true"></canvas><div id="film4" tabindex="0" role="group" aria-label="גוררים את השיר כדי לבחור קטע"><div id="reel"></div></div><button id="hopB" aria-label="הקטע הקודם"><svg width="13" height="22" viewBox="0 0 11 18" aria-hidden="true"><path d="M9 2 2 9l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="hopN" aria-label="הקטע הבא"><svg width="13" height="22" viewBox="0 0 11 18" aria-hidden="true"><path d="M2 2l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="center"><button class="quiet" id="chNo">חזרה לפזמון</button></div>
     </div>
     <canvas id="lane" role="img" aria-label="שפתיים קופצות בקצב השיר"></canvas>
     <button class="rec" id="rec">זמזם</button>
@@ -150,7 +150,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
     <ul class="tips" id="tips" role="status" hidden></ul>
     <label class="name">השם שלך <input type="text" id="name" maxlength="14" autocomplete="given-name"></label>
     <button class="main wa" id="share">שלח לחבר</button>
-    <button class="main" id="film" hidden></button>
+    <button class="soft wide" id="film" hidden></button>
     <button class="soft wide" id="drop"></button>
     <p class="msg" style="font-size:16px">החבר ישמע את ההקלטה שלך. היא נשמרת ברשת רק כששולחים, ונמחקת אחרי 30 יום.</p>
     <p class="msg" id="shareMsg" role="status"></p>
@@ -413,12 +413,14 @@ function start() { gain(''); if (Coins.refill()) gain(`נגמרו המטבעות
 /* ---------- יוטיוב: תמיד גלוי, בלי כיסוי ---------- */
 const FILE = location.protocol === 'file:' || location.origin === 'null';
 const YT_HOST = 'https://www.youtube.com';
+/* המילים על הסרטון מגיעות מהכתוביות של יוטיוב (נבדק 1.1.2027). NOCC = יש רק תרגום לשפה זרה, אז לא מציגים. ENCC = שיר ישראלי עם כתוביות באנגלית */
+const NOCC = [2, 10], ENCC = [1, 24];
 const chorus = s => link && link.at != null && link.song === s.id ? link.at : window.GUIDE && GUIDE[s.id] ? Math.floor(GUIDE[s.id].p[0][0]) : s.start;
 function player(box, s, auto) {
   if (s.own) { const a = document.createElement('a'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.title + ' ' + s.artist); a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.style.cssText = 'color:#fff7e2;width:100%;height:100%;text-decoration:underline'; a.textContent = 'לחפש את השיר ביוטיוב'; $(box).replaceChildren(a); return; }
   if (FILE) { const a = document.createElement('a'); a.href = `https://www.youtube.com/watch?v=${s.yt}&t=${s.start}s`; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.style.cssText = 'color:#fff7e2;width:100%;height:100%;text-decoration:underline'; a.textContent = 'לשמוע את הקטע ביוטיוב'; $(box).replaceChildren(a); return; }
   const f = document.createElement('iframe');
-  f.src = `${YT_HOST}/embed/${s.yt}?start=${box === 'p1' && window.GUIDE && GUIDE[s.id] ? (mine4(s) != null && free() ? mine4(s) : Math.floor(Math.max(0, GUIDE[s.id].p[0][0] - 1.6))) : chorus(s)}${box === 'p1' ? '' : '&end=' + (chorus(s) + 25)}${box === 'p1' ? '&cc_load_policy=1&cc_lang_pref=' + (s.he ? 'iw' : 'en') : ''}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `${YT_HOST}/embed/${s.yt}?start=${box === 'p1' && window.GUIDE && GUIDE[s.id] ? (mine4(s) != null && free() ? mine4(s) : Math.floor(Math.max(0, GUIDE[s.id].p[0][0] - 1.6))) : chorus(s)}${box === 'p1' ? '' : '&end=' + (chorus(s) + 25)}${box === 'p1' && !NOCC.includes(s.id) ? '&cc_load_policy=1&cc_lang_pref=' + (s.he && !ENCC.includes(s.id) ? 'iw' : 'en') : ''}&playsinline=1&rel=0&enablejsapi=1${auto ? '&autoplay=1' : ''}&origin=${encodeURIComponent(location.origin)}`;
   f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'השיר ביוטיוב';
   if (box === 'p1') { yt = { state: -1, t: 0 }; f.onload = () => [0, 600, 1800].forEach(ms => setTimeout(() => f.contentWindow && f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_HOST), ms)); }
   $(box).replaceChildren(f);
@@ -455,11 +457,20 @@ function chooseUp() {
 }
 /* פס השיר: גוררים אותו מתחת לחלון. מה שבתוך החלון הוא הקטע, והוא מתנגן בלופ. אפשר גם לגרור בתוך יוטיוב, והפס עובר לשם */
 let cutA = 0, cutL = LONG, px = 20, reelDur = 0, held = false, still = 0, jumped = 0;
-function frame4() { const a = Math.round(cutA), z = Math.round(cutA + cutL); $('win').style.width = cutL * px + 10 + 'px'; const my = picked() != null; $('chNo').textContent = my ? 'חזרה לפזמון' : 'הפזמון'; $('chNo').disabled = !my; $('hopB').disabled = a <= 0; $('hopN').disabled = z >= Math.floor(reelDur); $('film4').setAttribute('aria-valuetext', `${clock(a)} עד ${clock(z)}`); }
+function frame4() { const my = picked() != null; $('chNo').disabled = !my; $('hopB').disabled = cutA < 1; $('hopN').disabled = cutA + cutL >= Math.floor(reelDur) - 1; $('film4').setAttribute('aria-valuetext', `${clock(cutA)} עד ${clock(cutA + cutL)}`); wave(); }
+/* השיר כפסי קול: אדום = הפזמון. בתוך החלון הפסים מתמלאים בזמן שהקטע מתנגן. הגובה הוא ציור, לא מדידה של השיר */
+function wave() {
+  const c = $('wave'), w = c.clientWidth, h = c.clientHeight, q = Math.min(3, devicePixelRatio || 1); if (!w) return; if (c.width !== Math.round(w * q) || c.height !== Math.round(h * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
+  const g = c.getContext('2d'), x0 = (w - cutL * px) / 2, at = $('film4').scrollLeft / px, now = ytNow(), p = G().p, a = p[0][0], z = p[p.length - 1][1], st = .5; g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
+  for (let i = Math.max(0, Math.ceil((at - x0 / px) / st)); i * st < Math.min(reelDur, at + (w - x0) / px); i++) {
+    const t = i * st + st / 2, x = x0 + (t - at) * px, inside = t > at && t < at + cutL, ch = t > a && t < z, v = .5 + .28 * Math.sin(i * 1.7) * Math.sin(i * .43) + .22 * Math.sin(i * 2.9 + 1), H = h * (.16 + .5 * v) * (ch ? 1 : .72), B = px * st * .5;
+    g.globalAlpha = inside ? (t <= now && now < at + cutL + 1 ? 1 : .3) : ch ? .75 : .28; g.fillStyle = ch ? '#d92b3a' : '#1c1c1e'; g.beginPath(); g.roundRect(x - B / 2, (h - H) / 2, B, H, B / 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
 function spool() {
-  const F = $('film4'), W = F.clientWidth, D = reelDur = yt.dur || 240, R = $('reel'); if (!W) return; px = Math.min(26, W * .6 / LONG); const left = (W - LONG * px) / 2; $('win').style.left = left - 5 + 'px';
-  R.style.width = D * px + 2 * left + 'px'; const put = (tag, t, c, w, text) => { const e = document.createElement(tag); e.style.left = left + t * px + 'px'; if (c) e.className = c; if (w) e.style.width = w * px + 'px'; if (text) e.textContent = text; return e; };
-  const g = G(), a = g.p[0][0], all = [put('em', a, '', Math.min(LONG, g.p[g.p.length - 1][1] - a), 'הפזמון')]; for (let t = 0; t <= D; t++) { all.push(put('u', t, t % 10 ? '' : 'ten')); if (t % 10 === 0) all.push(put('span', t, '', 0, clock(t))); } R.replaceChildren(...all); roll(cutA);
+  const W = $('film4').clientWidth, D = reelDur = yt.dur || 240; if (!W) return; px = Math.min(26, (W - 170) / LONG);
+  const left = (W - cutL * px) / 2; $('win').style.left = left - 8 + 'px'; $('win').style.width = cutL * px + 16 + 'px'; $('reel').style.width = D * px + 2 * left + 'px'; roll(cutA);
 }
 function roll(t) { cutA = t; $('film4').scrollLeft = t * px; frame4(); }
 function settle4() {   // האצבע עזבה: זה הקטע, ומיד שומעים אותו
@@ -469,7 +480,7 @@ function settle4() {   // האצבע עזבה: זה הקטע, ומיד שומע�
 /* הקטע הבא או הקודם: לחיצה אחת, ומיד שומעים */
 function hop(d) { if (run) return; const g = Math.max(0, Math.min(cutA + d * cutL, reelDur - cutL)); cutL = Math.max(SHORT, Math.min(LONG, cutL)); roll(g); settle4(); }
 function follow4() {
-  if (!choosing) return; if (yt.dur && Math.abs(yt.dur - reelDur) > 1) spool(); const t = ytNow(), now = performance.now(), i = $('win').firstChild; i.style.transform = `translateX(${Math.max(0, Math.min(cutL, t - cutA)) * px}px)`;
+  if (!choosing) return; if (yt.dur && Math.abs(yt.dur - reelDur) > 1) spool(); const t = ytNow(), now = performance.now(); wave();
   if (yt.state === 1 && !held && now - jumped > 1500 && (t < cutA - 2 || t > cutA + cutL + 2.5)) { roll(Math.min(t, Math.max(0, reelDur - cutL))); settle4(); }   // קפצו בתוך יוטיוב
 }
 const free = () => !TEACH;   // זמזום חופשי: בלי ספירה, בלי פס שרץ ובלי סוף שנקבע מראש
@@ -558,7 +569,7 @@ let guideRaf = 0;
 function guide() {
   cancelAnimationFrame(guideRaf); if ($('sing').hidden) return; guideRaf = requestAnimationFrame(guide); if (run) return;
   follow4(); const s = span();
-  if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); if (on) calm(.25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)), (ytNow() - ph) / beat / 2); else idle(); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
+  if (free()) { const on = yt.state === 1 && !loose(), { beat, ph } = G(); if (!$('lane').clientWidth) ; else if (on) calm(.25 + .2 * Math.abs(Math.cos(Math.PI * (ytNow() - ph) / beat / 2)), (ytNow() - ph) / beat / 2); else idle(); if (!loose()) loop(); } else if (loose()) { const D = s.end - s.a + 1.8; lane(s.a - 1.8 + (performance.now() / 1000) % D, false); } else { lane(yt.state === 1 ? ytNow() : s.from, false); loop(); }
 }
 const NOMIC = 'צריך לאשר את המיקרופון בדפדפן, ואז ללחוץ שוב.';
 function clearPlayers() { $('p1').replaceChildren(); $('p2').replaceChildren(); }
@@ -572,7 +583,6 @@ $('hopB').onclick = () => hop(-1); $('hopN').onclick = () => hop(1); const newPa
   F.onpointerdown = e => { held = true; if (e.pointerType === 'mouse') { drag = [e.clientX, F.scrollLeft]; F.setPointerCapture(e.pointerId); } };
   F.onpointermove = e => { if (drag) F.scrollLeft = drag[1] + drag[0] - e.clientX; };
   F.onpointerup = () => { const moved = drag && Math.abs(F.scrollLeft - drag[1]) > 2; held = false; drag = null; if (moved) free4(); }; F.onpointercancel = () => { held = false; drag = null; };   // בטלפון הגלילה עצמה ממשיכה, והיא תסיים
-  const E = $('winEnd'); let from = null; E.onpointerdown = e => { held = true; from = [e.clientX, cutL]; E.setPointerCapture(e.pointerId); }; E.onpointermove = e => { if (from) { cutL = Math.max(SHORT, Math.min(LONG, from[1] + (e.clientX - from[0]) / px)); frame4(); } }; E.onpointerup = E.onpointercancel = () => { if (from) { from = null; cutL = Math.round(cutL); frame4(); free4(); } };
   addEventListener('resize', () => choosing && spool());
 }
 
@@ -588,7 +598,7 @@ function memory() {
   const m = loose(); $('how2').hidden = !!song.own; $('p1').hidden = m; $('msg').textContent = '';
  if (m) $('p1').replaceChildren(); else player('p1', song);
   $('mem').setAttribute('aria-pressed', m); $('withYt').setAttribute('aria-pressed', !m); $('sing').classList.toggle('calm', free()); $('sing').classList.toggle('head', m); chooseUp();
-  $('how').textContent = m ? 'מזמזמים את החלק שהכי זכור לך.' : 'מקשיבים כמה שרוצים. אחר כך מזמזמים בקצב שלך, ועוצרים מתי שרוצים.';
+  $('how').textContent = m ? 'מזמזמים את החלק שהכי זכור לך.' : '';
 }
 const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; };
 const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
@@ -839,7 +849,7 @@ async function ship(id, label, msg, what, still, link, text) {
 /* סרטון השפתיים: מצולם בטלפון עצמו בזמן ההשמעה, ונשלח לחבר כקובץ. שם השיר לא מופיע בו */
 const CLIP_TYPE = window.MediaRecorder ? ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) : '';
 let clip = null; const HEAD = "Heebo, Arial, sans-serif";
-const filmUp = () => { $('film').hidden = !CLIP_TYPE; $('film').textContent = clip && clip.rec === rec ? 'הסרטון מוכן. לשלוח' : 'לשלוח כסרטון מצויר'; };
+const filmUp = () => { $('film').hidden = !CLIP_TYPE; $('film').textContent = clip && clip.rec === rec ? 'הסרטון מוכן. לשלוח' : 'לשלוח סרטון של השפתיים'; };
 function poster(g, W, H, at, L, lo, hi, who) {
   g.fillStyle = '#ffd65c'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#1c1c1e'; g.textAlign = 'center'; g.direction = 'rtl'; const fit = (t, px, y) => { g.font = `800 ${px}px ${HEAD}`; const w = g.measureText(t).width; if (w > W * .9) g.font = `800 ${px * W * .9 / w}px ${HEAD}`; g.fillText(t, W / 2, y); };
@@ -865,7 +875,7 @@ $('film').onclick = async () => {
   if (FILE) { $('shareMsg').textContent = 'אפשר לשלוח רק אחרי שהמשחק יעלה לאתר.'; return; }
   const what = rec, btn = $('film'), msg = $('shareMsg');
   if (!clip || clip.rec !== what) {
-    btn.disabled = true; btn.textContent = 'מכין את הסרטון...'; msg.textContent = 'השפתיים המצוירות זזות לפי הקול שלך. המצלמה לא פועלת. לא לצאת מהמסך עד שמוכן.';
+    btn.disabled = true; btn.textContent = 'מכין את הסרטון...'; msg.textContent = 'השפתיים זזות לפי הקול שלך. המצלמה לא פועלת. לא לצאת מהמסך עד שמוכן.';
     try { const keep = what.id ? 0 : Voice.save(what.d).then(id => { what.id = id; }); keep && keep.catch(() => 0); const file = await film(what, CLIP_TYPE); await keep; clip = { rec: what, file }; msg.textContent = ''; }
     catch (e) { msg.textContent = 'הסרטון לא הושלם. לוחצים שוב ונשארים במסך.'; }
     btn.disabled = false; filmUp(); return;
