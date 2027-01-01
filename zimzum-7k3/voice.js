@@ -63,9 +63,26 @@ window.STORE = 'https://script.google.com/macros/s/AKfycbxkmsSEkUluwOMq18J0D1Joa
     if (room && room.sampleRate === ctx.sampleRate) return room; const n = Math.floor(ctx.sampleRate * 1.3); room = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const r = room.getChannelData(c); let y = 0; for (let i = Math.floor(ctx.sampleRate * .012); i < n; i++) { y += ((Math.random() * 2 - 1) - y) * (.4 - .3 * i / n); r[i] = y * Math.exp(-6 * i / n); } } return room;
   }
+  /* צלילים חלשים וחזקים מתקרבים זה לזה, וכל צליל נכנס ברכות במקום בבום. הגובה והקצב לא משתנים */
+  function even(d) {
+    const B = 160, n = Math.ceil(d.length / B), E = new Float32Array(n), o = new Float32Array(d.length); for (let k = 0; k < n; k++) { let e = 0; for (let i = k * B; i < Math.min(d.length, k * B + B); i++) e += d[i] * d[i]; E[k] = Math.sqrt(e / B); }
+    const S = E.map((_, k) => { let e = 0, c = 0; for (let j = -9; j <= 9; j++) if (k + j >= 0 && k + j < n) { e += E[k + j]; c++; } return e / c; }), top = Math.max(...S), on = [...S].filter(v => v > top * .12).sort((a, b) => a - b), ref = on[Math.floor(on.length * .6)] || 1;
+    const G = S.map((v, k) => (v < ref * .15 ? 1 : Math.max(.7, Math.min(1.7, Math.pow(ref / v, .6)))) * Math.min(1, 1.35 * v / (E[k] || 1e-6)));
+    let g = G[0] || 1, mx = 0; for (let i = 0; i < d.length; i++) { g += (G[Math.floor(i / B)] - g) * .004; o[i] = d[i] * g; mx = Math.max(mx, Math.abs(o[i])); }
+    if (mx > .9) for (let i = 0; i < o.length; i++) o[i] *= .9 / mx; return o;
+  }
+  /* הצליל הנעים, רק בהשמעה: חם, בלי שריקות, מוכפל בעדינות כמו בהקלטת אולפן, ועם הד של חדר. ההקלטה השמורה לא משתנה */
+  function silk(ctx, src, g) {
+    let x = src; const eq = (type, f, gain, Q) => { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = f; q.gain.value = gain; q.Q.value = Q; x.connect(q); x = q; };
+    eq('highpass', 85, 0, .7); eq('peaking', 240, 2, .8); eq('peaking', 1500, -2.5, .8); eq('lowpass', 3200, 0, -2);
+    const cv = ctx.createConvolver(), wet = ctx.createGain(); cv.buffer = hall(ctx); wet.gain.value = .34; x.connect(g); x.connect(cv); cv.connect(wet); wet.connect(g);
+    for (const [at, hz, side] of [[.017, .31, -.8], [.026, .43, .8]]) {
+      const l = ctx.createDelay(.1), w = ctx.createOscillator(), a = ctx.createGain(), v = ctx.createGain(); l.delayTime.value = at; w.frequency.value = hz; a.gain.value = .0016; v.gain.value = .26; w.connect(a); a.connect(l.delayTime); w.start(); x.connect(l); l.connect(v); v.connect(cv);
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = side; v.connect(p); p.connect(g); } else v.connect(g); src.addEventListener('ended', () => setTimeout(() => { try { w.stop(); } catch (e) {} }, 1500));
+    }
+  }
   function play(ctx, dest, d, lead) {
-    const b = ctx.createBuffer(1, d.length, SR), s = ctx.createBufferSource(), g = ctx.createGain(), cv = ctx.createConvolver(), wet = ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; cv.buffer = hall(ctx); wet.gain.value = .3;
-    s.connect(g); s.connect(cv); cv.connect(wet); wet.connect(g); g.connect(dest); const t = ctx.currentTime + .06; s.start(t);
+    const b = ctx.createBuffer(1, d.length, SR), s = ctx.createBufferSource(), g = ctx.createGain(); b.copyToChannel(even(d), 0); s.buffer = b; silk(ctx, s, g); g.connect(dest); const t = ctx.currentTime + .06; s.start(t);
     return { t0: t + lead, dur: d.length / SR - lead + .5, stop() { const n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .04); try { s.stop(n + .25); } catch (e) {} setTimeout(() => g.disconnect(), 500); } };
   }
   root.Voice = { SR, clean, mix, trim, pack, unpack, save, load, change, mark, seen, play };
