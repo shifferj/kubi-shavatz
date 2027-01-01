@@ -8,7 +8,7 @@
 <title>הזמזמן</title>
 <meta property="og:image" content="https://kubishbetz.app/zimzum-7k3/share.jpg?3">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:title" content="קיבלת חידת זמזום! איזה שיר זה?">
+<meta property="og:title" content="קיבלת חידה מזומזמת!">
 <meta property="og:description" content="מקשיבים לשפתיים ומנחשים. הזמזמן.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -753,7 +753,7 @@ function cheer() {
 function chime() { const ac = audio(), t = ac.currentTime + .02; [0, 4, 7, 12].forEach((n, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = 523.25 * 2 ** (n / 12); g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.22, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .5); o.connect(g); g.connect(ac.destination); o.start(t + i * .09); o.stop(t + i * .09 + .55); }); }
 /* השפתיים אומרות לחבר שלום ורק אז מזמזמות. הקול הוא הקול העברי של הטלפון, ואם אין כזה הן ממלמלות והמילים על המסך */
 let greeting = null; const heVoice = () => window.speechSynthesis ? speechSynthesis.getVoices().find(v => /^(he|iw)/i.test(v.lang)) : null; heVoice();
-const hello4 = (n, w) => `היי! קיבלת חידה מזומזמת${n ? gift(n).replace('קיבלת חידת זמזום', '').replace('!', '') : ''}. ${w ? 'מה המילים?' : 'איזה שיר זה?'}`;
+const hello4 = (n, w) => `היי! ${gift(n).replace('!', '')}. ${w ? 'מה המילים?' : 'איזה שיר זה?'}`;
 function mumble(ac, n) {
   const t0 = ac.currentTime + .05, f = ac.createBiquadFilter(), v = ac.createGain(), o = ac.createOscillator(); o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 3; v.gain.value = 0; o.connect(f); f.connect(v); v.connect(ac.destination);
   for (let i = 0; i < n; i++) { const t = t0 + i * .15; o.frequency.setValueAtTime(130 + 70 * Math.random() + (i > n - 3 ? 60 : 0), t); f.frequency.setValueAtTime(450 + 900 * Math.random(), t); v.gain.setTargetAtTime(.5, t, .012); v.gain.setTargetAtTime(0, t + .09, .018); }
@@ -811,7 +811,7 @@ async function send(text, url, msg, sent) {
   catch (e) { location.href = 'https://wa.me/?text=' + encodeURIComponent(all); return true; }
 }
 /* השורה שהחבר רואה ראשונה, בהודעה, בסרטון ובמסך */
-const gift = n => `קיבלת חידת זמזום${n ? (/^[א-ת]/.test(n) ? ' מ' : ' מ־') + n : ''}!`;
+const gift = n => `קיבלת חידה מזומזמת${n ? (/^[א-ת]/.test(n) ? ' מ' : ' מ־') + n : ''}!`;
 $('share').onclick = async () => {
   if (FILE) { $('shareMsg').textContent = 'אפשר לשלוח רק אחרי שהמשחק יעלה לאתר.'; return; }
   try { localStorage.setItem(NAME, $('name').value.trim()); } catch (e) {}
