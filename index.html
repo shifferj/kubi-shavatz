@@ -446,7 +446,7 @@ function targetView(extra) {
   const tall = isWide ? cap : (h - (w < 600 ? 130 : 90) - 12) / (rows * GAP + 2.3);
   const room = isWide ? (h - sign.offsetHeight - 28) / (rows * GAP + 2) : (h - signTop() - sign.offsetHeight - 28) / (rows * GAP + 2);   // הגדרה גבוהה והרבה שורות: הקוביות קטנות מעט כדי שהשורה האחרונה לא תיחתך
   const u = clamp(Math.min(w * .98 / ((maxC - minC) * GAP + 2.15), tall, cap, room), 12, 120);
-  const floor = isWide ? sign.offsetHeight + 24 + u : Math.max(top + 1.1 * u, signTop() + sign.offsetHeight + 20 + u);
+  const floor = isWide ? sign.offsetHeight + 24 + u : Math.max(Math.min(top + 1.1 * u, h - rows * GAP * u - u - 4), signTop() + sign.offsetHeight + 20 + u);
   return { u, cx: w / 2 - (minC + maxC) / 2 * GAP * u, y0: Math.max((h - rows * GAP * u) / 2, floor) };
 }
 // המצלמה מחליקה בעדינות כשנוספות קוביות
@@ -1336,7 +1336,7 @@ let seconds = 0;
 let tick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (!won && (duel || !listener && !$("typing").classList.contains("on")) && !document.hidden && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #nearTell.on, #intro") && !(duel && duel.wait) && !filming()) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); if (duel) duelUI.save(); }
+  if (!won && (duel || !listener && !$("typing").classList.contains("on")) && !document.hidden && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #nearTell.on, #intro, .tipBubble") && !(duel && duel.wait) && !filming()) { seconds += (now - tick) / 1000; showScore(); if (!points()) runOut(); if (duel) duelUI.save(); }
   tick = now;
 }, 250);
 // בפעם הראשונה שמגיעה חידה של עברית שפה יפה מסבירים את הכללים שלה, והשעון מחכה
@@ -2591,7 +2591,7 @@ void main() {
       <li><b>מרים ידיים</b> מגלה את התשובה, בלי נקודות</li>
       <li>ה<b>ממוצע</b> מראה כמה טוב אתם פותרים, וכך משווים בין חברים</li>
     </ul>
-    <button id="scoreClose">הבנתי</button>
+    <div id="scoreBtns"><button id="scoreClose">הבנתי</button><button id="scoreHide" type="button">להסתיר את הניקוד</button></div>
   </div>
 </div>
 <script>
@@ -2600,7 +2600,7 @@ void main() {
     if (on) { $("hPoints").textContent = points(); $("hTotal").textContent = total; $("hAvg").textContent = count ? Math.round(sum / count) : "עוד אין"; }
     box.classList.toggle("on", on); };
   $("clock").addEventListener("click", e => { if (!e.target.closest("#share")) open(true); });
-  box.onclick = e => { if (e.target === box || e.target.id === "scoreClose") open(false); }; }
+  box.onclick = e => { if (e.target === box || e.target.id === "scoreClose") open(false); if (e.target.id === "scoreHide") { open(false); $("clockX").click(); } }; }
 </script>
 <!-- duel: אתגר לחבר. בלי שרת: כל האתגר נמצא בקישור, אחרי הסולמית -->
 <div id="duel" role="dialog" aria-modal="true" aria-labelledby="duelTitle"><div class="card">
@@ -2938,21 +2938,33 @@ const duelUI = (() => {
     [() => $("reset"), () => "לא בא לכם על החידה? כאן מחליפים אותה"]
   ];
   { let told = null, calm = 0, bubble = null, of = null, born = 0;
-    const drop = () => { if (bubble) bubble.remove(); bubble = null; };
+    let target = null;
+    const drop = () => { if (bubble) { bubble.remove(); target().classList.remove("tipped"); } bubble = null; };
+    // המקום הראשון שלא מסתיר קוביות: צמוד לכפתור, מהצד השני שלו, בין הקוביות לכפתורים, ולבסוף על הכפתורים. אם אין, זה שמסתיר הכי מעט
+    function place() {
+      const r = target().getBoundingClientRect(), st = stage.getBoundingClientRect(), w = bubble.offsetWidth, h = bubble.offsetHeight, u = view.u;
+      const xs = cubes.map(c => screenX(c)), ys = cubes.map(c => screenY(c));
+      const block = { left: st.left + Math.min(...xs) - u, right: st.left + Math.max(...xs) + u, top: st.top + Math.min(...ys) - u, bottom: st.top + Math.max(...ys) + u };
+      const mid = r.left + r.width / 2, left = clamp(mid - w / 2, 8, innerWidth - w - 8), high = r.top < innerHeight / 2;
+      const over = (o, t) => Math.max(0, Math.min(left + w, o.right) - Math.max(left, o.left)) * Math.max(0, Math.min(t + h, o.bottom) - Math.max(t, o.top));
+      const near = [[r.bottom + 14, "under"], [r.top - 14 - h, ""]], foot = document.querySelector("footer").getBoundingClientRect();
+      const spots = [...(high ? near : near.reverse()), [Math.max(block.bottom + 8, foot.top - h - 6), "far"], [innerHeight - h - 6, "far"]].filter(([t]) => t >= 4 && t + h <= innerHeight - 4);
+      const cost = ([t]) => over(block, t) * 10 + over(r, t) * 10 + ["clock", "clockBack", "rulesBtn"].reduce((n, id) => n + over($(id).getBoundingClientRect(), t), 0);
+      const best = spots.reduce((a, b) => cost(b) < cost(a) - 1 ? b : a);
+      bubble.className = "tipBubble " + best[1];
+      bubble.style.left = left + "px"; bubble.style.top = best[0] + "px"; bubble.style.setProperty("--tip", clamp(mid - left, 18, w - 18) + "px");
+    }
     // נגיעה עוברת דרך ההסבר אל המשחק, וההסבר נעלם. לא לפני שנייה וחצי, כדי שיספיקו לקרוא
     ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => { const b = bubble; if (b) setTimeout(() => { if (b === bubble) drop(); }, Math.max(0, 1500 - (Date.now() - born))); }, true));
     setInterval(() => {
       const n = stored("kubi-tips"), ready = shown && !shown.first && !shown.near && !shown.taste && !duel && !won && !spinning && !listener && !document.querySelector("#cats.on, #rules.on, #talk.on, #scoreHelp.on, #duel.on, #nearTell.on, #typing.on, #tut.on, #priv.on, #intro");
-      if (bubble) { if (!ready || shown !== of || Date.now() - born > 9000) drop(); return; }
+      if (bubble) { if (!ready || shown !== of || Date.now() - born > 9000) drop(); else place(); return; }
       if (!n || n > TIPS.length || !ready || shown === told) { calm = 0; return; }
       if (++calm < 8) return;
       told = of = shown; calm = 0; born = Date.now(); store("kubi-tips", n + 1);
-      const [target, text] = TIPS[n - 1], r = target().getBoundingClientRect(), under = r.top < innerHeight / 2;
-      bubble = el("div", text(), "tipBubble" + (under ? " under" : "")); bubble.setAttribute("role", "status");
-      document.body.append(bubble);
-      const w = bubble.offsetWidth, mid = r.left + r.width / 2, left = clamp(mid - w / 2, 8, innerWidth - w - 8);
-      bubble.style.left = left + "px"; bubble.style.setProperty("--tip", clamp(mid - left, 18, w - 18) + "px");
-      if (under) bubble.style.top = r.bottom + 14 + "px"; else bubble.style.bottom = innerHeight - r.top + 14 + "px";
+      const text = TIPS[n - 1][1]; target = TIPS[n - 1][0];
+      bubble = el("div", text(), "tipBubble"); bubble.setAttribute("role", "status");
+      document.body.append(bubble); target().classList.add("tipped"); place();
     }, 250); }
   function leave() { duel = null; document.body.classList.remove("duel"); }   // יציאה מאתגר. מה שכבר שוחק נשמר
   function start(l, rec) {
@@ -3035,6 +3047,9 @@ const duelUI = (() => {
   .tipBubble { position: fixed; z-index: 7; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 16px; border-radius: 14px; pointer-events: none; text-align: center;
                font: 700 17px/1.3 Arial, sans-serif; color: #24190a; background: #ffd36a; box-shadow: 0 6px 18px rgba(0,0,0,.55); animation: fadeUp .35s both; }
   .tipBubble::after { content: ""; position: absolute; left: var(--tip); top: 100%; margin-left: -9px; border: 9px solid transparent; border-top-color: #ffd36a; border-bottom: 0; }
+  .tipBubble.far::after { display: none; }
+  .tipped { outline: 3px solid #ffd36a !important; outline-offset: 3px; }
+  @media (max-height: 500px) { .tipBubble { max-width: min(560px, calc(100vw - 16px)); padding: 6px 14px; font-size: 16px; } }
   .tipBubble.under::after { top: auto; bottom: 100%; border: 9px solid transparent; border-bottom-color: #ffd36a; border-top: 0; }
 </style>
 <!-- /duel -->
@@ -3278,6 +3293,26 @@ const duelUI = (() => {
   #levels button { min-height: 40px; min-width: 76px; padding: 6px 16px; font-size: 17px; }
   @media (max-height: 500px) { #levels button { min-height: 34px; min-width: 46px; padding: 4px 7px; font-size: 15px; } #levels { gap: 6px; }
     body.solved:not(.duel) #clock.off { top: 12px; } }
+</style>
+<style>
+  /* בזמן משחק רק המספר וסימן השאלה. סך הכול, ממוצע והסתרה: בנגיעה */
+  #clock:not(.off), body.duel #clock { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 7px; box-sizing: border-box; min-width: 0; min-height: 40px; max-width: 150px; padding: 3px 10px !important; }
+  #clock b { font-size: 24px; line-height: 1; order: 1; }
+  #clock small:first-child { order: 2; font-size: 0; line-height: 0; }
+  #clock small:first-child i { width: 20px; height: 20px; font-size: 14px; line-height: 20px; }
+  #clock #clockX, #clock b ~ small:not(#goal) { display: none; }
+  #clock #goal { order: 4; flex-basis: 100%; font-size: 13px; }
+  #clock:not(.off) #result, body.duel #clock #result { order: 3; }
+  #clock:not(.off) #share, body.duel #clock #share { margin: 0; padding: 5px 9px; font-size: 14px; white-space: nowrap; }
+  #scoreBtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; grid-column: 1 / -1; }
+  #scoreHelp #scoreBtns button { margin: 0; }
+  #scoreHelp #scoreHide { font-size: 16px; padding: 10px 16px; }
+  #scoreHelp .card { padding: 12px 16px; } #scoreHelp h2 { font-size: 22px; margin-bottom: 6px; }
+  #scoreHelp .big { font-size: 18px; padding: 3px 14px; margin-bottom: 5px; } #scoreHelp .big b { font-size: 25px; }
+  #scoreHelp ul { font-size: 16px; line-height: 1.35; margin: 8px 0 10px; } #scoreHelp li { margin-bottom: 4px; }
+  #scoreHelp #scoreClose { font-size: 18px; padding: 10px 24px; }
+  body.duel #scoreHide { display: none; }
+  @media (max-height: 500px) { #clock:not(.off), body.duel #clock { min-height: 34px; padding: 2px 8px !important; } #clock b { font-size: 21px; } #scoreHelp #scoreHide, #scoreHelp #scoreClose { font-size: 15px; padding: 5px 16px; } #scoreHelp .big { font-size: 15px; padding: 1px 10px; } #scoreHelp .big b { font-size: 21px; } #scoreHelp ul { font-size: 14px; line-height: 1.25; margin: 4px 0; } #scoreHelp li { margin-bottom: 2px; } #scoreHelp .card { padding: 6px 14px; } #scoreHelp h2 { font-size: 18px; margin-bottom: 3px; } }
 </style>
 </body>
 </html>
