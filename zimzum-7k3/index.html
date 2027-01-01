@@ -184,9 +184,10 @@ input[type=text]{flex:1;min-width:0;font:600 18px Assistant,Arial,sans-serif;min
 </main>
 
 <script src="songs.js?4"></script>
-<script src="guide.js?3"></script>
+<script src="guide.js?5"></script>
 <script src="lips3d.js?5"></script>
 <script src="tunes.js?1"></script>
+<script src="tune.js?1"></script>
 <script src="hum.js?8"></script>
 <script src="voice.js?6"></script>
 <script src="coins.js?2"></script>
@@ -500,9 +501,11 @@ async function record() {
   mr.start(); btn.classList.add('on'); btn.textContent = 'סיימתי'; $('msg').textContent = 'להתכונן...'; $('lane').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); tick();
   await done; clearTimeout(cut); cancelAnimationFrame(raf); src.disconnect(); stream.getTracks().forEach(t => t.stop()); session('playback');
   btn.classList.remove('on'); btn.textContent = 'זמזם'; btn.style.setProperty('--lv', 0); run = null;
-  if (!$('sing').hidden) await take(new Blob(parts, { type: mr.mimeType }));
+  if (!$('sing').hidden) await take(new Blob(parts, { type: mr.mimeType }), loose() ? null : w.a - PRE);
 }
-async function take(blob) {
+/* humAt = באיזו שנייה בשיר מתחיל הזמזום. ידוע רק כשמזמזמים אחרי הספירה, עם יוטיוב */
+let humAt = null;
+async function take(blob, from = null) {
   $('msg').textContent = 'מקשיב לזמזום...';
   try {
     const ab = await audio().decodeAudioData(await blob.arrayBuffer()), n = Math.min(ab.length, ab.sampleRate * 15);
@@ -510,6 +513,7 @@ async function take(blob) {
     if (!h) { $('msg').textContent = 'לא שמעתי זמזום ברור. אפשר לנסות שוב, קרוב יותר לטלפון.'; return; }
     if (TEACH) { const t = box.get('teach', {}); t[song.id] = Judge.sketch(h); box.set('teach', t); show('pick'); pick(); return; }
     rec = await Voice.trim(ab, h.from, h.to, h);
+    humAt = from == null ? null : from + h.from;
     if (opened !== song.id) { Coins.pay(COIN.hum); opened = song.id; } prices(); hum = h; show('send'); $('share').textContent = 'שלח לחבר'; $('shareMsg').textContent = ''; cast(char); play(); judge();
     { const c = ab.getChannelData(0); let e = 0, k = 0; for (let i = Math.floor(h.from * ab.sampleRate); i < h.to * ab.sampleRate && i < c.length; i += 4) { e += c[i] * c[i]; k++; } coach(Math.sqrt(e / (k || 1))); }
   } catch (e) { $('msg').textContent = 'ההקלטה לא נפתחה. אפשר לנסות שוב.'; }
@@ -549,16 +553,17 @@ function pills(h) {
   });
   rows.set(h, o); return o;
 }
-/* ציון לזמזום: צלילים נקיים, קצב יציב, ומספיק צלילים. לא בודק אם זו המנגינה של השיר, כי אין לנו תווים */
+/* ציון לזמזום: צלילים נקיים, קצב יציב, ומספיק צלילים. ובשירים שנמדדו (tune.js), קודם כול אם זו המנגינה הנכונה */
 function grade(h, says = 'good') {
   const L = pills(h), lim = x => Math.max(0, Math.min(1, x)); if (!L.length) { $('grade').hidden = true; return; }
   const clean = L.reduce((t, o) => t + lim(1 - (Math.abs(o.dev) - .08) / .24), 0) / L.length, on = beats(h), even = on.length > 3 ? lim(1 - (Band.steady(h, on) - .03) / .1) : .4, rich = lim(L.length / 8), flat = new Set(L.map(o => Math.round(o.m))).size < 3;
+  const tech = .6 * clean + .25 * even + .15 * rich, mel = humAt == null ? null : Tune.score(song.id, h.p, humAt);
   const n = Math.max(5, Math.min(flat ? 30 : 100, { quiet: 55, flat: 30, short: 60, broken: 85 }[says] || 100,   /* שלא יסתור את המומחה */
-    Math.round(100 * (.6 * clean + .25 * even + .15 * rich)))), key = song.own ? 't:' + song.title : String(song.id), all = box.get('best', {}), old = all[key];
-  if (old == null || n > old) { all[key] = n; box.set('best', all); }
+    Math.round(100 * (mel == null ? tech : .75 * mel + .25 * tech)))), key = song.own ? 't:' + song.title : String(song.id), all = box.get('best2', {}), old = all[key];
+  if (old == null || n > old) { all[key] = n; box.set('best2', all); }
   const gap = [[.6 * (1 - clean), 'לעצור רגע על כל צליל, עד שהוא יציב'], [.25 * (1 - even), loose() ? 'לשמור על קצב אחיד' : 'להיצמד לנקודה הקופצת'], [.15 * (1 - rich), 'לזמזם קטע ארוך יותר']].sort((a, b) => b[0] - a[0])[0], tip = flat ? 'לעלות ולרדת עם המנגינה' : { quiet: 'להתקרב לטלפון', broken: 'להצמיד את הצלילים זה לזה', short: 'לזמזם קטע ארוך יותר' }[says] || gap[1];
   $('grade').hidden = false; $('grade').firstElementChild.textContent = n;
-  $('grade').lastElementChild.textContent = (old == null ? 'הציון שלך, מתוך מאה. ' : n > old ? `שיא חדש! הקודם היה ${old}. ` : `השיא שלך בשיר הזה: ${old}. `) + (n >= 96 ? 'כמעט מושלם.' : `כדי לשפר: ${tip}.`);
+  $('grade').lastElementChild.textContent = (mel == null ? '' : mel >= .75 ? 'המנגינה מדויקת! ' : mel >= .4 ? 'המנגינה קרובה. ' : 'המנגינה ברחה. ') + (old == null ? 'הציון שלך, מתוך מאה. ' : n > old ? `שיא חדש! הקודם היה ${old}. ` : `השיא שלך בשיר הזה: ${old}. `) + (n >= 96 ? 'כמעט מושלם.' : `כדי לשפר: ${mel != null && mel < .6 ? 'להקשיב שוב לקטע, ולזמזם יחד איתו' : tip}.`) + (mel == null ? ' כאן נמדדים ניקיון וקצב, לא המנגינה.' : '');
 }
 /* איפה מתחיל כל צליל */
 const onsets = new WeakMap();
