@@ -43,6 +43,8 @@
     const E = T.ta.e; let hit = 0; for (let i = 3; i < E.length; i++) if (E[i] > .35 * T.ta.top && E[i - 3] < .4 * E[i]) { hit++; i += 12; }
     const hold = (T.la.hold + T.mm.hold) / 2, deep = clamp((47 - low) / 8, 0, 1), width = clamp((high - low - 8) / 14, 0, 1), crisp = clamp(hit / 6, 0, 1);
     const S = { melody: .35 + .5 * hold + .15 * width, harmony: .25 + .45 * hold + (['אלט', 'מצו', 'טנור'].includes(type) ? .2 : 0), bass: .2 + .8 * deep * (type === 'בס' ? 1.1 : .8), beatbox: .12 + .35 * crisp + .45 * (1 - hold), spice: .3 + .3 * width + .2 * (1 - hold) };
+    /* כשהציונים צמודים, סוג הקול מכריע ולא רעש קטן במדידה. סוג הקול יציב, והציונים פחות */
+    const HOME = { 'בס': 'bass', 'בריטון': 'melody', 'טנור': 'harmony', 'אלט': 'harmony', 'מצו': 'harmony', 'סופרן': 'melody' }; S[HOME[type]] += .25;
     const roles = Object.keys(S).sort((a, b) => S[b] - S[a]);
     return { v: 1, type, title: type + ' ' + MOOD[type], low: +low.toFixed(1), high: +high.toFixed(1), home: +home.toFixed(1), fit, roles, role: roles[0], best: Object.keys(fit).sort((a, b) => fit[b] - fit[a])[0] };
   }
