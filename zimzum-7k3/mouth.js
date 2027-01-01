@@ -3,7 +3,70 @@
    open 0..1 כמה פתוח, round 0..1 כמה עגול וצר, smile 1- עד 1, grit = שיניים סגורות */
 (root => {
   const N = 56, lerp = (a, b, t) => a + (b - a) * t, clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  /* תלת־ממד אמיתי: לכל נקודה מחושבים גובה, אור וצל. אם הטלפון לא תומך, מצויר הפה השטוח שלמטה */
+  const M2 = 36, NP = 2 * M2, BOX = [-64, -54, 128, 128];
+  const FS = `precision highp float;
+varying vec2 p; uniform vec3 P[${NP}]; uniform vec4 U[6], V[6], A, B; uniform vec2 C; uniform float px, out1;
+float box(vec2 q, vec4 b, float r, out vec2 g){ vec2 s = q - b.xy, k = abs(s) - b.zw + r, m = max(k, 0.); float l = length(m); g = l > 0. ? m / l * sign(s) : (k.x > k.y ? vec2(sign(s.x), 0.) : vec2(0., sign(s.y))); return l + min(max(k.x, k.y), 0.) - r; }
+vec3 tooth(vec2 q, vec4 b, out float hit){ vec2 g; float d = box(q, b, min(2.6, b.z * .6), g); hit = 1. - smoothstep(-px, px * .5, d); float t = 1. - clamp(-d / 3., 0., 1.); t *= t; vec3 n = normalize(vec3(g * t * 1.5, 1.)); float l = dot(n, normalize(vec3(-.35, -.6, .8))); vec3 c = mix(vec3(.66, .58, .60), vec3(1., .985, .96), smoothstep(.15, .85, l)); vec2 s = (q - b.xy) / b.zw; return c + .12 * smoothstep(.55, .1, length((s - vec2(-.3, .1)) * vec2(1., .6))); }
+float cap(vec2 q, vec2 a, vec2 b, float ra, float rb){ vec2 s = b - a; float h = clamp(dot(q - a, s) / max(dot(s, s), .001), 0., 1.); return length(q - a - s * h) - mix(ra, rb, h * h * (3. - 2. * h)); }
+vec3 tongue(vec2 q, vec2 a, vec2 b, float ra, float rb){ float e = .6, d = cap(q, a, b, ra, rb); vec2 g = vec2(cap(q + vec2(e, 0.), a, b, ra, rb) - cap(q - vec2(e, 0.), a, b, ra, rb), cap(q + vec2(0., e), a, b, ra, rb) - cap(q - vec2(0., e), a, b, ra, rb)) / (2. * e);
+  float k = clamp(-d / 10., 0., 1.), t = pow(1. - k, 1.5); vec2 s = normalize(b - a + vec2(0., .01)), r = vec2(s.y, -s.x); float x = dot(q - a, r), y = dot(q - a, s), len = length(b - a); float gr = exp(-x * x / 5.) * smoothstep(0., .6, k) * (1. - smoothstep(len - 2., len + 6., y));
+  vec3 n = normalize(vec3(g * t * 1.7 - r * sign(x) * gr * .35 * smoothstep(0., 1.5, abs(x)), 1.)); vec2 bp = fract(q * .42) - .5; n.xy += bp * .16 * smoothstep(.45, .2, length(bp)) * k;
+  n = normalize(n); vec3 l = normalize(vec3(-.35, -.55, .75)); float f = clamp(dot(n, l), 0., 1.); vec3 c = mix(vec3(.60, .13, .22), vec3(1., .56, .60), smoothstep(.1, .95, f)); c *= 1. - .22 * gr; float h = pow(clamp(dot(n, normalize(l + vec3(0., 0., 1.))), 0., 1.), 26.); return c + .22 * h; }
+void main(){
+  float best = 1e9, R = 7., w = 0., l0 = 1e9; vec2 dir = vec2(0., -1.); vec3 a = P[${NP - 1}];
+  for (int i = 0; i < ${NP}; i++) { vec3 b = P[i]; vec2 e = b.xy - a.xy, v = p - a.xy; float h = clamp(dot(v, e) / max(dot(e, e), 1e-5), 0., 1.); vec2 q = v - e * h; float l = dot(q, q); if (l < l0) { l0 = l; dir = q; R = mix(a.z, b.z, h); } if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) w = 1. - w; a = b; }
+  float dm = sqrt(l0); dir /= max(dm, 1e-4); vec3 c = vec3(0.); float al = 0., td = cap(p, A.xy, B.xy, A.z, B.z), ton = (1. - smoothstep(-px, px, td)) * step(.02, out1), h;
+  if (w > .5) {
+    al = 1.; c = mix(vec3(.05, .01, .02), vec3(.30, .05, .09), smoothstep(-24., 26., p.y - C.y));
+    for (int i = 0; i < 6; i++) if (V[i].z > 0.) { vec3 t = tooth(p, V[i], h); c = mix(c, t, h); }
+    if (B.w > 0. && out1 < .5) { vec2 m0 = vec2(0., A.w + 2.), m1 = vec2(0., A.w); c = mix(c, tongue(p, m0, m1, B.w, B.w) * .86, 1. - smoothstep(-px, px, cap(p, m0, m1, B.w, B.w))); }
+    c = mix(c, tongue(p, A.xy, B.xy, A.z, B.z), ton);
+    float un = 1.; for (int i = 0; i < 6; i++) if (U[i].z > 0.) { vec2 g; un = min(un, .6 + .4 * smoothstep(0., 5., box(p, U[i], 2., g))); } c *= un;
+    for (int i = 0; i < 6; i++) if (U[i].z > 0.) { vec3 t = tooth(p, U[i], h); c = mix(c, t, h); }
+    if (B.y < A.y) c = mix(c, tongue(p, A.xy, B.xy, A.z, B.z), ton);
+    c *= mix(vec3(.30, .15, .18), vec3(1.), max(ton * .9, smoothstep(0., 9., dm - R + 1.5)));
+  } else { float sh = (1. - smoothstep(0., 13., dm - R)) * smoothstep(-.5, .8, dir.y); al = .30 * sh * sh; c = vec3(.45, .16, .05); }
+  float lip = 1. - smoothstep(-px, px * .6, dm - R);
+  if (lip > 0.) {
+    float s = clamp(dm / R, 0., .999), z = sqrt(1. - s * s); vec3 n = normalize(vec3(dir * s, z * .92)), l = normalize(vec3(-.38, -.68, .66)), v = vec3(0., 0., 1.);
+    float f = dot(n, l), wrap = clamp((f + .35) / 1.35, 0., 1.); vec3 k = mix(vec3(.50, .07, .13), vec3(.86, .23, .26), smoothstep(.05, .5, wrap)); k = mix(k, vec3(1., .47, .44), smoothstep(.45, 1., wrap));
+    float fr = pow(1. - z, 2.5); k += vec3(.34, .17, .06) * fr * clamp(n.y * .8 + .25, 0., 1.);
+    float sp = pow(clamp(dot(n, normalize(l + v)), 0., 1.), 20.); k = mix(k, vec3(1., .80, .75), sp * .55); k *= 1. - .30 * w * smoothstep(.55, 1., s);
+    k *= 1. - .4 * (1. - smoothstep(0., 7., td)) * step(.02, out1) * smoothstep(-2., 6., dot(p - A.xy, normalize(B.xy - A.xy + .001)));
+    c = mix(al > .9 ? c : k, k, lip); al = max(al, lip);
+  }
+  if (ton > 0. && dot(p - A.xy, B.xy - A.xy) > 0. && !(w > .5 && dm > R)) { c = mix(al > .5 ? c : vec3(.6, .13, .22), tongue(p, A.xy, B.xy, A.z, B.z), ton); al = max(al, ton); }
+  gl_FragColor = vec4(c * al, al);
+}`;
+  const VS = 'attribute vec2 v; varying vec2 p; uniform vec4 X; void main(){ p = X.xy + (v * vec2(.5, -.5) + .5) * X.zw; gl_Position = vec4(v, 0., 1.); }';
+  let gl = null, cv, loc, dead = false;
+  function boot() {
+    cv = document.createElement('canvas'); gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl) { dead = true; return; }
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
+    const bad = m => { root.Mouth.error = m; dead = true; }, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) bad(gl.getShaderInfoLog(x)); return x; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (dead || !gl.getProgramParameter(pr, gl.LINK_STATUS)) { bad(root.Mouth.error || gl.getProgramInfoLog(pr)); return; }
+    gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const v = gl.getAttribLocation(pr, 'v'); gl.enableVertexAttribArray(v); gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
+    loc = {}; for (const n of ['P', 'U', 'V', 'A', 'B', 'C', 'px', 'out1', 'X']) loc[n] = gl.getUniformLocation(pr, n);
+  }
+  function solid(g, W, o) {
+    if (dead) return false; if (!gl || gl.isContextLost()) boot(); if (dead || !gl) return false;
+    const kiss = clip(o.kiss || 0), open = clip(o.open || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, ton = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0), lift = clip(o.lift || 0), lx = o.lx || 0;
+    const T = lerp(14.5, 17, round), hw = lerp(50, 27, round) - T / 2, gap = Math.max(1.1, open * lerp(38, 44, round), grit * 19, ton * 20), e = lerp(2.7, 2, round), bend = smile * lerp(15, 4, round), near = T * .47;
+    const pt = (v, d) => { const s = Math.pow(Math.max(0, 1 - Math.abs(v) ** e), 1 / e), c = bend * (.45 - v * v) + tilt * v * 9, k = near * Math.pow(Math.max(0, 1 - v * v), .22); return [v * hw, c + d * (k * s + gap * (.5 + d * .1 * smile) * s)]; };
+    const P = []; for (let i = 0; i < NP; i++) { const th = Math.PI * i / M2, v = -Math.cos(th), d = i < M2 ? -1 : 1, q = pt(v, d), m = Math.sqrt(Math.max(0, 1 - v * v)); P.push(q[0], q[1], T * (d < 0 ? .47 + .03 * m - .05 * Math.exp(-v * v * 60) * (1 - round) : .47 + .09 * m)); }
+    const up = pt(0, -1)[1], mid = pt(0, 1)[1], room = mid - up - T, U = new Float32Array(24), V = new Float32Array(24), c = (up + mid) / 2;
+    const teeth = (L, d, n, len, r) => { const q0 = (6 - n) / 2; for (let i = 0; i < n; i++) { const a = -r + 2 * r * i / n, b = a + 2 * r / n, m = (a + b) / 2, y = pt(m, d)[1], l = T * .42 + len * (1 - .25 * m * m), x0 = a * hw, x1 = b * hw; L.set([(x0 + x1) / 2, y - d * (T * .1 + l) / 2 + 0, (x1 - x0) / 2 - .25, (l + T * .1) / 2 + .2], (i + q0) * 4); } };
+    if (room > 2.5) { const n = round > .5 ? 4 : 6; teeth(U, -1, n, grit > .5 ? room * .5 : Math.min(9.5, room * .38), .8); if (grit > .5 || room > 15) teeth(V, 1, grit > .5 ? n : 4, grit > .5 ? room * .48 : 4.5, grit > .5 ? .8 : .5); }
+    const by = mid - T * .5 - 3, tip = [(o.sway || 0) * 4 + lx * hw * .9, lerp(by + 6 + 22 * ton, up - 2 - 3 * ton, lift)], tr = lerp(15.5, 12, Math.max(lift, Math.min(1, Math.abs(lx)))) * lerp(.6, 1, Math.min(1, ton * 2));
+    const t = g.getTransform(), q = Math.hypot(t.a, t.b) * W / 100, w = Math.max(64, Math.min(760, Math.ceil(BOX[2] * q))); if (cv.width !== w) cv.width = cv.height = w;
+    gl.viewport(0, 0, w, w); gl.uniform4f(loc.X, ...BOX); gl.uniform1f(loc.px, BOX[2] / w); gl.uniform3fv(loc.P, new Float32Array(P)); gl.uniform4fv(loc.U, U); gl.uniform4fv(loc.V, V); gl.uniform2f(loc.C, 0, c); gl.uniform1f(loc.out1, ton > .05 ? 1 : 0);
+    gl.uniform4f(loc.A, tip[0] * .8, lerp(by, c + 2, lift), lerp(18, 15, lift) * lerp(.6, 1, Math.min(1, ton * 2)), mid - T * .35 + 4); gl.uniform4f(loc.B, tip[0], tip[1], tr, grit > .5 || room < 4 ? 0 : Math.min(hw * .55, 8 + room * .32));
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const u = W / 100; g.drawImage(cv, BOX[0] * u, BOX[1] * u, BOX[2] * u, BOX[3] * u); return true;
+  }
   function draw(g, W, o) {
+    if (solid(g, W, o)) return true;
     const open = clip(o.open || 0), kiss = clip(o.kiss || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, tongue = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0);
     const u = W / 100, T = lerp(13, 15, round) * u, hw = lerp(50, 27, round) * u - T / 2, gap = Math.max(1.1, open * lerp(38, 44, round), grit * 19, tongue * 22) * u, p = lerp(2.7, 2, round), bend = smile * lerp(15, 4, round) * u;
     const top = [], bot = [];
