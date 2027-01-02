@@ -9,7 +9,7 @@ button,input{font:inherit;color:inherit}button{border:0;border-radius:18px;paddi
 button.go{background:var(--k);color:#fff;font-weight:700;font-size:23px;min-height:64px}button.no{background:none;text-decoration:underline;min-height:44px;padding:6px;font-size:17px}
 button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:var(--k);color:#fff}button:focus-visible,input:focus-visible{outline:3px solid var(--k);outline-offset:3px}
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}.row button{padding-inline:8px}
-canvas{display:block;width:100%;touch-action:manipulation}#mouth{height:min(62vw,36vh,330px);width:calc(100% + 36px);margin-inline:-18px}#mouth.big{height:min(84vw,46vh,440px)}#mouth.small{height:min(40vw,200px)}#line{height:200px;background:var(--c);border-radius:20px}
+canvas{display:block;width:100%;touch-action:manipulation}#mouth{height:min(78vw,40vh,400px);width:calc(100% + 36px);margin-inline:-18px}#mouth.big{height:min(84vw,46vh,440px)}#mouth.small{height:min(40vw,200px)}#line{height:200px;background:var(--c);border-radius:20px}
 input[type=text]{width:100%;border:0;border-radius:16px;padding:13px 16px;background:var(--c);min-height:52px}label.ck{display:flex;gap:10px;align-items:center;font-size:18px}label.ck input{width:24px;height:24px;accent-color:var(--k);flex:none}
 .card{background:var(--k);color:#fff;border-radius:26px;padding:22px;display:grid;gap:12px}.card small{opacity:.8;font-size:16px}.card h2{font-size:40px;line-height:1;margin:0;color:var(--y)}.card dl{margin:0;display:grid;gap:8px}.card dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #ffffff2b;padding-top:8px}.card dt{opacity:.8}.card dd{margin:0;font-weight:700;text-align:end}
 .say{font-size:40px;font-weight:800;text-align:center;min-height:56px;line-height:1.3}.say.on{color:#0f6b42}
@@ -26,3 +26,5 @@ input[type=text]{width:100%;border:0;border-radius:16px;padding:13px 16px;backgr
 #line.one{height:112px}.tight #line.one{height:104px}
 .ask{display:grid;gap:12px}.ask button{background:var(--y)}.steps{margin:0;padding-inline-start:28px;display:grid;gap:10px;font-size:22px}.steps li::marker{font-weight:800}
 details{display:grid;gap:12px}details>*+*{margin-top:12px}summary{cursor:pointer;min-height:44px;padding:8px 0;text-align:center;text-decoration:underline;font-size:17px;list-style:none}summary::-webkit-details-marker{display:none}
+/* השפתיים שרות עם הסרטון, צמודות לתחתית שלו */
+#mouth.diva{height:min(86vw,40vh,420px);margin-top:-14px}

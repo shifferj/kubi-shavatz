@@ -182,17 +182,46 @@
       async run(t, ask) { aim = S.at + t; off = null; last = null; p.seekTo(aim, true); p.playVideo(); const t0 = wall(); let asked = false; while (F.now() == null) { if (F.dead || F.gone || wall() - t0 > 15) { F.stop(); return false; } if (!asked && wall() - t0 > 3) { asked = true; ask?.(); } await sleep(40); } return true; },
       stop() { try { p.pauseVideo(); } catch (e) {} }, end() { F.gone = true; try { p.destroy(); } catch (e) {} } };
   }));
+  /* השפתיים ליד הסרטון: שרות עם הזמר בהגזמה, ומגניבות לו נשיקה כשהוא נושם ובסוף. הן נשארות בקנבס שלהן, הסרטון עצמו לא מכוסה.
+     end = שניות מאז שהקטע נגמר, או null */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), KISS = { jaw: .05, part: .04, press: .45, round: 1, spread: -.3, tip: 0 };
+  function heart(g, x, y, z, a) { g.save(); g.translate(x, y); g.rotate(.25 * Math.sin(y * .05)); g.scale(z, z); g.globalAlpha = clamp(a, 0, 1); g.fillStyle = '#e5413a'; g.beginPath(); g.moveTo(0, .9); g.bezierCurveTo(-1.5, -.1, -.8, -1.1, 0, -.35); g.bezierCurveTo(.8, -1.1, 1.5, -.1, 0, .9); g.fill(); g.restore(); }
+  /* מול הסרטון הפה עושה את התנועות של השיר ולא "לה": [שפתיים נסגרות לפני, התנועה]. אותן צורות וסגירות שכבר אושרו מול אותו סרטון */
+  const SHAPE = ['-r', 'be', 'bu', '-u', 'le', '-e', '-i', '-u', '-u', '-a', '-e', '-u', '-a', '-a', '-u', 'be', '-i', 'be', '-e'], /* נמדד שוב בהאטה לרבע מהירות: המילה הראשונה נפתחת כבר לפני הזמן, נסגרת ב-0.10 עד 0.25 וב-0.43 עד 0.66 */ EARLY = { 0: -.1 }, /* כמה פול פותח בכל הברה. גדול רק בשיאים */ BIG = { 0: 1.7, 5: .45, 6: .8, 10: .45, 11: .8, 12: .7 }, SHUT = { 1: [-.14, 0], 2: [-.21, .01], 15: [-.08, .01], 17: [-.07, .06] }, VW = { e: { jaw: .92, part: .12, spread: .2, round: .05 }, i: { jaw: .6, part: .34, spread: .85, round: 0 }, a: { jaw: .95, part: .12, spread: .12, round: .05 }, u: { jaw: .36, part: .1, spread: -.2, round: .9 }, r: { jaw: .34, part: .1, spread: -.05, round: .5 } };
+  function paul(x) {
+    const T = SONGLINE.map((q, k) => q.t + (EARLY[k] || 0)), E = .02, i = T.findLastIndex(t => t <= x + E), low = k => k < 0 || k + 1 >= T.length ? 0 : /* שפתיים נסגרות רק איפה שהוא באמת סוגר. בין שאר ההברות הן נשארות פתוחות קצת */ Math.max(SHAPE[k + 1][0] === 'b' || T[k + 1] - SONGLINE[k].z > .15 ? 0 : .4, .4 * clamp((.36 - T[k + 1] + T[k]) / .14, 0, 1)); if (i < 0) return REST; const age = x - T[i] + E, left = i + 1 < T.length ? T[i + 1] - x - E : 9, hold = SONGLINE[i].z - T[i];
+    let o = low(i - 1) + (1 - low(i - 1)) * ease(age / .1); o *= 1 - ease((age - hold) / .2); o = Math.min(o, low(i) + (1 - low(i)) * ease((left - .02) / .12)); const seal = k => SHUT[k] ? ease((x - T[k] - SHUT[k][0] + .07) / .07) * (1 - ease((x - T[k] - SHUT[k][1]) / .08)) : 0, shut = Math.max(seal(i), seal(i + 1)), c = SHAPE[i], V = VW[c[1]]; o *= (1 - shut) * (BIG[i] || 1);
+    return { jaw: V.jaw * o, part: V.part * o, press: .3 * (1 - o) + .6 * shut, spread: .18 * (1 - o) + V.spread * o, round: V.round * o, tip: c[0] === 'l' ? .9 * (1 - ease((age - .05) / .12)) * o : 0, vib: 0 };
+  }
+  const SONGLINE = S.notes.reduce((o, n) => { if (n.tie) o[o.length - 1].z = n.t + n.d; else o.push({ t: n.t, z: n.t + n.d }); return o; }, []);
+  function diva(c, t, end) {
+    const [g, W, H] = fit(c), still = calm.matches ? 0 : 1, L = SONGLINE, i = L.findLastIndex(n => n.t <= t + .02), n = L[i], sway = still * Math.sin(Math.PI * t / (2 * S.beat)), B0 = Math.min(W * .82, H * 1.04);
+    let m = t == null ? { ...REST } : { ...paul(t) }, size = B0, x = W / 2, y = H * .5, rot = 0, tall = 1, kiss = 0, smack = null;
+    if (t != null && end == null) {
+      const open = m.jaw || 0; x += sway * W * .04; rot = .13 * sway; size *= .84 + .16 * open;
+      /* ההגזמה רק מגדילה את מה שפול עושה. אין חיוך, פתיחה או רעד משלה, כי הם שברו את הסנכרון */
+      tall = 1 + .14 * open;
+      const a = L.findLast(q => q.z < S.breath[1][1] + .1).z, z = S.breath[1][1] - .06, f = (t - a) / (z - a); if (f > 0 && f < 1) kiss = ease(f / .4) * ease((1 - f) / .28); if (t > a + .5 * (z - a)) smack = t - a - .5 * (z - a);
+    }
+    /* בסוף: נשיקה ארוכה, ואז חיוך מרוצה */
+    if (end != null) { kiss = ease(end / .3) * ease((1.25 - end) / .3); smack = end > .5 ? end - .5 : null; if (end > 1) m = { ...REST, spread: .18 + .8 * ease((end - 1) / .4) }; }
+    if (kiss) { const K = { ...KISS }; for (const k in K) m[k] = (m[k] || 0) * (1 - kiss) + K[k] * kiss; rot *= 1 - kiss; const hit = smack != null && smack < .25 ? Math.sin(Math.PI * smack / .25) : 0; size *= 1 + .3 * kiss + .15 * hit; tall = tall * (1 - kiss) + kiss * (1 - .12 * hit); x += (W / 2 - x) * kiss; y += (B0 * .3 - y) * kiss; }
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(1, tall); Mouth.draw(g, size, m); g.restore();
+    if (smack != null && smack < 1.6) for (let k = 0; k < (end == null ? 3 : 6); k++) { const q = smack - k * .07; if (q < 0) continue; const d = k % 2 ? 1 : -1; heart(g, W / 2 + d * (W * .17 + W * .05 * k + q * 34), H * .2 + 26 * (k % 3) - still * q * 26, 9 + 3 * ((k * 2) % 3), Math.min(1, q * 8) * (1.5 - q) / .5); }
+  }
   function song() {
-    role = 'melody'; const box = h('div'), b = h('button', { className: 'go', disabled: true }, 'טוען את הקטע...'), T = S.notes.filter(n => !n.tie).map(n => n.t); let P = null, live = true, run = false, ours = null;
+    role = 'melody'; const box = h('div'), b = h('button', { className: 'go', disabled: true }, 'טוען את הקטע...'), T = S.notes.filter(n => !n.tie).map(n => n.t); let P = null, live = true, run = false, ours = null, fin = null;
     const hum = h('button', { className: 'go', on: () => { demo = false; record(); } }, 'עכשיו אני!'), ck = h('input', { type: 'checkbox', checked: phones, onchange: () => { phones = ck.checked; } }), ear = h('label', { className: 'ck' }, ck, 'יש לי אוזניות');
-    screen(h('h1', {}, 'מקשיבים ומזמזמים'), h('div', { className: 'yt' }, box), canvas('mouth', 'small'), hum, ear, b); leave(() => { live = false; try { P?.destroy(); } catch (e) {} });
+    screen(h('h1', {}, 'מקשיבים ומזמזמים'), h('div', { className: 'yt' }, box), canvas('mouth', 'diva'), hum, ear, b); leave(() => { live = false; try { P?.destroy(); } catch (e) {} });
     const upd = () => { const n = 5 - heard, ready = heard > 0 && !run; hum.hidden = !ready; ear.hidden = !ready || !P; b.hidden = ready && !n; b.className = ready ? '' : 'go'; b.disabled = (!P && !ours) || !n || run; b.textContent = !P && !ours ? 'טוען את הקטע...' : run ? 'מקשיבים...' : heard ? 'לשמוע שוב' : 'לשמוע את הקטע'; }; const c = $('#mouth'); upd();
-    draw = () => { const t = run && P ? P.getCurrentTime() : 0; mouths(c, [!run ? REST : P ? shape('la', T, t - S.at - mySync, 'melody') : singing([{ kind: 'la', syl: T, role: 'melody' }], mySync)[0]]); if (run && P && t >= S.to) { run = false; P.pauseVideo(); upd(); } };
+    /* שעון הסרטון: נצמד לדיווח של הנגן ברכות, ולא רץ לפניו כשהוא עוד נטען. השפתיים זזות רק כשהסרטון באמת זז */
+    let off = null, was = 0; const clock = () => { const w = performance.now() / 1000, v = P.getCurrentTime(); if (P.getPlayerState() !== 1 || v < S.from + .03) { off = null; return v; } const o = v - w, dt = Math.min(.1, w - was); was = w; off = off == null || Math.abs(o - off) > .2 ? o : off + (o - off) * (1 - Math.exp(-dt / .12)); return off + w; };
+    draw = () => { const t = !run ? null : P ? clock() - S.at : playing ? playing.at() - S.head : null; if (!run) off = null; diva(c, t == null ? null : t - mySync, fin == null ? null : performance.now() / 1000 - fin); if (run && P && t >= S.to - S.at) { run = false; P.pauseVideo(); fin = performance.now() / 1000; upd(); } };
     /* אין יוטיוב: אותו קטע בקול שלנו, באותו כפתור */
     const own = async () => { if (!live || ours) return; try { const x = await example(0); if (!live) return; P = null; run = false; ours = x; box.parentNode?.remove(); $('.yt')?.remove(); upd(); } catch (e) { if (live) oops('הקטע לא נטען. כדאי לבדוק את החיבור ולרענן.'); } };
     /* מכינים את הצליל הראשון כבר עכשיו, כדי שהלחיצה על הזמזום תגיב מיד */ example(0).catch(() => {});
-    ytApi().then(() => { if (!live) return; const p = new YT.Player(box, { host: 'https://www.youtube.com', videoId: S.yt, playerVars: { start: 69, controls: 0, playsinline: 1, rel: 0, disablekb: 1 }, events: { onReady: () => { if (!live) return; P = p; upd(); }, onError: own, onStateChange: e => { if (ours) return; if (e.data === 1 && !run) { if (heard >= 5) { p.pauseVideo(); return; } heard++; run = true; p.seekTo(S.from, true); upd(); } if (e.data === 2 || e.data === 0) { run = false; upd(); } } } }); }).catch(own);
-    b.onclick = () => { if (heard >= 5) return; ctx(); if (ours) { heard++; run = true; upd(); return play(ours, () => { run = false; if (live) upd(); }); } if (!P) return; P.seekTo(S.from, true); P.playVideo(); };
+    ytApi().then(() => { if (!live) return; const p = new YT.Player(box, { host: 'https://www.youtube.com', videoId: S.yt, playerVars: { start: 69, controls: 0, playsinline: 1, rel: 0, disablekb: 1 }, events: { onReady: () => { if (!live) return; P = p; upd(); }, onError: own, onStateChange: e => { if (ours) return; if (e.data === 1 && !run) { if (heard >= 5) { p.pauseVideo(); return; } heard++; run = true; fin = null; off = null; /* קפיצה נוספת רק אם התחילו ממקום אחר. קפיצה מיותרת מקדימה את השעון */ if (Math.abs(p.getCurrentTime() - S.from) > .4) p.seekTo(S.from, true); upd(); } if (e.data === 2 || e.data === 0) { run = false; upd(); } } } }); }).catch(own);
+    b.onclick = () => { if (heard >= 5) return; ctx(); if (ours) { heard++; run = true; fin = null; upd(); return play(ours, stop => { run = false; if (live) { if (!stop) fin = performance.now() / 1000; upd(); } }); } if (!P) return; P.seekTo(S.from, true); P.playVideo(); };
   }
   /* ---- הכנה ---- */
   /* קולות לדוגמה למי שאין לו מיקרופון. יש רק למנגינה ולהרמוניה */
@@ -306,5 +335,5 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
   purse(); Mix.load(); open().then(x => { if (!x) home(); });
-  window.__zz = { noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
+  window.__zz = { paul, diva, noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
 })();

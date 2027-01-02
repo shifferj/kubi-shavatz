@@ -150,8 +150,12 @@
   /* קרוב = ליטוש עדין. רחוק = ההברות האמיתיות של אותו אדם, מסודרות על המנגינה הנכונה. הלקוח לא יודע שיש בחירה */
   function near(r) { const D = r.dev, off = D.filter(v => v == null || Math.abs(v) > 1.5).length / D.length, seen = D.filter(v => v != null), tune = seen.reduce((s, v) => s + Math.min(3, Math.abs(v)), 0) / (seen.length || 1); return r.known && off <= .12 && tune <= .8; }
   function auto(x, zero, role, song, { key = null, free = false } = {}) {
-    const r = polish(x, zero, role, song, { key, free }); r.way = 'soft'; if (free || !pitched(role) || near(r)) return r;
-    const m = rebuilt(x, zero, role, song, key, r); return m || r;
+    const r = polish(x, zero, role, song, { key, free }); r.way = 'soft'; const m = free || !pitched(role) || near(r) ? r : rebuilt(x, zero, role, song, key, r) || r; if (pitched(role)) m.d = level(clear(m.d, x)); return m;
+  }
+  /* השיפוץ מעמעם קצת. מחזירים לקול את הבהירות שהייתה לו בהקלטה עצמה, ולא מעבר לזה */
+  function clear(d, x) {
+    const split = (v, f) => { const a = 1 - Math.exp(-2 * Math.PI * f / SR), o = new Float32Array(v.length); let p = 0, q = 0; for (let i = 0; i < v.length; i++) { p += (v[i] - p) * a; q += (p - q) * a; o[i] = q; } return o; }, pow = v => { let s = 1e-9; for (const q of v) s += q * q; return s; };
+    const top = v => { const l = split(v, 1100), h = v.map((q, i) => q - l[i]); return [l, h, Math.sqrt(pow(h) / pow(l))]; }, [l, h, r] = top(d), g = clamp(1.15 * top(x)[2] / r, 1, 2.2); return l.map((v, i) => v + g * h[i]);
   }
   /* ההברות שבאמת נשרו: איפה כל אחת מתחילה ונגמרת, ובאיזה גובה */
   function syllables(x, tr) {
@@ -165,11 +169,13 @@
     const Y = syllables(x, r.tr); if (Y.length < 4) return null; const line = r.line, H = song.head, V = r.known ? r.V : line.map(o => o.t), G = [], loud = med(Y.map(y => y.top)), tp = whole(r.tr.p);
     line.forEach((o, i) => { if (o.tie && G.length) { const g = G[G.length - 1]; g.notes.push([V[i] - g.t, o.m]); g.end = V[i] + o.d; } else G.push({ t: V[i], end: V[i] + o.d, notes: [[0, o.m]] }); });
     /* הסולם: איפה שההברות שלו כבר נמצאות, כדי להזיז כמה שפחות */
-    let K = r.key; if (key == null) { const me = med(Y.flatMap(y => Array(y.z - y.a).fill(y.m))), line0 = med(line.flatMap(o => Array(Math.ceil(o.d * 10)).fill(o.m))); K = Math.round(me - line0); }
+    let K = r.key; if (key == null) { const me = med(Y.flatMap(y => Array(y.z - y.a).fill(y.m))), line0 = med(line.flatMap(o => Array(Math.ceil(o.d * 10)).fill(o.m))); K = Math.round(me - line0);
+      /* הורדת קול מעבה ומחספסת אותו, והרמה קלה נשמעת טבעית. לכן בוחרים סולם שלא יורד מתחת לצליל הכי נמוך שהוא באמת שר */
+      const ys = Y.map(y => y.m), lo = Math.min(...ys), hi = Math.max(...ys), ws = line.map(o => o.m), cost = k => line.reduce((s, o) => s + Math.min(...ys.map(m => { const d = o.m + k - m; return d < 0 ? -1.8 * d : d; })), 0) / line.length + 1.2 * Math.max(0, lo - Math.min(...ws) - k) + .8 * Math.max(0, Math.max(...ws) + k - hi) + .1 * Math.abs(fold3(k)); let top = null; for (let k = K - 3; k <= K + 7; k++) if (Math.abs(fold3(k)) <= 3) { const c = cost(k); if (!top || c < top.c) top = { c, k }; } if (top) K = top.k; }
     const out = new Float32Array(Math.round(song.len * SR)), used = new Map(); let last = null;
     G.forEach((g, i) => {
       const end = Math.min(g.end + .03, i + 1 < G.length ? G[i + 1].t + .02 : 1e9), D = Math.max(.14, end - g.t), want = g.notes[0][1] + K, here = (g.t + zero + r.lag) * FPS; let best = null;
-      for (const y of Y) { const d = (y.z - y.a) / FPS, cost = .3 * Math.abs(y.m - want) + .9 * Math.abs(Math.log(Math.min(d, 1.2) / Math.min(D, 1.2))) + 3 * (1 - y.clear) + .8 * y.drift + .003 * Math.abs(y.a - here) + .5 * (used.get(y) || 0) + (y === last ? .6 : 0) + .6 * Math.max(0, loud / y.top - 1.6); if (!best || cost < best.cost) best = { y, cost }; }
+      for (const y of Y) { const d = (y.z - y.a) / FPS, cost = (want < y.m ? .5 : .3) * Math.abs(y.m - want) + .9 * Math.abs(Math.log(Math.min(d, 1.2) / Math.min(D, 1.2))) + 3 * (1 - y.clear) + .8 * y.drift + .003 * Math.abs(y.a - here) + .5 * (used.get(y) || 0) + (y === last ? .6 : 0) + .6 * Math.max(0, loud / y.top - 1.6); if (!best || cost < best.cost) best = { y, cost }; }
       const y = best.y; used.set(y, (used.get(y) || 0) + 1); last = y;
       /* חותכים קצת לפני ההברה, כדי שהעיצור ייכנס שלם */
       const pre = Math.min(.05, y.a / FPS), A = y.a / FPS - pre, Z = Math.min(r.tr.p.length, y.z + 6) / FPS, i0 = Math.round(A * SR), seg = x.slice(i0, Math.round(Z * SR)), f0 = Math.round(A * FPS), t2 = { ...r.tr, p: tp.slice(f0, Math.round(Z * FPS)) };
@@ -197,5 +203,5 @@
     const rush = r.U.reduce((s, u, i) => s + u - L[i].t, 0) / N; T.push([Math.abs(rush) * 8, rush < 0 ? 'בפעם הבאה: להתרווח, יש זמן לכל הברה.' : 'בפעם הבאה: לקפוץ יחד עם הנקודה האדומה.']); T.sort((x, y) => y[0] - x[0]);
     return { gain, before: a, after: b, tip: T[0][0] > .25 ? T[0][1] : 'בפעם הבאה: להוסיף עוד רגש, זה כבר שם.' };
   }
-  root.Engine = { SR, FPS, NEED, R8, pitch, half, track, PHRASE, LONG, sample, voice, build, settle, stranger, kindFor, keyFor, lineFor, pitched, fold, fold3, noteAt, align, polish, auto, rebuilt, syllables, near, trouble, review, measure, warp, level, med, hz, midi };
+  root.Engine = { SR, FPS, NEED, R8, pitch, half, track, PHRASE, LONG, sample, voice, build, settle, stranger, kindFor, keyFor, lineFor, pitched, fold, fold3, noteAt, align, polish, auto, clear, rebuilt, syllables, near, trouble, review, measure, warp, level, med, hz, midi };
 })(typeof window === 'undefined' ? globalThis : window);
