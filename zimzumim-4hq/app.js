@@ -7,7 +7,8 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sleep = ms => new Promise(f => setTimeout(f, ms));
   /* ---- מצב ---- */
   let card = mem.get('card', null), coins = mem.get('coins', 100), heard = 0, chain = [], chainKey = null, role = 'melody', kind = null, demo = false, take = null, solved = false, phones = false, extra = {}, mySync = mem.get('sync', 0);
-  const purse = () => { $('#purse').textContent = card ? coins + ' מטבעות' : ''; }, spend = n => { if (coins < n) return false; coins -= n; mem.set('coins', coins); purse(); return true; };
+  /* המטבעות מופיעים רק במקום שבו משתמשים בהם */
+  const purse = () => { const e = $('#coins'); if (e) e.textContent = coins; }, spend = n => { if (coins < n) return false; coins -= n; mem.set('coins', coins); purse(); return true; };
   /* ---- בניית מסך ---- */
   function h(tag, a = {}, ...kids) { const e = document.createElement(tag); for (const k in a) { if (k === 'on') e.onclick = a[k]; else if (k in e && k !== 'list') e[k] = a[k]; else e.setAttribute(k, a[k]); } e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
   let draw = null, bye = []; const leave = f => bye.push(f);
@@ -43,7 +44,17 @@
       async cut(a, b) { const n = parts.reduce((s, p) => s + p.length, 0), all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } const i = Math.max(0, Math.round((a - first) * c.sampleRate)), j = Math.min(n, Math.round((b - first) * c.sampleRate)), d = all.slice(i, Math.max(i + 1, j)), oc = new OfflineAudioContext(1, Math.max(1, Math.ceil(d.length / c.sampleRate * SR)), SR), s = oc.createBufferSource(), B = oc.createBuffer(1, d.length, c.sampleRate); B.copyToChannel(d, 0); s.buffer = B; s.connect(oc.destination); s.start(); return new Float32Array((await oc.startRendering()).getChannelData(0)); },
       stop() { try { w.disconnect(); if (w.port) w.port.onmessage = null; stop(); } catch (e) {} parts = []; if (!demoFile && ac === c) fresh(false); } };
   }
-  const micHelp = e => e.name === 'NotAllowedError' ? 'המיקרופון חסום. צריך לאשר אותו בהגדרות הדפדפן, או לנסות עם קול לדוגמה.' : 'לא נמצא מיקרופון. אפשר לנסות עם קול לדוגמה.';
+  /* הקול נלמד מההקלטות עצמן: הגובה האמצעי של כל הקלטה טובה. זה מספיק כדי להתאים גובה, בלי בדיקה */
+  let learned = mem.get('learned', []); const learn = raw => { const p = [...E.track(raw).p].filter(v => v != null); if (p.length < 150) return; learned = [...learned, +E.med(p).toFixed(1)].slice(-7); mem.set('learned', learned); };
+  const myVoice = () => { if (card) return card; const home = learned.length ? E.med(learned) : 50; return { home, low: home - 7, high: home + 9 }; };
+  const bestKind = () => card ? E.kindFor(card, S) : 'la';
+  /* אין מיקרופון: אף פעם לא מבוי סתום. צעדים פשוטים, ניסיון נוסף, או המשך עם קול לדוגמה */
+  function noMic(e, again, sample) {
+    const shut = e.name === 'NotAllowedError'; screen(h('h1', {}, shut ? 'המיקרופון חסום' : 'לא מצאנו מיקרופון'), canvas('mouth'),
+      h('ol', { className: 'steps' }, (shut ? ['ללחוץ על הסמל הקטן ליד כתובת האתר', 'לבחור הרשאות, ואז מיקרופון', 'לאשר, ולחזור לכאן'] : ['לבדוק שהמיקרופון מחובר', 'לסגור שיחה או אפליקציה שמשתמשת בו', 'לחזור לכאן']).map(t => h('li', {}, t))),
+      h('button', { className: 'go', on: again }, 'לנסות שוב'), sample && h('button', { on: sample }, 'להמשיך עם קול לדוגמה'), shut && h('p', { className: 's' }, 'פתחת מתוך וואטסאפ או אפליקציה אחרת? לפעמים צריך לפתוח את הקישור בדפדפן.'));
+    const c = $('#mouth'); draw = () => mouths(c, [REST]);
+  }
   /* ---- הפה ---- */
   const REST = { jaw: 0, press: .15, spread: .18, part: 0, round: 0, tip: 0 }, ease = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
   /* לפי טבלת ההברות בלבד: כל הברה נפתחת עד הסוף, ובין ההברות הפה נסגר */
@@ -120,15 +131,22 @@
   /* משפט קבוע אחד, שלוש פעמים. אף פעם לא קובעים לפי מדידה אחת */
   const SAY = { la: ['לה לה לה', 'בגובה שהכי נעים לך'], ta: ['טה טה טה', 'קליל, באותו גובה'], low: ['מממ ויורדים', 'לאט למטה, רק עד איפה שנעים'], high: ['מממ ועולים', 'לאט למעלה, רק עד איפה שנעים'] }, TIMES = ['פעם ראשונה', 'פעם שנייה', 'פעם שלישית'], GAP = 1;
   function home() {
-    screen(h('h1', {}, 'רוצה לדעת איזה קול יש לך, ומה הכי מתאים לך לשיר ואיך?'), canvas('mouth', 'big'),
-      h('button', { className: 'go', on: () => explain(false) }, 'בואו נבדוק'), h('p', { className: 's' }, 'חצי דקה. ההקלטה הזאת לא נשמרת ולא נשלחת.'), h('button', { className: 'no', on: () => explain(true) }, 'אין מיקרופון? לנסות עם קול לדוגמה'));
-    const c = $('#mouth'), hi = h('button', { className: 'no', on: () => talk('hello') }, 'ללחוץ, והפה יסביר'); c.after(hi); c.onclick = () => talk('hello'); draw = () => { const t = performance.now() / 1000 % 6; mouths(c, [shape(t < 3 ? 'la' : 'mm', [0, .6, 1.2, 1.8, 3.2], t, 'melody')]); };
+    const cap = h('p', { className: 'say talk', role: 'status' }, 'החבר שלך ינחש איזה שיר זה'), ex = h('button', {}, 'לשמוע דוגמה');
+    screen(h('h1', {}, 'מזמזמים שיר, ושולחים חידה לחבר'), canvas('mouth', 'big'), cap, h('button', { className: 'go', on: () => { role = 'melody'; song(); } }, 'יאללה, לזמזם'), ex, card && h('button', { className: 'no', on: () => showCard() }, 'הכרטיס שלי'));
+    const c = $('#mouth'), idle = () => { const t = performance.now() / 1000 % 6; mouths(c, [shape(t < 3 ? 'la' : 'mm', [0, .6, 1.2, 1.8, 3.2], t, 'melody')]); }; draw = idle; c.onclick = () => ex.click();
+    ex.onclick = async () => { if (playing) return hush(); ctx(); ex.disabled = true; try { const [a, b, syl] = await sampleAB(); ex.disabled = false; if (!ex.isConnected) return; ex.textContent = 'לעצור'; draw = () => mouths(c, singing([{ kind: 'la', syl, role: 'melody' }], mySync)); ab(a, b, w => { if (!w) { ex.textContent = 'לשמוע שוב את הדוגמה'; draw = idle; } cap.textContent = { before: 'ככה זימזמו...', after: 'וככה זה יצא!' }[w] || 'החבר שלך ינחש איזה שיר זה'; }); } catch (e) { ex.disabled = false; oops('הדוגמה לא נטענה. אפשר ללחוץ שוב.'); } };
   }
+  /* הדוגמה בפתיחה עוברת בדיוק אותו שיפוץ כמו הלקוח */
+  let abDone = null; async function sampleAB() {
+    if (abDone) return abDone; const raw = await get(SAMPLE.melody), x = E.auto(Voice.clean(raw), .6, 'melody', S, {}), d = new Float32Array(Math.round(S.len * SR)), from = Math.round((.6 + x.lag - S.head) * SR); for (let i = 0; i < d.length; i++) d[i] = raw[i + from] || 0;
+    const n = S.head + S.parts[0][1], a = await Mix.render([{ d: E.level(d), role: 'melody' }], S, { plain: true }), b = await Mix.render([{ d: x.d, role: 'melody' }], S, { key: x.k }); return abDone = [piece(a, 0, n), piece(b, 0, n), x.syl]; }
+  /* לפני ואז אחרי, ברצף. אומר כל פעם מה שומעים, ובסוף null */
+  const ab = (a, b, tell) => { tell('before'); play(a, stop => { if (stop) return tell(null); tell('after'); play(b, cut => tell(null, !cut)); }); };
   /* ההסבר נאמר לפני שהמיקרופון נפתח, כדי שלא יוקלט */
   async function explain(isDemo) { if (said.has('how')) return test(isDemo); let on = true; const cap = h('h1', { className: 'say talk', role: 'status' }, TALK.how); screen(canvas('mouth', 'big'), cap, h('button', { className: 'no', on: () => { on = false; hush(); test(isDemo); } }, 'הבנתי, להתחיל')); leave(() => { on = false; }); const c = $('#mouth'); draw = () => mouths(c, [REST]); await talk('how', cap); if (on) test(isDemo); }
-  const back = t => { card ? showCard() : home(); oops(t); };
+  const back = t => { take ? result() : card ? showCard() : home(); oops(t); };
   async function test(isDemo) {
-    demo = isDemo; let mic; ctx(); try { mic = await listen(demo ? 'sounds/demo-test.wav' : null); } catch (e) { return oops(micHelp(e)); }
+    demo = isDemo; let mic; ctx(); try { mic = await listen(demo ? 'sounds/demo-test.wav' : null); } catch (e) { return noMic(e, () => test(false), () => test(true)); }
     const nth = h('p', { className: 's', style: 'text-align:center' }), say = h('h1', { className: 'say', role: 'status' }, 'מוכנים?'), sub = h('p', { style: 'text-align:center' }, 'הטלפון במרחק כף יד מהפה'), i = h('i'); screen(canvas('mouth', 'big'), nth, say, sub, h('div', { className: 'bar' }, i)); let on = true; leave(() => { on = false; mic.stop(); });
     const c = ctx(), cv = $('#mouth'), marks = []; let a = 0; for (const [k, d] of E.PHRASE) { marks.push([k, a]); a += d; }
     /* משפט אחד שמתחיל ב־at. מחזיר את המדידה, או null אם לא נשמע טוב */
@@ -144,15 +162,15 @@
     if (!demo && !wasDemo && E.stranger(card, v)) return whose(v); keep(v, demo || wasDemo);
   }
   let wasDemo = mem.get('demo', false);
-  const keep = (v, clear) => { card = E.settle(clear ? null : card, v); wasDemo = demo; mem.set('card', card); mem.set('demo', demo); purse(); showCard(true); };
+  const keep = (v, clear) => { card = E.settle(clear ? null : card, v); wasDemo = demo; mem.set('card', card); mem.set('demo', demo); if (take) take.title = card.title; showCard(true); };
   const whose = v => screen(h('h1', {}, 'מי שר עכשיו?'), h('p', {}, 'הקול הזה נשמע אחרת מהכרטיס ששמור כאן.'), h('button', { className: 'go', on: () => keep(v, false) }, 'זה אני, כמו קודם'), h('button', { on: () => { mem.set('name', ''); keep(v, true); } }, 'מישהו אחר, כרטיס חדש'));
   const zone = m => m < 45 ? 'נמוך' : m < 54 ? 'אמצע' : m < 64 ? 'גבוה' : 'גבוה מאוד', reach = c => zone(c.low) === zone(c.high) ? 'באזור ה' + zone(c.low) : 'מ' + zone(c.low) + ' עד ' + zone(c.high), SURE = { high: 'בטוחים', mid: 'די בטוחים', between: 'בין שני סוגים' };
   const face = (c, name) => h('section', { className: 'card' }, h('small', {}, name || 'כרטיס הקול שלי'), h('h2', {}, c.title), h('dl', {}, [['הטווח הנוח שלך', reach(c)], ['הכי מתאים לך לשיר', ROLE[c.role]], ['ואיך', { la: 'לה לה לה', mm: 'מממ, בפה סגור', ta: 'טה טה טה' }[c.best]], c.sure && ['כמה אנחנו בטוחים', SURE[c.sure]]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
   function showCard(fresh) {
     const name = h('input', { type: 'text', maxLength: 14, placeholder: 'השם שלי', value: mem.get('name', ''), ariaLabel: 'השם שלי', oninput: () => mem.set('name', name.value.trim()) }), mood = fresh && card.mood ? 'היום הקול שלך קצת יותר ' + (card.mood === 'low' ? 'נמוך' : 'גבוה') + ' מהרגיל. זה טבעי, והכרטיס נשאר שלך.' : null;
-    screen(h('h1', {}, fresh ? 'זה הקול שלך' : 'הכרטיס שלי'), face(card, mem.get('name', '')), mood && h('p', { className: 'tip' }, mood), name, h('button', { className: 'go', on: next }, chain.length ? 'להמשיך לשרשרת' : 'לשיר הראשון'), h('p', { className: 's' }, 'הכותרת על הכרטיס נראית לכל מי שמקבל את הזמזום. היא הערכה, והיא מתעדכנת לאט, רק אחרי כמה בדיקות טובות.'), h('button', { className: 'no', on: home }, 'לבדוק שוב את הקול שלי'));
+    screen(h('h1', {}, fresh ? 'זה הקול שלך' : 'הכרטיס שלי'), face(card, mem.get('name', '')), mood && h('p', { className: 'tip' }, mood), name, h('button', { className: 'go', on: next }, take ? 'לחזור לחידה שלי' : chain.length ? 'להמשיך לשרשרת' : 'לזמזם חידה'), h('p', { className: 's' }, 'הכותרת על הכרטיס נראית לכל מי שמקבל את הזמזום. היא הערכה, והיא מתעדכנת לאט, רק אחרי כמה בדיקות טובות.'), h('button', { className: 'no', on: () => explain(false) }, 'לבדוק שוב את הקול שלי'));
   }
-  const next = () => chain.length ? received() : song();
+  const next = () => take ? result() : chain.length ? received() : song();
   /* ---- השיר ---- */
   let yt = null; const ytApi = () => yt ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = h('script', { src: 'https://www.youtube.com/iframe_api' }); s.onerror = () => { yt = null; no(Error('yt')); }; document.head.append(s); setTimeout(() => { if (!window.YT?.Player) { yt = null; no(Error('yt')); } }, 12000); });
   /* השיר מהנגן הרשמי, בתור ליווי. הנגן מדווח זמן רק כמה פעמים בשנייה, אז בין דיווח לדיווח סופרים לבד. הזמנים ביחס להברה הראשונה */
@@ -165,20 +183,25 @@
       stop() { try { p.pauseVideo(); } catch (e) {} }, end() { F.gone = true; try { p.destroy(); } catch (e) {} } };
   }));
   function song() {
-    role = role || 'melody'; const box = h('div'), b = h('button', { className: 'go', disabled: true }, 'טוען את הקטע...'), left = h('p', { className: 's', role: 'status' }), T = S.notes.filter(n => !n.tie).map(n => n.t); let P = null, live = true, run = false;
-    screen(h('h1', {}, S.title), h('div', { className: 'yt' }, box), canvas('mouth', 'small'), b, left, h('button', { on: prep }, 'מוכנים לזמזם'), h('button', { className: 'no', on: () => showCard() }, 'הכרטיס שלי')); leave(() => { live = false; try { P?.destroy(); } catch (e) {} });
-    const upd = () => { const n = 5 - heard; left.textContent = n ? 'נשארו ' + n + ' שמיעות' : 'זהו, חמש שמיעות. עכשיו מהזיכרון.'; b.disabled = !P || !n || run; b.textContent = run ? 'מקשיבים...' : heard ? 'לשמוע שוב' : 'לשמוע את הקטע'; }; const c = $('#mouth');
-    draw = () => { const t = run ? P.getCurrentTime() : 0; mouths(c, [run ? shape('la', T, t - S.at - mySync, 'melody') : REST]); if (run && t >= S.to) { run = false; P.pauseVideo(); upd(); } };
-    ytApi().then(() => { if (!live) return; const p = new YT.Player(box, { host: 'https://www.youtube.com', videoId: S.yt, playerVars: { start: 69, controls: 0, playsinline: 1, rel: 0, disablekb: 1 }, events: { onReady: () => { if (!live) return; P = p; upd(); }, onError: () => { left.textContent = 'הסרטון לא נטען. אפשר להמשיך עם הדוגמה במסך הבא.'; b.textContent = 'לא זמין'; }, onStateChange: e => { if (e.data === 1 && !run) { if (heard >= 5) { p.pauseVideo(); return; } heard++; run = true; p.seekTo(S.from, true); upd(); } if (e.data === 2 || e.data === 0) { run = false; upd(); } } } }); }).catch(() => { if (live) { left.textContent = 'אין חיבור ליוטיוב. אפשר להמשיך עם הדוגמה במסך הבא.'; b.textContent = 'לא זמין'; } });
-    b.onclick = () => { if (!P || heard >= 5) return; ctx(); P.seekTo(S.from, true); P.playVideo(); };
+    role = 'melody'; const box = h('div'), b = h('button', { className: 'go', disabled: true }, 'טוען את הקטע...'), left = h('p', { className: 's', role: 'status' }), T = S.notes.filter(n => !n.tie).map(n => n.t); let P = null, live = true, run = false, ours = null;
+    const hum = h('button', { className: 'go', on: () => { demo = false; record(); } }, 'עכשיו אני! לזמזם'), ck = h('input', { type: 'checkbox', checked: phones, onchange: () => { phones = ck.checked; } }), ear = h('label', { className: 'ck' }, ck, 'יש לי אוזניות, שהשיר ימשיך ברקע');
+    screen(h('h1', {}, 'מקשיבים, ומיד מזמזמים'), h('div', { className: 'yt' }, box), canvas('mouth', 'small'), hum, ear, b, left); leave(() => { live = false; try { P?.destroy(); } catch (e) {} });
+    const upd = () => { const n = 5 - heard, ready = heard > 0 && !run; hum.hidden = !ready; ear.hidden = !ready || !P; left.textContent = ready && n < 3 ? n ? 'נשארו ' + n + ' שמיעות' : 'זהו, חמש שמיעות. עכשיו מהזיכרון.' : ''; b.className = ready ? '' : 'go'; b.disabled = (!P && !ours) || !n || run; b.textContent = !P && !ours ? 'טוען את הקטע...' : run ? 'מקשיבים...' : heard ? 'לשמוע שוב' : 'לשמוע את הקטע'; }; const c = $('#mouth'); upd();
+    draw = () => { const t = run && P ? P.getCurrentTime() : 0; mouths(c, [!run ? REST : P ? shape('la', T, t - S.at - mySync, 'melody') : singing([{ kind: 'la', syl: T, role: 'melody' }], mySync)[0]]); if (run && P && t >= S.to) { run = false; P.pauseVideo(); upd(); } };
+    /* אין יוטיוב: אותו קטע בקול שלנו, באותו כפתור */
+    const own = async () => { if (!live || ours) return; try { const x = await example(0); if (!live) return; P = null; run = false; ours = x; box.parentNode?.remove(); $('.yt')?.remove(); upd(); } catch (e) { if (live) oops('הקטע לא נטען. כדאי לבדוק את החיבור ולרענן.'); } };
+    /* מכינים את הצליל הראשון כבר עכשיו, כדי שהלחיצה על הזמזום תגיב מיד */ example(0).catch(() => {});
+    ytApi().then(() => { if (!live) return; const p = new YT.Player(box, { host: 'https://www.youtube.com', videoId: S.yt, playerVars: { start: 69, controls: 0, playsinline: 1, rel: 0, disablekb: 1 }, events: { onReady: () => { if (!live) return; P = p; upd(); }, onError: own, onStateChange: e => { if (ours) return; if (e.data === 1 && !run) { if (heard >= 5) { p.pauseVideo(); return; } heard++; run = true; p.seekTo(S.from, true); upd(); } if (e.data === 2 || e.data === 0) { run = false; upd(); } } } }); }).catch(own);
+    b.onclick = () => { if (heard >= 5) return; ctx(); if (ours) { heard++; run = true; upd(); return play(ours, () => { run = false; if (live) upd(); }); } if (!P) return; P.seekTo(S.from, true); P.playVideo(); };
   }
   /* ---- הכנה ---- */
   /* קולות לדוגמה למי שאין לו מיקרופון. יש רק למנגינה ולהרמוניה */
   const SAMPLE = { melody: 'sounds/demo-rough.wav', free: 'sounds/demo-rough.wav', harmony: 'sounds/demo-harmony.wav' };
-  const myKey = () => E.keyFor(card, E.lineFor(role, S), chainKey);
+  /* המנגינה נשארת בגובה של הקטע ששמעו עכשיו */
+  const myKey = () => role === 'melody' && chainKey == null ? { all: 0, k: 0 } : E.keyFor(myVoice(), E.lineFor(role, S), chainKey);
   function prep() {
     if (!SAMPLE[role]) demo = false;
-    const best = E.kindFor(card, S); kind = role === 'bass' ? 'mm' : kind && KIND[kind] ? kind : best; const K = myKey(), L = E.lineFor(role, S), syl = L.filter(n => !n.tie).map(n => n.t), ex = h('button', {}, 'לשמוע דוגמה טובה'), only = role === 'beatbox' || role === 'spice' || role === 'free';
+    const best = bestKind(); kind = role === 'bass' ? 'mm' : kind && KIND[kind] ? kind : best; const K = myKey(), L = E.lineFor(role, S), syl = L.filter(n => !n.tie).map(n => n.t), ex = h('button', {}, 'לשמוע דוגמה טובה'), only = role === 'beatbox' || role === 'spice' || role === 'free';
     const pick = h('div', { className: 'row', role: 'group', ariaLabel: 'סוג זמזום' }, Object.keys(KIND).map(k => h('button', { ariaPressed: String(k === kind), on: () => { kind = k; [...pick.children].forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(KIND)[i] === k)); } }, KIND[k])));
     const ck = h('input', { type: 'checkbox', checked: phones, onchange: () => { phones = ck.checked; } });
     screen(h('h1', {}, role === 'melody' ? 'מומלץ לך: ' + KIND[kind] : 'התפקיד שלך: ' + ROLE[role]), canvas('mouth'), h('p', {}, role === 'melody' ? 'בחרנו צליל וגובה שמתאימים לשיר ולקול שלך.' : HOW[role]), only ? null : pick, role === 'melody' || role === 'free' ? ex : h('button', { on: async e => { const b = e.currentTarget; if (playing) return hush(); play(await mixed(chain), () => { b.textContent = 'לשמוע את השרשרת'; }); b.textContent = 'לעצור'; } }, 'לשמוע את השרשרת'),
@@ -189,11 +212,11 @@
   /* ---- הקלטה ---- */
   const COL = { on: '#1f8a5b' };
   async function record() {
-    let mic, cue, bg; ctx(); hush(); const tuned = E.pitched(role) && role !== 'free', line = E.lineFor(role, S), K = role === 'free' ? E.keyFor(card, line, chainKey) : myKey();
-    try { [cue, bg] = await Promise.all([tuned && role === 'melody' ? example(K.k) : null, phones && chain.length ? mixed(chain) : null]); mic = await listen(demo ? SAMPLE[role] : null); } catch (e) { return oops(e.message === 'mic' || e.name?.startsWith('Not') ? micHelp(e) : 'משהו לא נטען. אפשר ללחוץ שוב.'); }
-    const say = h('h1', { className: 'say', role: 'status' }, 'להקשיב לצליל הראשון'); screen(canvas('mouth'), say, canvas('line'), h('button', { className: 'no', on: prep }, 'לעצור ולחזור')); let on = true, F = null; leave(() => { on = false; mic.stop(); F?.end(); });
+    let mic, cue, bg; ctx(); hush(); if (!KIND[kind]) kind = role === 'bass' ? 'mm' : bestKind(); const stepBack = role === 'melody' ? song : prep; const tuned = E.pitched(role) && role !== 'free', line = E.lineFor(role, S), K = role === 'free' ? E.keyFor(myVoice(), line, chainKey) : myKey(), flat = line.map(n => ({ ...n, m: 60 }));
+    try { [cue, bg] = await Promise.all([tuned && role === 'melody' ? example(K.k) : null, phones && chain.length ? mixed(chain) : null]); mic = await listen(demo ? SAMPLE[role] : null); } catch (e) { return e.message === 'mic' || e.name?.startsWith('Not') ? noMic(e, () => { demo = false; record(); }, SAMPLE[role] && (() => { demo = true; record(); })) : oops('משהו לא נטען. אפשר ללחוץ שוב.'); }
+    const say = h('h1', { className: 'say', role: 'status' }, 'להקשיב לצליל הראשון'); screen(canvas('mouth', 'big'), say, canvas('line', 'one'), tuned && h('p', { className: 's', style: 'text-align:center' }, KIND[kind] + ' בכל פעם שהכדור נוחת'), h('button', { className: 'no', on: stepBack }, 'לעצור ולחזור')); let on = true, F = null; leave(() => { on = false; mic.stop(); F?.end(); });
     /* עם אוזניות שומעים את השיר עצמו, והספירה נצמדת אליו. בלי אוזניות הוא היה נכנס למיקרופון */
-    const c = ctx(), BEAT = S.beat; let at = null; if (phones && !chain.length && role === 'melody') { const box = h('div'), frame = h('div', { className: 'yt low' }, box); $('#line').after(frame); say.textContent = 'השיר מתחיל...'; draw = () => { paint($('#line'), line, -2, [], true, null); mouths($('#mouth'), [REST]); }; try { F = await film(box); } catch (e) {} if (!on) return F?.end(); main.classList.add('tight'); leave(() => main.classList.remove('tight')); if (F && await F.run(-4 * BEAT - 1, () => { say.textContent = 'ללחוץ על הסרטון'; })) { await sleep(500); const v = F.now(); if (v != null) at = c.currentTime - v; } if (!on) return; if (at == null) { F?.end(); F = null; frame.remove(); main.classList.remove('tight'); } else cue = null; }
+    const c = ctx(), BEAT = S.beat; let at = null; if (phones && !chain.length && role === 'melody') { const box = h('div'), frame = h('div', { className: 'yt low' }, box); $('#line').after(frame); say.textContent = 'השיר מתחיל...'; draw = () => { paint($('#line'), flat, -2, [], true, null); mouths($('#mouth'), [REST]); }; try { F = await film(box); } catch (e) {} if (!on) return F?.end(); main.classList.add('tight'); leave(() => main.classList.remove('tight')); if (F && await F.run(-4 * BEAT - 1, () => { say.textContent = 'ללחוץ על הסרטון'; })) { await sleep(500); const v = F.now(); if (v != null) at = c.currentTime - v; } if (!on) return; if (at == null) { F?.end(); F = null; frame.remove(); main.classList.remove('tight'); } else cue = null; }
     const t0 = at ?? c.currentTime + (cue ? 1.5 : .4) + 4 * BEAT; if (cue) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = cue; s.connect(g); g.connect(c.destination); g.gain.setValueAtTime(1, c.currentTime + 1.05); g.gain.linearRampToValueAtTime(0, c.currentTime + 1.25); s.start(c.currentTime + .1, S.head, 1.25); leave(() => { try { s.stop(); } catch (e) {} }); }
     if (bg) play(bg, null, t0 - S.head); mic.start?.(t0 - .6 - (demo ? 0 : 0)); const cm = $('#mouth'), cl = $('#line'), trail = [], lead = line.filter(n => !n.tie).map(n => n.t), stop = S.len - S.head - .1; let adj = 0; let word = '', since = 0, show = null;
     const put = (t, cls = '') => { if (t === word) return; word = t; say.textContent = t; say.className = 'say ' + cls; };
@@ -202,12 +225,12 @@
       if (tuned && n.m != null && t > -.3) { const aim = o || line.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), raw = E.fold(n.m - aim.m - K.all), d = E.fold(raw - adj); st = Math.abs(d) < .8 ? 'on' : d < 0 ? 'low' : 'high'; trail.push([t, aim.m + d, st, raw]);
         /* מי שבחר סולם אחר והחזיק בו: הקו עובר אליו, ולא להפך. בשרשרת הסולם כבר קבוע */
         const w = trail.slice(-90).map(q => q[3]); if (chainKey == null && w.length === 90) { const m = E.med(w), off = w.filter(v => Math.abs(v - m) < .9).length; if (off > 60 && Math.abs(m - adj) > .8) adj += (m - adj) * .08; } }
-      paint(cl, line, t, trail, tuned, st);
+      paint(cl, flat, t, trail, tuned, st);
       if (t < -4 * BEAT) return; if (t < 0) return put(String(Math.max(1, Math.ceil(-t / BEAT))) === '4' ? 'לנשום' : String(Math.ceil(-t / BEAT))); if (t > stop - 1.2) return put('סיום');
       if (S.breath.some(([a, b]) => t > a && t < b) && role !== 'spice') return put('לנשום'); if (!tuned) { const a = line.findLast(q => t >= q.t - .1 && t < q.t + .6); return put(a?.hit || (role === 'free' ? 'לשיר' : 'עכשיו'), 'on'); }
-      if (st !== show) { if (!since) since = t; if (t - since > .14) { show = st; since = 0; } } else since = 0; put(show === 'on' ? 'יופי, ככה' : 'לשיר עם הפה', show === 'on' ? 'on' : '');
+      if (st !== show) { if (!since) since = t; if (t - since > .14) { show = st; since = 0; } } else since = 0; put(show === 'on' ? 'יופי, ככה' : 'לזמזם עם הפה', show === 'on' ? 'on' : '');
     };
-    while (on && c.currentTime < t0 + stop + .15) await sleep(60); if (!on) return; draw = null; F?.stop(); put('רגע, מלטשים...'); await sleep(40); const a = t0 - 1, raw = await mic.cut(a, t0 + stop); if (!on) return; finish(raw, 1);
+    while (on && c.currentTime < t0 + stop + .15) await sleep(60); if (!on) return; draw = null; F?.stop(); put('רגע, משפצים...'); await sleep(40); const a = t0 - 1, raw = await mic.cut(a, t0 + stop); if (!on) return; finish(raw, 1);
   }
   /* נקודה אחת לכל הברה, מימין לשמאל. גבוהה = צליל גבוה, ארוכה = מחזיקים. הכדור קופץ מנקודה לנקודה, וכשהוא נוחת שרים.
      מי ששר קרוב צובע את הנקודה בירוק. מי שלא, הנקודה פשוט נשארת כהה */
@@ -227,56 +250,61 @@
   }
   /* ---- אחרי ההקלטה ---- */
   async function finish(raw, zero) {
-    const clean = Voice.clean(raw); const bad = E.trouble(raw, role); if (bad) { prep(); return oops({ quiet: 'כמעט לא שמענו. עוד פעם, קצת יותר קרוב לטלפון?', loud: 'היה חזק מדי לטלפון. עוד פעם, קצת יותר רחוק?', noisy: 'יש רעש מסביב. עוד פעם, במקום שקט יותר?' }[bad]); }
+    const clean = Voice.clean(raw); const bad = E.trouble(raw, role); if (bad) { role === 'melody' ? song() : prep(); return oops({ quiet: 'כמעט לא שמענו. עוד פעם, קצת יותר קרוב לטלפון?', loud: 'היה חזק מדי לטלפון. עוד פעם, קצת יותר רחוק?', noisy: 'יש רעש מסביב. עוד פעם, במקום שקט יותר?' }[bad]); }
+    if (!demo) learn(clean);
     /* המערכת בוחרת בשקט בין ליטוש עדין לסידור ההברות על המנגינה. הלקוח לא רואה ולא יודע */
     let r = E.auto(clean, zero, role, S, { key: chainKey, free: role === 'free' }), same = false;
     /* התכוונו להרמוניה ויצאה המנגינה: לא נלחמים, זה הופך להכפלה שלה */
     if (role === 'harmony') { const m = E.polish(clean, zero, 'melody', S, { key: chainKey }); if (m.known && m.hit > r.hit) { r = E.auto(clean, zero, 'melody', S, { key: chainKey }); same = true; } }
     const v = E.review(r, S, same ? 'melody' : role), from = Math.round((zero + r.lag - S.head) * SR), before = new Float32Array(Math.round(S.len * SR)); for (let i = 0; i < before.length; i++) before[i] = raw[i + from] || 0;
-    if (same) v.tip = 'הכפלת את המנגינה, וזה נשמע עשיר.'; if (r.way === 'rebuilt') v.tip = 'בפעם הבאה: לשמוע את הדוגמה פעם אחת, ואז ללכת עם ההרגשה.'; take = { way: r.way, d: r.d, role, kind, syl: r.syl, key: chainKey ?? r.k, known: r.known, hit: r.hit, review: v, before: E.level(before), name: mem.get('name', '') || 'אני', title: card.title }; extra = {}; result();
+    if (same) v.tip = 'הכפלת את המנגינה, וזה נשמע עשיר.'; if (r.way === 'rebuilt') v.tip = 'בפעם הבאה: לשמוע את הדוגמה פעם אחת, ואז ללכת עם ההרגשה.'; take = { way: r.way, d: r.d, role, kind, syl: r.syl, key: chainKey ?? r.k, known: r.known, hit: r.hit, review: v, before: E.level(before), name: mem.get('name', ''), title: card?.title || '', demo }; extra = {}; result();
   }
   const opts = () => ({ key: take ? take.key : chainKey || 0, band: role !== 'beatbox' || chain.length > 0, ...extra });
   const mixed = (L, o) => Mix.render(L, S, { key: chainKey || 0, band: true, ...o });
   const FIX = [['body', 'יותר גוף'], ['big', 'חדר גדול'], ['double', 'קול כפול']];
   function result() {
-    const t = take, v = t.review, A = [...chain, t], good = t.known, last = mem.get('tune', null); let mode = null; const bs = {};
+    const t = take, v = t.review, A = [...chain, t], good = t.known, last = mem.get('tune', null); let mode = null; const bs = {}; extra = t.extra || extra; t.extra = extra;
     const btn = (k, label, make) => bs[k] = h('button', { ariaPressed: 'false', on: async () => { const same = mode === k; hush(); if (same) return; ctx(); const b = await make(); if (!bs[k].isConnected) return; mode = k; bs[k].setAttribute('aria-pressed', 'true'); play(b, () => { bs[k].setAttribute('aria-pressed', 'false'); if (mode === k) mode = null; }); } }, label);
-    /* לפני ואחרי ברצף: השורה הראשונה כמו שהוקלטה, ואז התוצאה */
-    const both = h('button', { className: 'go', on: async () => { if (playing) return hush(); ctx(); both.disabled = true; await talk('done', null, { once: true }); if (!both.isConnected) return; const [a, b] = [await Mix.render([{ d: t.before, role }], S, { plain: true }), await mixed(A, opts())], n = Math.round((S.head + S.parts[0][1]) * a.sampleRate), cut = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: a.sampleRate }); for (const c of [0, 1]) { const d = a.getChannelData(c).slice(0, n), f = a.sampleRate * .15; for (let i = 0; i < f; i++) d[n - 1 - i] *= i / f; cut.copyToChannel(d, c); } both.disabled = false; if (!both.isConnected) return; mode = 'before'; both.textContent = 'לפני...'; const end = () => { both.textContent = 'לשמוע לפני ואחרי'; mode = null; }; play(cut, stop => { if (stop) return end(); mode = 'after'; both.textContent = 'ועכשיו אחרי!'; play(b, end); }); } }, 'לשמוע לפני ואחרי');
-    const fixes = h('div', { className: 'row' }, FIX.map(([k, label]) => { const b = h('button', { ariaPressed: String(!!extra[k]), on: () => { if (extra[k] === undefined) { if (!spend(5)) return oops('אין מספיק מטבעות.'); } extra[k] = !extra[k]; b.setAttribute('aria-pressed', String(extra[k])); hush(); bs.after.click(); } }, label); return b; }));
-    screen(h('h1', {}, t.way === 'soft' && good && v.gain >= 25 ? 'השתפר ב־' + v.gain + ' אחוז' : 'הזמזום שלך מוכן'), canvas('mouth', 'big'), both, h('div', { className: 'row' }, btn('before', 'לפני', () => Mix.render([{ d: t.before, role }], S, { plain: true })), btn('after', 'אחרי', () => mixed(A, opts()))), sync(),
-      h('p', { className: 'tip' }, v.tip, t.way === 'soft' && good && last != null && E.pitched(role) && v.before.tune < last - .05 ? h('b', {}, ' וזה כבר יותר טוב מהפעם הקודמת!') : null),
-      h('button', { on: () => { chain.push({ ...t, extra: { ...extra } }); chainKey = t.key; take = null; share(); } }, chain.length ? 'להוסיף לשרשרת' : 'זה טוב, לשלוח הלאה'), h('p', { className: 's' }, 'לשפר עוד ביד, חמישה מטבעות לכל שיפור:'), fixes, h('button', { className: 'no', on: () => { take = null; prep(); } }, 'להקליט שוב, בחינם'));
+    /* הרגע המרגש קודם: לשמוע את עצמך לפני ואחרי. אחר כך שולחים, ורק אז מציעים עוד */
+    const both = h('button', { className: 'go', on: async () => { if (playing) return hush(); ctx(); both.disabled = true; await talk('done', null, { once: true }); if (!both.isConnected) return; const a = await Mix.render([{ d: t.before, role }], S, { plain: true }), b = await mixed(A, opts()); both.disabled = false; if (!both.isConnected) return;
+      ab(piece(a, 0, S.head + S.parts[0][1]), b, (w, end) => { mode = w; both.textContent = { before: 'לפני...', after: 'ועכשיו אחרי!' }[w] || 'לשמוע שוב'; if (!w && end) { t.heard = true; seen(); } }); } }, 'לשמוע את עצמי');
+    const send = h('button', { on: () => { own = { ...t, extra: { ...extra } }; chain.push(own); chainKey = t.key; take = null; share(); } }, chain.length ? 'להוסיף לשרשרת' : 'לשלוח את החידה');
+    const offer = h('section', { className: 'tip ask' }, h('p', {}, 'תוך כדי שימוש אנחנו לומדים את הקול שלך. רוצה בדיקת קול קצרה וכרטיס? לא חובה.'), h('div', { className: 'row' }, h('button', { on: () => { hush(); explain(t.demo); } }, 'כן, לבדוק'), h('button', { on: () => { t.skip = true; seen(); } }, 'לא עכשיו')));
+    const seen = () => { both.className = t.heard ? '' : 'go'; send.className = t.heard ? 'go' : ''; offer.hidden = !t.heard || !!card || !!t.skip; };
+    const fixes = h('div', { className: 'row' }, FIX.map(([k, label]) => { const b = h('button', { ariaPressed: String(!!extra[k]), on: () => { if (extra[k] === undefined) { if (!spend(5)) return oops('אין מספיק מטבעות. מרוויחים עוד כשמנחשים חידה של חבר.'); } extra[k] = !extra[k]; b.setAttribute('aria-pressed', String(extra[k])); hush(); mode = null; bs.after.click(); } }, label); return b; }));
+    const more = h('details', {}, h('summary', {}, 'לשפר עוד'), h('div', { className: 'row' }, btn('before', 'לפני', () => Mix.render([{ d: t.before, role }], S, { plain: true })), btn('after', 'אחרי', () => mixed(A, opts()))), h('p', { className: 's' }, 'יש לך ', h('b', { id: 'coins' }, String(coins)), ' מטבעות. כל תוספת עולה חמישה, וכל חידה של חבר שמנחשים נותנת עשרה.'), fixes, h('p', { className: 's' }, v.tip, t.way === 'soft' && good && last != null && E.pitched(role) && v.before.tune < last - .05 ? h('b', {}, ' וזה כבר יותר טוב מהפעם הקודמת!') : null), role === 'melody' && h('button', { on: () => { take = null; lesson(); } }, 'להתאמן עם הפה, ולהקליט שוב'), sync());
+    screen(h('h1', {}, t.way === 'soft' && good && v.gain >= 25 ? 'השתפר ב־' + v.gain + ' אחוז' : 'החידה שלך מוכנה'), canvas('mouth', 'big'), t.demo && h('p', { className: 's' }, 'זה הקול לדוגמה, לא הקול שלך.'), both, send, offer, h('button', { className: 'no', on: () => { take = null; role === 'melody' ? record() : prep(); } }, 'לזמזם שוב, בחינם'), more); seen();
     if (t.way === 'soft' && good && E.pitched(role)) mem.set('tune', v.before.tune); const c = $('#mouth'); draw = () => mouths(c, singing(mode === 'before' ? [t] : A, mySync)); both.focus({ preventScroll: true });
   }
   /* ---- השרשרת ---- */
-  const who = L => h('ul', { className: 'who' }, L.map(l => h('li', {}, `${l.name}, ${l.title}: ${ROLE[l.role]}`)));
+  const who = L => h('ul', { className: 'who' }, L.map(l => h('li', {}, `${l.name || 'אני'}${l.title ? ', ' + l.title : ''}: ${ROLE[l.role]}`)));
   const down = d => { const r = SR / 12000, o = new Float32Array(Math.floor(d.length / r)); for (let i = 0; i < o.length; i++) { const p = i * r, j = Math.floor(p), f = p - j; o[i] = .25 * (d[j - 1] || 0) + .5 * ((d[j] || 0) * (1 - f) + (d[j + 1] || 0) * f) + .25 * (d[j + 1] || 0); } return o; }, upTo = d => { const o = new Float32Array(Math.floor(d.length * SR / 12000)); for (let i = 0; i < o.length; i++) { const p = i * 12000 / SR, j = Math.floor(p), f = p - j; o[i] = (d[j] || 0) * (1 - f) + (d[j + 1] || 0) * f; } return o; };
   const enc = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
   const fxOf = L => L.reduce((a, l) => ({ ...a, ...Object.fromEntries(Object.entries(l.extra || {}).filter(x => x[1])) }), {});
-  async function link() { for (const l of chain) if (!l.id) l.id = await Voice.save(E.level(down(l.d), .2)); const q = chain.map(l => ({ i: l.id, n: l.name, t: l.title, r: l.role, s: l.kind, u: l.syl.map(v => Math.round(v * 100)), x: FIX.map(([k]) => l.extra?.[k] ? 1 : 0).join('') })); return location.href.split('#')[0] + '#z=' + enc({ v: 1, k: chainKey, L: q }); }
+  async function link() { for (const l of chain) if (!l.id) l.id = await Voice.save(E.level(down(l.d), .2)); const q = chain.map(l => ({ i: l.id, n: l.name || 'חבר', t: l.title, r: l.role, s: l.kind, u: l.syl.map(v => Math.round(v * 100)), x: FIX.map(([k]) => l.extra?.[k] ? 1 : 0).join('') })); return location.href.split('#')[0] + '#z=' + enc({ v: 1, k: chainKey, L: q }); }
+  let own = null;
   function share() {
-    const n = chain.length, p = h('button', {}, 'לשמוע את השרשרת'), b = h('button', { className: 'go' }, 'לשלוח לחבר'); screen(h('h1', {}, n > 1 ? 'השרשרת גדלה' : 'החידה מוכנה'), canvas('mouth', 'big'), who(chain), p, b, h('p', { className: 's' }, 'רק בשליחה ההקלטה נשמרת, לשלושים יום, כדי שהחבר יוכל לשמוע. שם השיר לא מופיע בקישור.'), h('button', { on: pass }, 'להעביר את הטלפון לחבר שלידי'));
-    p.onclick = async () => { if (playing) return hush(); ctx(); const q = await mixed(chain, fxOf(chain)); p.textContent = 'לעצור'; play(q, () => { p.textContent = 'לשמוע את השרשרת'; }); }; const c = $('#mouth'); draw = () => mouths(c, singing(chain, mySync)); let url = null;
+    const mine = own && chain[chain.length - 1] === own, name = h('input', { type: 'text', maxLength: 14, placeholder: 'השם שלי, שהחבר ידע ממי', value: mem.get('name', ''), ariaLabel: 'השם שלי', oninput: () => { own.name = name.value.trim(); mem.set('name', own.name); url = null; list.replaceWith(list = who(chain)); } }); let list = who(chain);
+    const n = chain.length, HEAR = n > 1 ? 'לשמוע את השרשרת' : 'לשמוע את החידה', p = h('button', {}, HEAR), b = h('button', { className: 'go' }, 'לשלוח לחבר'); screen(h('h1', {}, n > 1 ? 'השרשרת גדלה' : 'החידה מוכנה'), canvas('mouth', 'big'), list, mine && name, b, p, h('p', { className: 's' }, 'רק בשליחה ההקלטה נשמרת, לשלושים יום, כדי שהחבר יוכל לשמוע. שם השיר לא מופיע בקישור.'), h('button', { on: pass }, 'להעביר את הטלפון לחבר שלידי'));
+    p.onclick = async () => { if (playing) return hush(); ctx(); const q = await mixed(chain, fxOf(chain)); p.textContent = 'לעצור'; play(q, () => { p.textContent = HEAR; }); }; const c = $('#mouth'); draw = () => mouths(c, singing(chain, mySync)); let url = null;
     b.onclick = async () => { $('.err')?.remove(); b.disabled = true; try { if (!url) { b.textContent = 'שומרים...'; url = await link(); } const text = 'קיבלת חידה מזומזמת! איזה שיר זה?'; if (navigator.share) { try { await navigator.share({ text, url }); b.textContent = 'לשלוח שוב'; } catch (e) { b.textContent = 'לשלוח עכשיו'; } } else { await navigator.clipboard.writeText(text + '\n' + url); b.textContent = 'הקישור הועתק'; } } catch (e) { b.textContent = 'לשלוח לחבר'; oops('השליחה לא הצליחה. ההקלטה עדיין כאן, אפשר ללחוץ שוב.'); } b.disabled = false; };
   }
-  function pass() { solved = false; card = null; mem.set('card', null); mem.set('name', ''); purse(); received(); }
+  function pass() { solved = false; own = null; card = null; learned = []; mem.set('learned', []); mem.set('card', null); mem.set('name', ''); purse(); received(); }
   /* ---- מי שקיבל ---- */
   const free = () => { const used = chain.map(l => l.role), order = (card?.roles || ['harmony', 'bass', 'beatbox', 'spice']).filter(r => !used.includes(r)); return order[0] || 'harmony'; };
   function received() {
-    const n = chain.length, last = chain[n - 1], p = h('button', { className: 'go' }, 'להשמיע'), box = h('div', { style: 'display:grid;gap:14px' }); screen(h('h1', {}, solved ? 'זה ' + S.title : 'קיבלת חידה מזומזמת מ' + last.name), canvas('mouth', 'big'), who(chain), p, sync(), box);
+    const n = chain.length, last = chain[n - 1], p = h('button', { className: 'go' }, 'להשמיע'), box = h('div', { style: 'display:grid;gap:14px' }); screen(h('h1', {}, solved ? 'זה ' + S.title : 'קיבלת חידה מזומזמת מ' + (last.name || 'חבר')), canvas('mouth', 'big'), who(chain), p, box);
     p.onclick = async () => { if (playing) return hush(); ctx(); p.disabled = true; const q = await mixed(chain, fxOf(chain)); p.disabled = false; p.textContent = 'לעצור'; play(q, () => { p.textContent = 'להשמיע שוב'; }); }; const c = $('#mouth'); draw = () => mouths(c, singing(chain, mySync));
     if (!solved) { const a = h('input', { type: 'text', placeholder: 'איזה שיר זה?', ariaLabel: 'איזה שיר זה?', autocomplete: 'off' }), m = h('p', { role: 'status' }), won = () => { solved = true; coins += 10; mem.set('coins', coins); purse(); received(); }, go = () => { if (!a.value.trim()) return; if (Answer.check(a.value, S)) won(); else m.textContent = 'עוד לא. להקשיב שוב ולנסות.'; }; a.onkeydown = e => { if (e.key === 'Enter') go(); }; box.append(a, h('button', { on: go }, 'לנחש'), m, h('button', { className: 'no', on: () => { solved = true; received(); } }, 'לגלות לי')); return; }
-    const go = r => { role = r; kind = null; if (!card) return home(); heard = 0; r === 'free' || r === 'melody' ? prep() : prep(); };
-    if (!card) { box.append(h('p', { className: 'tip' }, 'רוצה לדעת איזה קול יש לך, ואיך הכי מתאים לך להצטרף? זה לוקח חצי דקה.'), h('button', { className: 'go', on: home }, 'בואו נבדוק')); }
-    else if (n < 5) { const r = free(); box.append(h('p', { className: 'tip' }, h('b', {}, card.title + '? כדאי לך ' + ROLE[r] + '. '), HOW[r]), h('button', { className: 'go', on: () => go(r) }, 'לעבות עם ' + ROLE[r]), h('button', { on: () => go('free') }, 'לשיר חופשי על הזמזום')); } else box.append(h('p', { className: 'tip' }, 'השרשרת מלאה: חמישה קולות.'));
-    box.append(h('button', { on: share }, 'להעביר הלאה כמו שזה'), h('button', { className: 'no', on: () => { chain = []; chainKey = null; role = 'melody'; kind = null; solved = false; history.replaceState(null, '', location.pathname + location.search); card ? song() : home(); } }, 'להתחיל שרשרת חדשה'));
+    const go = r => { role = r; kind = null; demo = false; heard = 0; prep(); };
+    if (n < 5) { const r = free(); box.append(h('p', { className: 'tip' }, h('b', {}, (card ? card.title + '? כדאי לך ' : 'אפשר להוסיף ') + ROLE[r] + '. '), HOW[r]), h('button', { className: 'go', on: () => go(r) }, 'להוסיף את הקול שלי'), h('button', { on: () => go('free') }, 'לשיר חופשי על הזמזום')); } else box.append(h('p', { className: 'tip' }, 'השרשרת מלאה: חמישה קולות.'));
+    box.append(h('button', { on: share }, 'להעביר הלאה כמו שזה'), h('button', { className: 'no', on: () => { chain = []; chainKey = null; role = 'melody'; kind = null; solved = false; own = null; heard = 0; history.replaceState(null, '', location.pathname + location.search); song(); } }, 'להכין חידה משלי'));
   }
   async function open() {
     const m = /^#z=([\w-]+)$/.exec(location.hash); if (!m) return false; let q; try { q = dec(m[1]); if (q.v !== 1 || !Array.isArray(q.L) || !q.L.length || q.L.length > 5 || !q.L.every(l => /^[0-9a-f]{32}$/.test(l.i) && ROLE[l.r] && Array.isArray(l.u) && l.u.length < 40 && l.u.every(Number.isFinite))) throw 0; } catch (e) { home(); oops('הקישור לא שלם. כדאי לבקש אותו שוב.'); return true; }
     screen(h('h1', {}, 'החידה בדרך...')); try { const D = await Promise.all(q.L.map(l => Voice.load(l.i))); chain = q.L.map((l, i) => ({ id: l.i, name: String(l.n || 'חבר').slice(0, 14), title: String(l.t || '').slice(0, 24), role: l.r, kind: KIND[l.s] ? l.s : 'la', syl: l.u.map(v => v / 100), extra: Object.fromEntries(FIX.map(([k], j) => [k, String(l.x || '')[j] === '1'])), d: E.level(upTo(D[i])) })); chainKey = clamp(Math.round(+q.k || 0), -6, 6); solved = false; received(); } catch (e) { screen(h('h1', {}, 'החידה לא נטענה'), h('p', {}, 'ייתכן שעברו שלושים יום, או שאין חיבור.'), h('button', { className: 'go', on: open }, 'לנסות שוב')); } return true;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
-  purse(); Mix.load(); open().then(x => { if (!x) card ? showCard() : home(); });
-  window.__zz = { film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
+  purse(); Mix.load(); open().then(x => { if (!x) home(); });
+  window.__zz = { noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
 })();

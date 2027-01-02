@@ -21,3 +21,8 @@ input[type=text]{width:100%;border:0;border-radius:16px;padding:13px 16px;backgr
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 /* כשהשיר מתנגן, הפה, הנקודות והסרטון צריכים להיכנס יחד למסך אחד */
 .tight #mouth,.tight #mouth.big{height:min(54vw,26vh,240px)}.tight #line{height:170px}.tight .say{font-size:24px;min-height:0}.tight .say+p{display:none}
+
+/* בהקלטה: שורת נקודות אחת, בלי גבוה ונמוך */
+#line.one{height:112px}.tight #line.one{height:104px}
+.ask{display:grid;gap:12px}.ask button{background:var(--y)}.steps{margin:0;padding-inline-start:28px;display:grid;gap:10px;font-size:22px}.steps li::marker{font-weight:800}
+details{display:grid;gap:12px}details>*+*{margin-top:12px}summary{cursor:pointer;min-height:44px;padding:8px 0;text-align:center;text-decoration:underline;font-size:17px;list-style:none}summary::-webkit-details-marker{display:none}
