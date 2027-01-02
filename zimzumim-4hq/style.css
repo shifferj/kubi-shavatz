@@ -20,7 +20,7 @@ input[type=text]{width:100%;border:0;border-radius:16px;padding:13px 16px;backgr
 .err{background:#fff;border-inline-start:6px solid var(--r);border-radius:12px;padding:12px 14px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 /* כשהשיר מתנגן, הפה, הנקודות והסרטון צריכים להיכנס יחד למסך אחד */
-.tight #mouth,.tight #mouth.big{height:min(78vw,36vh,340px)}.tight #line{height:170px}.tight .say{font-size:24px;min-height:0}.tight .say+p{display:none}
+.tight #mouth,.tight #mouth.big{height:min(78vw,36vh,340px)}.tight #line{height:170px}.tight .say{font-size:34px;min-height:48px;margin:0}.tight .say+p{display:none}
 
 /* בהקלטה: שורת נקודות אחת, בלי גבוה ונמוך */
 #line.one{height:112px}.tight #line.one{height:104px}
@@ -28,3 +28,7 @@ input[type=text]{width:100%;border:0;border-radius:16px;padding:13px 16px;backgr
 details{display:grid;gap:12px}details>*+*{margin-top:12px}summary{cursor:pointer;min-height:44px;padding:8px 0;text-align:center;text-decoration:underline;font-size:17px;list-style:none}summary::-webkit-details-marker{display:none}
 /* השפתיים שרות עם הסרטון, צמודות לתחתית שלו */
 #mouth.diva{height:min(86vw,40vh,420px);margin-top:-14px}
+
+/* תורך: הכול מסביב מתבהר, כדי שרואים בלי לקרוא */
+body{transition:background .25s}body:has(.say.on){background:#fff3c9}
+.say.num,.tight .say.num{font-size:64px;line-height:1;min-height:64px}.tight .say{min-height:64px;display:grid;place-items:center}
