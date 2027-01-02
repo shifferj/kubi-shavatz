@@ -35,3 +35,6 @@ body{transition:background .25s}body:has(.say.on){background:#fff3c9}
 
 /* בחירת שיר */
 button.song{display:grid;gap:2px;padding:16px 18px;text-align:center}button.song b{font-size:26px;line-height:1.2}button.song small{font-size:17px}
+
+/* גיא: ציון לכל זמזום */
+.grade{display:grid;gap:10px;background:var(--c);border-radius:20px;padding:14px 16px}.grade>div{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;font-size:18px}.grade .bar{grid-column:1/-1}

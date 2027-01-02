@@ -354,7 +354,7 @@
     if (role === 'harmony') { const m = E.polish(clean, zero, 'melody', S, { key: chainKey }); if (m.known && m.hit > r.hit) { r = E.auto(clean, zero, 'melody', S, { key: chainKey }); same = true; } }
     const v = E.review(r, S, same ? 'melody' : role), from = Math.round((zero + r.lag - S.head) * SR), before = new Float32Array(Math.round(S.len * SR)); for (let i = 0; i < before.length; i++) before[i] = raw[i + from] || 0;
     const snd = alone ? swell(before.map((_, i) => clean[i + from] || 0), r, first?.snd?.th) : null;
-    if (same) v.tip = 'הכפלת את המנגינה, וזה נשמע עשיר.'; if (r.way === 'rebuilt') v.tip = 'בפעם הבאה: לשמוע את הדוגמה פעם אחת, ואז ללכת עם ההרגשה.'; take = { way: r.way, d: r.d, role, kind, syl: r.syl, key: chainKey ?? r.k, known: r.known, hit: r.hit, review: v, before: E.level(before), name: mem.get('name', ''), title: card?.title || '', demo };
+    if (same) v.tip = 'הכפלת את המנגינה, וזה נשמע עשיר.'; if (r.way === 'rebuilt') v.tip = 'בפעם הבאה: לשמוע את הדוגמה פעם אחת, ואז ללכת עם ההרגשה.'; take = { way: r.way, d: r.d, role, kind, syl: r.syl, key: chainKey ?? r.k, known: r.known, hit: r.hit, review: v, score: E.score(r), before: E.level(before), name: mem.get('name', ''), title: card?.title || '', demo };
     if (snd) { take.d = snd.d; take.syl = snd.syl; take.snd = snd; if (first) { take = join(first, take); first = null; }  } extra = {}; result();
   }
   const opts = () => ({ key: take ? take.key : chainKey || 0, band: role !== 'beatbox' || chain.length > 0, ...extra });
@@ -367,7 +367,10 @@
     const t = take, A = [...chain, t]; extra = t.extra || {}; t.extra = extra; let buf = null; const hear = h('button', {}, 'לשמוע שוב');
     const run = async () => { if (playing) return hush(); const c = ctx(); hear.disabled = true; buf ||= await mixed(A, opts()); if (!hear.isConnected) return; if (c.state !== 'running') await Promise.race([c.resume(), sleep(400)]); hear.disabled = false; if (!hear.isConnected) return; if (c.state !== 'running') { hear.textContent = 'לשמוע'; return; } hear.textContent = 'לעצור'; play(buf, () => { hear.textContent = 'לשמוע שוב'; }); };
     hear.onclick = run; const send = h('button', { className: 'go', on: () => { own = { ...t, extra: { ...extra } }; chain.push(own); chainKey = t.key; take = null; share(); } }, chain.length ? 'להוסיף לשרשרת' : 'לשלוח לחבר');
-    screen(h('h1', { style: 'text-align:center' }, 'וזה הזמזום שלך'), canvas('mouth', 'big'), t.demo && h('p', { className: 's', style: 'text-align:center' }, 'זה קול לדוגמה'), send, hear, h('button', { className: 'no', on: () => { first = t.snd && !t.demo ? t : null; take = null; role === 'melody' ? song() : prep(); } }, 'לזמזם שוב'));
+    /* גיא: לא אחוז אחד סתום. ארבעה מדדים, וכל אחד מוסבר במילים פשוטות. הניסוח תמיד מעודד */
+    const sc = t.score, row = (name, v, say) => h('div', {}, h('b', {}, name), h('span', {}, say), v != null && h('div', { className: 'bar' }, h('i', { style: 'width:' + Math.round(100 * Math.max(.12, v)) + '%' }))), pick = (v, a, b, c) => v >= .8 ? a : v >= .55 ? b : c;
+    const grade = !sc ? null : h('div', { className: 'grade', role: 'status' }, sc.tune != null && row('מנגינה', sc.tune, pick(sc.tune, 'כמעט כל הצלילים במקום', 'רוב הצלילים במקום', 'המנגינה עוד מחפשת את עצמה')), row('קצב', sc.time, sc.time >= .8 ? 'נכנסת בדיוק בזמן' : sc.rush < 0 ? 'קצת מקדים את הפה' : 'קצת מאחר אחרי הפה'), sc.tone != null && row('צליל', sc.tone, pick(sc.tone, 'קול יציב ונעים', 'קול נעים, קצת רועד', 'שווה לזמזם קרוב יותר וברוגע')), row('החבר', null, 'נדע כשהחבר ינחש'));
+    screen(h('h1', { style: 'text-align:center' }, 'וזה הזמזום שלך'), grade, canvas('mouth', grade ? '' : 'big'), t.demo && h('p', { className: 's', style: 'text-align:center' }, 'זה קול לדוגמה'), send, hear, h('button', { className: 'no', on: () => { first = t.snd && !t.demo ? t : null; take = null; role === 'melody' ? song() : prep(); } }, 'לזמזם שוב'));
     const c = $('#mouth'); draw = () => mouths(c, singing(A, mySync)); run();
   }
   /* ---- השרשרת ---- */
