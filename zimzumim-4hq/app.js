@@ -134,7 +134,7 @@
   const SAY = { la: ['לה לה לה', 'בגובה שהכי נעים לך'], ta: ['טה טה טה', 'קליל, באותו גובה'], low: ['מממ ויורדים', 'לאט למטה, רק עד איפה שנעים'], high: ['מממ ועולים', 'לאט למעלה, רק עד איפה שנעים'] }, TIMES = ['פעם ראשונה', 'פעם שנייה', 'פעם שלישית'], GAP = 1;
   function home() {
     const cap = h('p', { className: 'say talk', role: 'status' }), ex = h('button', {}, 'לשמוע דוגמה');
-    screen(h('h1', {}, 'מזמזמים שיר, והחבר מנחש'), canvas('mouth', 'big'), cap, h('button', { className: 'go', on: () => { role = 'melody'; song(); } }, 'יאללה, לזמזם'), ex, card && h('button', { className: 'no', on: () => showCard() }, 'הכרטיס שלי'));
+    screen(h('h1', { style: 'text-align:center' }, 'חידת זמזום'), h('p', { style: 'text-align:center' }, 'מזמזמים שיר, והחבר מנחש'), canvas('mouth', 'big'), cap, h('button', { className: 'go', on: () => { role = 'melody'; song(); } }, 'יאללה, לזמזם'), ex, card && h('button', { className: 'no', on: () => showCard() }, 'הכרטיס שלי'));
     const c = $('#mouth'), idle = () => { const t = performance.now() / 1000 % 6; mouths(c, [shape(t < 3 ? 'la' : 'mm', [0, .6, 1.2, 1.8, 3.2], t, 'melody')]); }; draw = idle; c.onclick = () => ex.click();
     ex.onclick = async () => { if (playing) return hush(); ctx(); ex.disabled = true; try { const [a, b, syl] = await sampleAB(); ex.disabled = false; if (!ex.isConnected) return; ex.textContent = 'לעצור'; draw = () => mouths(c, singing([{ kind: 'la', syl, role: 'melody' }], mySync)); ab(a, b, w => { if (!w) { ex.textContent = 'לשמוע דוגמה'; draw = idle; } cap.textContent = { before: 'ככה זימזמו...', after: 'וככה זה יצא!' }[w] || 'ועכשיו החבר מנחש איזה שיר זה.'; }); } catch (e) { ex.disabled = false; oops('הדוגמה לא נטענה. אפשר ללחוץ שוב.'); } };
   }
