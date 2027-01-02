@@ -2,6 +2,7 @@
 (function (root) {
   /* כתיבים נוספים לכל שיר, לפי מספר השיר */
   const ALT = {
+    101: ['lu yehi', 'לו יהיה', 'כל שנבקש לו יהי', 'חוה אלברשטיין', 'נעמי שמר', 'chava alberstein', 'naomi shemer'],
     1: ['toy', 'netta', 'נטע'], 2: ['hallelujah', 'חלב ודבש', 'גלי עטרי', 'milk and honey'], 3: ['tel aviv', 'עומר אדם', 'אריסה', 'omer adam'], 4: ['todo bom', 'סטטיק', 'בן אל', 'סטטיק ובן אל', 'static and ben el'],
     5: ['golden boy', 'נדב גדג', 'nadav guedj'], 6: ['chai', 'ofra haza'], 8: ['הפרחה', 'ofra haza'], 9: ['yo ya', 'יויה', 'kaveret', 'poogy'], 10: ['ani veata', 'אני ואתה נשנה את העולם', 'איינשטיין', 'arik einstein'],
     11: ['a ba ni bi', 'א ב ני בי', 'יזהר כהן', 'izhar cohen'], 12: ['diva', 'דיוה', 'ויוה לה דיווה', 'viva la diva', 'דנה', 'dana international'], 23: ['רכבת לילה', 'mashina'], 24: ['unicorn', 'noa kirel', 'נועה קירל'],

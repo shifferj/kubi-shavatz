@@ -8,8 +8,16 @@
   /* אקורדים: שורש ומחלקות צליל. פעמה חזקה כל 3.2 שניות */
   const BAR = 3.2, UP = .25, chords = [{ t: UP, root: 46, pc: [10, 2, 5] }, { t: UP + BAR, root: 41, pc: [5, 9, 0] }, { t: UP + 2 * BAR, root: 48, pc: [0, 4, 7] }, { t: UP + 3 * BAR, root: 41, pc: [5, 9, 0] }];
   const chordAt = t => chords.reduce((a, c) => t >= c.t - .25 ? c : a, chords[0]);
-  root.SONG = { id: 33, title: 'Hey Jude', artist: 'The Beatles', yt: 'A_MjCqQoLLA', from: 69.0, at: 69.8, to: 80.7, beat: .8, up: UP, notes, chords, chordAt,
+  const jude = { id: 33, title: 'Hey Jude', artist: 'The Beatles', yt: 'A_MjCqQoLLA', from: 69.0, at: 69.8, to: 80.7, beat: .8, up: UP, notes, chords, chordAt,
     parts: [[-.35, 4.75], [4.75, 10.6]], breath: [[-.55, -.1], [4.5, 5.0]], head: .7, len: 11.7,
     /* שיר רך ומחובר: לה מתאים לו יותר מכול */
     love: { la: 1, mm: .95, ta: .86 } };
+  /* לו יהי (נעמי שמר). צלילים, קצב ואקורדים: שירון "60 שרים" של משרד החינוך, עמוד 45. זמנים מול הסרטון: גיא אישר "בזמן" (2.1.2027).
+     solo = בינתיים בלי שרשרת קולות ובלי קול לדוגמה */
+  const Q = .787, L = [[60, 0, .5, 'lu'], [62, .5, .5, '-e'], [64, 1, .9, '-i'], [64, 2, .5, 'lu'], [65, 2.5, .5, '-e'], [67, 3, .9, '-i'], [64, 4, .5, '-a'], [60, 4.5, .5, 'la'], [69, 5, 1.5, 'lu'], [67, 6.5, .5, '-e'], [65, 7, 1.7, '-i'],
+    [64, 9, .5, '-o'], [65, 9.5, .5, '-e'], [64, 10, .5, '-e'], [62, 10.5, .5, '-a'], [64, 11, .9, '-e'], [59, 12, .75, 'lu'], [59, 12.75, .25, '-e'], [60, 13, 1.9, '-i']], q = v => +(v * Q).toFixed(3);
+  const yc = [[1, 48, [0, 4, 7]], [5, 41, [5, 9, 0]], [9, 40, [4, 8, 11]], [13, 45, [9, 0, 4]]].map(([t, root, pc]) => ({ t: q(t), root, pc }));
+  const yehi = { id: 101, title: 'לו יהי', artist: 'חוה אלברשטיין', yt: 'PL0HmLqbxpw', from: 25, at: 26.2, to: 37.95, beat: Q, up: Q, notes: L.map(([m, t, d]) => ({ m, t: q(t), d: q(d), tie: false })), chords: yc, chordAt: t => yc.reduce((a, c) => t >= c.t - .25 ? c : a, yc[0]),
+    parts: [[-.35, 6.97], [6.97, 11.8]], breath: [[-.55, -.1], [6.87, 7]], head: .7, len: 13, love: { mm: 1, la: .95, ta: .8 }, lips: { shape: L.map(n => n[3]) }, solo: true };
+  root.SONGS = [jude, yehi]; root.SONG = { ...jude };
 })(typeof window === 'undefined' ? globalThis : window);

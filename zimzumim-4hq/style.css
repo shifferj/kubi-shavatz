@@ -32,3 +32,6 @@ details{display:grid;gap:12px}details>*+*{margin-top:12px}summary{cursor:pointer
 /* תורך: הכול מסביב מתבהר, כדי שרואים בלי לקרוא */
 body{transition:background .25s}body:has(.say.on){background:#fff3c9}
 .say.num,.tight .say.num{font-size:64px;line-height:1;min-height:64px}.tight .say{min-height:64px;display:grid;place-items:center}
+
+/* בחירת שיר */
+button.song{display:grid;gap:2px;padding:16px 18px;text-align:center}button.song b{font-size:26px;line-height:1.2}button.song small{font-size:17px}
