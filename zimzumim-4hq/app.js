@@ -70,7 +70,7 @@
   const lift = (line, t) => { const ms = line.map(n => n.m), lo = Math.min(...ms), hi = Math.max(...ms), v = n => hi > lo ? 2 * (n.m - lo) / (hi - lo) - 1 : 0, i = line.findLastIndex(n => n.t <= t); if (i < 0) return v(line[0]); const a = i ? v(line[i - 1]) : v(line[0]); return a + (v(line[i]) - a) * ease((t - line[i].t) / .12); };
   const canvas = (id, cls = '') => h('canvas', { id, className: cls, ariaHidden: 'true' });
   function fit(c) { const r = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * r), q = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== q) { c.width = w; c.height = q; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, q); g.setTransform(r, 0, 0, r, 0, 0); return [g, c.clientWidth, c.clientHeight]; }
-  function mouths(c, M) { const [g, W, H] = fit(c), n = M.length, [a, ...b] = M; const one = (m, x, y, w) => { g.save(); g.translate(x, y); Mouth.draw(g, w, m); g.restore(); }; if (!a) return; const big = n > 1 ? Math.min(H * .84, W * .62) : Math.min(H * 1.06, W * 1.06); one(a, W / 2, H * ((n > 1 ? .4 : .46) - .03 * (a.lift || 0)), big); b.forEach((m, i) => one(m, W * (b.length === 1 ? .84 : (i + .5) / b.length), H * .84, Math.min(H * .32, W / 5))); }
+  function mouths(c, M) { const [g, W, H] = fit(c), n = M.length, [a, ...b] = M; const one = (m, x, y, w) => { g.save(); g.translate(x, y); if (m.spin) { g.rotate(m.spin); g.scale(m.pop || 1, m.pop || 1); } Mouth.draw(g, w, m); g.restore(); }; if (!a) return; const big = n > 1 ? Math.min(H * .84, W * .62) : Math.min(H * 1.06, W * 1.06); one(a, W / 2, H * ((n > 1 ? .4 : .46) - .03 * (a.lift || 0)), big); b.forEach((m, i) => one(m, W * (b.length === 1 ? .84 : (i + .5) / b.length), H * .84, Math.min(H * .32, W / 5))); }
   (function loop() { requestAnimationFrame(loop); try { draw?.(); } catch (e) { console.error(e); draw = null; } })();
   /* הפה של מה שמתנגן עכשיו */
   const singing = (L, sync = 0) => { const t = playing ? playing.at() - S.head - sync : -9; return L.map(l => playing ? shape(l.kind, l.syl, t, l.role) : REST); };
@@ -257,7 +257,7 @@
         /* מי שבחר סולם אחר והחזיק בו: הקו עובר אליו, ולא להפך. בשרשרת הסולם כבר קבוע */
         const w = trail.slice(-90).map(q => q[3]); if (chainKey == null && w.length === 90) { const m = E.med(w), off = w.filter(v => Math.abs(v - m) < .9).length; if (off > 60 && Math.abs(m - adj) > .8) adj += (m - adj) * .08; } }
       paint(cl, flat, t, trail, tuned, st);
-      if (t < -4 * BEAT) return; if (t < 0) return put(-t / BEAT > 3 ? 'לנשום' : 'מוכנים'); if (t > stop - 1.2) return put('סיום');
+      if (t < -4 * BEAT) return; if (t < 0) return put(-t / BEAT > 3 ? 'עוד רגע' : 'הפה פועם שלוש פעמים, ואז שרים'); if (t > stop - 1.2) return put('סיום'); if (t < 1.1) return put('עכשיו!', 'on');   /* גיא: לא ברור מתי מתחילים ולמה לנשום */
       if (S.breath.some(([a, b]) => t > a && t < b) && role !== 'spice') return put('לנשום'); if (!tuned) { const a = line.findLast(q => t >= q.t - .1 && t < q.t + .6); return put(a?.hit || (role === 'free' ? 'לשיר' : 'עכשיו'), 'on'); }
       if (st !== show) { if (!since) since = t; if (t - since > .14) { show = st; since = 0; } } else since = 0; put(show === 'on' ? 'יופי, ככה' : 'לזמזם עם הפה', show === 'on' ? 'on' : '');
     };
@@ -297,7 +297,9 @@
     const t = take, v = t.review, A = [...chain, t], good = t.known; let mode = null; extra = t.extra || extra; t.extra = extra;
     const again = async () => { hush(); ctx(); const q = await mixed(A, opts()); if (!both.isConnected) return; mode = 'after'; play(q, () => { mode = null; }); };
     /* הרגע המרגש קודם: לשמוע את עצמך לפני ואחרי. אחר כך שולחים, ורק אז מציעים עוד */
-    const both = h('button', { className: 'go', on: async () => { if (playing) return hush(); ctx(); both.disabled = true; await talk('done', null, { once: true }); if (!both.isConnected) return; const a = await Mix.render([{ d: t.before, role }], S, { plain: true }), b = await mixed(A, opts()); both.disabled = false; if (!both.isConnected) return;
+    /* גיא: לפני ההשמעה השפתיים עושות סיבוב מהיר אחד, ואז זה מתחיל */
+    const whirl = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? null : new Promise(ok => { const t1 = performance.now(), keep = draw, cm = $('#mouth'); draw = () => { const f = Math.min(1, (performance.now() - t1) / 700), e = f * f * (3 - 2 * f), k = Math.sin(Math.PI * f); mouths(cm, [{ ...REST, round: .55 * k, part: .1 * k, spin: 2 * Math.PI * e, pop: 1 - .12 * k }]); if (f >= 1) { draw = keep; ok(); } }; setTimeout(ok, 1200); });
+    const both = h('button', { className: 'go', on: async () => { if (playing) return hush(); ctx(); both.disabled = true; await talk('done', null, { once: true }); if (!both.isConnected) return; const a = await Mix.render([{ d: t.before, role }], S, { plain: true }), b = await mixed(A, opts()); if (!both.isConnected) return; await whirl(); both.disabled = false; if (!both.isConnected) return;
       ab(piece(a, 0, S.head + S.parts[0][1]), b, (w, end) => { mode = w; both.textContent = { before: 'לפני...', after: 'ועכשיו אחרי!' }[w] || 'לשמוע שוב'; if (!w && end) { t.heard = true; seen(); } }); } }, 'לשמוע את עצמי');
     const send = h('button', { on: () => { own = { ...t, extra: { ...extra } }; chain.push(own); chainKey = t.key; take = null; share(); } }, chain.length ? 'להוסיף לשרשרת' : 'לשלוח את החידה');
     const offer = h('section', { className: 'tip ask' }, h('p', {}, 'רוצה לדעת איזה קול יש לך?'), h('div', { className: 'row' }, h('button', { on: () => { hush(); explain(t.demo); } }, 'כן'), h('button', { on: () => { t.skip = true; seen(); } }, 'לא עכשיו')));
