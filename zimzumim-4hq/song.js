@@ -8,7 +8,7 @@
   /* אקורדים: שורש ומחלקות צליל. פעמה חזקה כל 3.2 שניות */
   const BAR = 3.2, UP = .25, chords = [{ t: UP, root: 46, pc: [10, 2, 5] }, { t: UP + BAR, root: 41, pc: [5, 9, 0] }, { t: UP + 2 * BAR, root: 48, pc: [0, 4, 7] }, { t: UP + 3 * BAR, root: 41, pc: [5, 9, 0] }];
   const chordAt = t => chords.reduce((a, c) => t >= c.t - .25 ? c : a, chords[0]);
-  root.SONG = { id: 33, title: 'Hey Jude', artist: 'The Beatles', yt: 'A_MjCqQoLLA', from: 69.0, to: 80.7, beat: .8, up: UP, notes, chords, chordAt,
+  root.SONG = { id: 33, title: 'Hey Jude', artist: 'The Beatles', yt: 'A_MjCqQoLLA', from: 69.0, at: 69.8, to: 80.7, beat: .8, up: UP, notes, chords, chordAt,
     parts: [[-.35, 4.75], [4.75, 10.6]], breath: [[-.55, -.1], [4.5, 5.0]], head: .7, len: 11.7,
     /* שיר רך ומחובר: לה מתאים לו יותר מכול */
     love: { la: 1, mm: .95, ta: .86 } };
