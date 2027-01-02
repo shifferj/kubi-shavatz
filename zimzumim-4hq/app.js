@@ -73,7 +73,7 @@
   function mouths(c, M) { const [g, W, H] = fit(c), n = M.length, [a, ...b] = M; const one = (m, x, y, w) => { g.save(); g.translate(x, y); if (m.spin) { g.rotate(m.spin); g.scale(m.pop || 1, m.pop || 1); } Mouth.draw(g, w, m); g.restore(); }; if (!a) return; const big = n > 1 ? Math.min(H * .84, W * .62) : Math.min(H * 1.06, W * 1.06); one(a, W / 2, H * ((n > 1 ? .4 : .46) - .03 * (a.lift || 0)), big); b.forEach((m, i) => one(m, W * (b.length === 1 ? .84 : (i + .5) / b.length), H * .84, Math.min(H * .32, W / 5))); }
   (function loop() { requestAnimationFrame(loop); try { draw?.(); } catch (e) { console.error(e); draw = null; } })();
   /* הפה של מה שמתנגן עכשיו */
-  const singing = (L, sync = 0) => { const t = playing ? playing.at() - S.head - sync : -9; return L.map(l => playing ? shape(l.kind, l.syl, t, l.role) : REST); };
+  const singing = (L, sync = 0) => { const t = playing ? playing.at() - S.head - sync : -9; return L.map(l => { if (!playing || !l.syl.length) return REST; if (!WORDY[l.role]) return shape(l.kind, l.syl, t, l.role); const q = sungBy(l); return paul(t, q.L, q.K); }); };
   function sync(change) { const o = h('output'), show = () => { o.textContent = mySync ? (mySync > 0 ? 'מאחר ' : 'מקדים ') + Math.abs(mySync).toFixed(1) + ' שניות' : 'היסט 0.0'; }, go = d => { mySync = +clamp(mySync + d, -.5, .5).toFixed(1); mem.set('sync', mySync); show(); change?.(); }; show(); return h('div', { className: 'sync', role: 'group', ariaLabel: 'כיוון השפתיים' }, h('button', { on: () => go(-.1) }, 'שפתיים מוקדם'), o, h('button', { on: () => go(.1) }, 'שפתיים מאוחר')); }
   /* ---- הפה מדבר ---- */
   /* במקום מסכי הסבר: הפה אומר את זה, והמשפט כתוב מתחתיו למי שאין לו צליל. כל משפט נאמר פעם אחת בביקור */
@@ -135,12 +135,12 @@
   function home() {
     const cap = h('p', { className: 'say talk', role: 'status' }), ex = h('button', {}, 'לשמוע דוגמה');
     screen(h('h1', { style: 'text-align:center' }, 'חידת זמזום'), h('p', { style: 'text-align:center' }, 'מזמזמים שיר, והחבר מנחש'), canvas('mouth', 'big'), cap, h('button', { className: 'go', on: pick }, 'יאללה, לזמזם'), ex, card && h('button', { className: 'no', on: () => showCard() }, 'הכרטיס שלי'));
-    const c = $('#mouth'), idle = () => { const t = performance.now() / 1000 % 6; mouths(c, [shape(t < 3 ? 'la' : 'mm', [0, .6, 1.2, 1.8, 3.2], t, 'melody')]); }; draw = idle; c.onclick = () => ex.click();
-    ex.onclick = async () => { if (playing) return hush(); ctx(); ex.disabled = true; try { const [b, syl] = await sampleAB(); ex.disabled = false; if (!ex.isConnected) return; ex.textContent = 'לעצור'; cap.textContent = 'איזה שיר זה?'; draw = () => mouths(c, singing([{ kind: 'la', syl, role: 'melody' }], mySync)); play(b, () => { ex.textContent = 'לשמוע דוגמה'; cap.textContent = ''; draw = idle; }); } catch (e) { ex.disabled = false; oops('הדוגמה לא נטענה. אפשר ללחוץ שוב.'); } };
+    const c = $('#mouth'), idle = () => mouths(c, [paul(performance.now() / 1000 % (S.len + 1.5) - 1)]); draw = idle; c.onclick = () => ex.click();
+    ex.onclick = async () => { if (playing) return hush(); ctx(); ex.disabled = true; try { const [b, voice] = await sampleAB(); ex.disabled = false; if (!ex.isConnected) return; ex.textContent = 'לעצור'; cap.textContent = 'איזה שיר זה?'; draw = () => mouths(c, singing([voice], mySync)); play(b, () => { ex.textContent = 'לשמוע דוגמה'; cap.textContent = ''; draw = idle; }); } catch (e) { ex.disabled = false; oops('הדוגמה לא נטענה. אפשר ללחוץ שוב.'); } };
   }
   /* הדוגמה בפתיחה עוברת בדיוק אותו שיפוץ כמו הלקוח */
   let abDone = null; async function sampleAB() {
-    if (abDone) return abDone; const S = BASE, x = Voice.clean(await get(SAMPLE.melody)), r = E.polish(x, .6, 'melody', S, {}), from = Math.round((.6 + r.lag - S.head) * SR), s = swell(new Float32Array(Math.round(S.len * SR)).map((_, i) => x[i + from] || 0), r, undefined, S); return abDone = [await Mix.render([{ d: s.d, role: 'melody', snd: s }], S, {}), s.syl]; }
+    if (abDone) return abDone; const S = BASE, x = Voice.clean(await get(SAMPLE.melody)), r = E.polish(x, .6, 'melody', S, {}), from = Math.round((.6 + r.lag - S.head) * SR), s = swell(new Float32Array(Math.round(S.len * SR)).map((_, i) => x[i + from] || 0), r, undefined, S); return abDone = [await Mix.render([{ d: s.d, role: 'melody', snd: s }], S, {}), { d: s.d, syl: s.syl, role: 'melody', kind: 'la' }]; }
   /* לפני ואז אחרי, ברצף. אומר כל פעם מה שומעים, ובסוף null */
   const ab = (a, b, tell) => { tell('before'); play(a, stop => { if (stop) return tell(null); tell('after'); play(b, cut => tell(null, !cut)); }); };
   /* ההסבר נאמר לפני שהמיקרופון נפתח, כדי שלא יוקלט */
@@ -189,11 +189,19 @@
   function heart(g, x, y, z, a) { g.save(); g.translate(x, y); g.rotate(.25 * Math.sin(y * .05)); g.scale(z, z); g.globalAlpha = clamp(a, 0, 1); g.fillStyle = '#e5413a'; g.beginPath(); g.moveTo(0, .9); g.bezierCurveTo(-1.5, -.1, -.8, -1.1, 0, -.35); g.bezierCurveTo(.8, -1.1, 1.5, -.1, 0, .9); g.fill(); g.restore(); }
   /* מול הסרטון הפה עושה את התנועות של השיר ולא "לה": [שפתיים נסגרות לפני, התנועה]. אותן צורות וסגירות שכבר אושרו מול אותו סרטון */
   const LIPS = { shape: ['-r', 'be', 'bu', '-u', 'le', '-e', '-i', '-u', '-u', '-a', '-e', '-u', '-a', '-a', '-u', 'be', '-i', 'be', '-e'], /* נמדד שוב בהאטה לרבע מהירות: המילה הראשונה נפתחת כבר לפני הזמן, נסגרת ב-0.10 עד 0.25 וב-0.43 עד 0.66 */ early: { 0: -.1 }, /* כמה פול פותח בכל הברה. גדול רק בשיאים */ big: { 0: 1.7, 5: .45, 6: .8, 10: .45, 11: .8, 12: .7 }, shut: { 1: [-.14, 0], 2: [-.21, .01], 15: [-.08, .01], 17: [-.07, .06] } }, VW = { o: { jaw: .62, part: .1, spread: -.1, round: .6 }, e: { jaw: .92, part: .12, spread: .2, round: .05 }, i: { jaw: .6, part: .34, spread: .85, round: 0 }, a: { jaw: .95, part: .12, spread: .12, round: .05 }, u: { jaw: .36, part: .1, spread: -.2, round: .9 }, r: { jaw: .34, part: .1, spread: -.05, round: .5 } };
-  function paul(x) {
-    const T = SONGLINE.map((q, k) => q.t + (EARLY[k] || 0)), E = .02, i = T.findLastIndex(t => t <= x + E), low = k => k < 0 || k + 1 >= T.length ? 0 : /* שפתיים נסגרות רק איפה שהוא באמת סוגר. בין שאר ההברות הן נשארות פתוחות קצת */ Math.max(SHAPE[k + 1][0] === 'b' || T[k + 1] - SONGLINE[k].z > .15 ? 0 : .4, .4 * clamp((.36 - T[k + 1] + T[k]) / .14, 0, 1)); if (i < 0) return REST; const age = x - T[i] + E, left = i + 1 < T.length ? T[i + 1] - x - E : 9, hold = SONGLINE[i].z - T[i];
-    let o = low(i - 1) + (1 - low(i - 1)) * ease(age / .1); o *= 1 - ease((age - hold) / .2); o = Math.min(o, low(i) + (1 - low(i)) * ease((left - .02) / .12)); const seal = k => SHUT[k] ? ease((x - T[k] - SHUT[k][0] + .07) / .07) * (1 - ease((x - T[k] - SHUT[k][1]) / .08)) : 0, shut = Math.max(seal(i), seal(i + 1)), c = SHAPE[i], V = VW[c[1]]; o *= (1 - shut) * (BIG[i] || 1);
+  function paul(x, L = SONGLINE, K = null) {
+    /* K = לאיזו הברה בשיר שייכת כל הברה של המזמזם. בלי K: השיר עצמו */ const w = k => K ? K[k] : k, F = k => k < L.length && SHUT[w(k)] && (!K || k && L[k].t - L[k - 1].t > .2) ? SHUT[w(k)] : null;
+    const T = L.map((q, k) => q.t + (K ? 0 : EARLY[k] || 0)), E = .02, i = T.findLastIndex(t => t <= x + E), low = k => k < 0 || k + 1 >= T.length ? 0 : /* שפתיים נסגרות רק איפה שהוא באמת סוגר. בין שאר ההברות הן נשארות פתוחות קצת */ Math.max(SHAPE[w(k + 1)][0] === 'b' || T[k + 1] - L[k].z > .15 ? 0 : .4, .4 * clamp((.36 - T[k + 1] + T[k]) / .14, 0, 1)); if (i < 0) return REST; const age = x - T[i] + E, left = i + 1 < T.length ? T[i + 1] - x - E : 9, hold = L[i].z - T[i];
+    let o = low(i - 1) + (1 - low(i - 1)) * ease(age / .1); o *= 1 - ease((age - hold) / .2); o = Math.min(o, low(i) + (1 - low(i)) * ease((left - .02) / .12)); const seal = k => F(k) ? ease((x - T[k] - F(k)[0] + .07) / .07) * (1 - ease((x - T[k] - F(k)[1]) / .08)) : 0, shut = Math.max(seal(i), seal(i + 1)), c = SHAPE[w(i)], V = VW[c[1]]; o *= (1 - shut) * (BIG[w(i)] || 1);
     return { jaw: V.jaw * o, part: V.part * o, press: .3 * (1 - o) + .6 * shut, spread: .18 * (1 - o) + V.spread * o, round: V.round * o, tip: c[0] === 'l' ? .9 * (1 - ease((age - .05) / .12)) * o : 0, vib: 0 };
   }
+  /* גיא: הפה תמיד שר מילים, גם כשזמזמו "מממ". ההברות והעצירות לפי הקול עצמו: כשהקול שותק, הפה נסגר */
+  const sungs = new WeakMap(); function sungBy(l) {
+    if (sungs.has(l)) return sungs.get(l); const T = [...l.syl].sort((x, y) => x - y).filter((t, i, A) => !i || t - A[i - 1] > .07), n = T.length, N = SONGLINE.length; let e = null;
+    if (l.d) { const W = SR / 50; e = []; for (let i = 0; i + W <= l.d.length; i += W) { let s = 0; for (let k = 0; k < W; k += 3) s += l.d[i + k] ** 2; e.push(Math.sqrt(s)); } const top = [...e].sort((x, y) => x - y)[Math.floor(e.length * .9)] || 1; e = e.map(v => v > .16 * top); }
+    const L = T.map((t, i) => { const z = i + 1 < n ? T[i + 1] : t + 1.4; if (!e) return { t, z: Math.min(z, t + .8) }; let k = Math.round((z + S.head) * 50); const lo = Math.round((t + S.head) * 50) + 4; while (k > lo && !e[k]) k--; return { t, z: k / 50 - S.head }; }), K = T.map((_, i) => n === N ? i : Math.round(i * (N - 1) / Math.max(1, n - 1))), r = { L, K }; sungs.set(l, r); return r;
+  }
+  const WORDY = { melody: 1, free: 1, harmony: 1 };
   let SONGLINE, SHAPE, EARLY, BIG, SHUT;
   function use(song) { if (S.id !== song.id) first = take = null; if (song.solo) demo = false; for (const k in S) delete S[k]; Object.assign(S, song); const l = song.lips || LIPS; SHAPE = l.shape; EARLY = l.early || {}; BIG = l.big || {}; SHUT = l.shut || {}; SONGLINE = S.notes.reduce((o, n) => { if (n.tie) o[o.length - 1].z = n.t + n.d; else o.push({ t: n.t, z: n.t + n.d }); return o; }, []); }
   function diva(c, t, end) {
@@ -219,11 +227,11 @@
   /* בוחרים שיר. לחיצה אחת, והוא מתחיל */
   function pick() {
     role = 'melody'; screen(h('h1', { style: 'text-align:center' }, 'איזה שיר לזמזם?'), canvas('mouth'), SONGS.map(s => h('button', { className: 'song', on: () => { use(s); song(); } }, h('b', {}, s.title), h('small', {}, s.artist))));
-    const c = $('#mouth'); draw = () => { const t = performance.now() / 1000 % 6; mouths(c, [shape('mm', [0, .6, 1.2, 1.8, 3.2], t, 'melody')]); };
+    const c = $('#mouth'); draw = () => mouths(c, [paul(performance.now() / 1000 % (S.len + 1.5) - 1)]);
   }
   function song(auto = true) {
-    role = 'melody'; kind = bestKind(); const box = h('div'), say = h('h1', { className: 'say', role: 'status' }, 'רגע...'), b = h('button', { className: 'go', hidden: true }, 'להתחיל'); let P = null, live = true, phase = 'load', ours = null, mic = null, G = null, started = 0;
-    screen(say, h('div', { className: 'yt' }, box), canvas('mouth', 'diva'), b); main.classList.add('tight'); leave(() => { live = false; main.classList.remove('tight'); try { P?.destroy(); } catch (e) {} mic?.stop(); });
+    role = 'melody'; kind = bestKind(); const box = h('div'), say = h('h1', { className: 'say', role: 'status' }, 'רגע...'), b = h('button', { className: 'go', hidden: true }, 'להתחיל'), again = h('button', { hidden: true }, 'להתחיל מחדש'); let P = null, live = true, phase = 'load', ours = null, mic = null, G = null, started = 0;
+    screen(say, h('div', { className: 'yt' }, box), canvas('mouth', 'diva'), b, again); main.classList.add('tight'); leave(() => { live = false; main.classList.remove('tight'); try { P?.destroy(); } catch (e) {} mic?.stop(); });
     const c = $('#mouth'), put = (t, on, cls = '') => { if (say.textContent !== t) say.textContent = t; const k = `say${on ? ' on' : ''} ${cls}`.trim(); if (say.className !== k) say.className = k; }, ready = (t = 'להתחיל') => { phase = 'ready'; put(' '); b.textContent = t; b.hidden = false; };
     /* שעון הסרטון: נצמד לדיווח של הנגן ברכות, ולא רץ לפניו כשהוא עוד נטען. השפתיים זזות רק כשהסרטון באמת זז */
     let off = null, was = 0; const clock = () => { const w = performance.now() / 1000, v = P.getCurrentTime(); if (P.getPlayerState() !== 1 || v < S.from + .03) { off = null; return v; } const o = v - w, dt = Math.min(.1, w - was); was = w; off = off == null || Math.abs(o - off) > .2 ? o : off + (o - off) * (1 - Math.exp(-dt / .12)); return off + w; };
@@ -238,21 +246,23 @@
       phase = 'wait'; P.seekTo(S.from, true); P.playVideo(); setTimeout(() => { if (live && phase === 'wait') ready(); }, 4000);
     };
     b.onclick = go;
+    /* טעה באמצע (שר מילים, צחק): זורקים את ההקלטה וישר שוב לשלוש הפעימות, בלי לשמוע את השיר מהתחלה */
+    again.onclick = () => { if (phase !== 'turn' || !mic) return; if (demo) { mic.stop(); mic = null; } /* המיקרופון נשאר פתוח */ phase = 'redo'; turn(); };
     /* תורך */
     async function turn() {
-      if (phase === 'turn') return; phase = 'turn'; G = null; put('ועכשיו לזמזם מממ'); try { mic = await listen(demo ? SAMPLE.melody : null); } catch (e) { return live && noMic(e, () => { demo = false; song(); }, !S.solo && (() => { demo = true; song(); })); } if (!live) return mic.stop();
+      if (phase === 'turn') return; phase = 'turn'; G = null; put('ועכשיו לזמזם מממ'); try { mic ||= await listen(demo ? SAMPLE.melody : null); } catch (e) { return live && noMic(e, () => { demo = false; song(); }, !S.solo && (() => { demo = true; song(); })); } if (!live) return mic.stop(); again.hidden = false;
       const k = ctx(), B = S.beat, t0 = k.currentTime + .2 + 3 * B, lastT = Math.max(...S.notes.map(n => n.t + n.d)); mic.start?.(t0 - .6); let base = .002, on = null, seen = 0, last = 0, from = null, over = false, tick = k.currentTime, grace = 1.5;
       G = () => {
         const now = k.currentTime; /* הטלפון נתקע לרגע: זה לא שקט של המזמזם */ if (now - tick > .25) { const g = Math.min(now - tick, grace); last += g; grace -= g; } tick = now; const t = now - t0, n = mic.now('la'), voice = n.m != null && n.e > Math.max(.003, 2.5 * base);
         /* שלוש פעימות של הפה, ואז שאיפה קטנה */
         if (t < 0) { if (!voice || n.e < .004) base = Math.min(.02, Math.max(base, n.e * .8)); const q = -t / B, f = Math.ceil(q) - q; if (t > -.9 * B && voice) { seen ||= now; } else if (!voice) seen = 0; if (q > 3) return pose(c, {}); put(String(4 - Math.max(1, Math.ceil(q))), false, 'num'); const p = Math.exp(-f * 4.5); if (!(seen && now - seen > .15)) return pose(c, { jaw: .55 * p, part: .2 * p, press: .1 }, 1 + .07 * p); }
         if (on == null) { if (voice) { seen ||= now; if (now - seen > .1) { on = seen; last = now; put('יופי, ממשיכים', true); } } else if (t >= 0) seen = 0;
-          if (on == null) { if (t >= 0) put('עכשיו!', true, 'num'); if (t > 9) { phase = 'end'; mic.stop(); mic = null; ready('לנסות שוב'); return put('לא שמענו אותך'); } const w = .5 + .5 * Math.sin(now * 3.2); return pose(c, { jaw: .3 + .12 * w, part: .25, press: 0 }, 1 + .03 * w); } }
+          if (on == null) { if (t >= 0) put('עכשיו!', true, 'num'); if (t > 9) { phase = 'end'; again.hidden = true; mic.stop(); mic = null; ready('לנסות שוב'); return put('לא שמענו אותך'); } const w = .5 + .5 * Math.sin(now * 3.2); return pose(c, { jaw: .3 + .12 * w, part: .25, press: 0 }, 1 + .03 * w); } }
         if (voice) last = now; const s = now - on, rest = now - last, enough = s >= lastT - 1.2; diva(c, Math.min(s, lastT + .2), null);
         if (!over && (s > 2.5 && rest > (enough ? .8 : 1.7) || s > lastT + 4.5)) { over = true; end(on, last); }
       };
     }
-    async function end(on, last) { try { navigator.vibrate?.(50); } catch (e) {} put('יש!', true); const k = ctx(); while (k.currentTime < last + .45) await sleep(40); const raw = await mic.cut(on - 1, last + .4); if (!live) return; G = () => pose(c, { spread: .8 }); await sleep(30); if (live) finish(raw, 1); }
+    async function end(on, last) { again.hidden = true; try { navigator.vibrate?.(50); } catch (e) {} put('יש!', true); const k = ctx(); while (k.currentTime < last + .45) await sleep(40); const raw = await mic.cut(on - 1, last + .4); if (!live) return; G = () => pose(c, { spread: .8 }); await sleep(30); if (live) finish(raw, 1); }
     /* אין יוטיוב: אותו קטע בקול שלנו, באותו מהלך */
     const begin = () => { if (!live || phase !== 'load') return; auto ? go() : ready(); };
     const own = async () => { if (!live || ours) return; if (S.solo) { phase = 'dead'; put('השיר לא נטען'); b.textContent = 'לבחור שיר אחר'; b.hidden = false; b.onclick = pick; return; } try { const x = await example(0); if (!live) return; P = null; ours = x; $('.yt')?.remove(); main.classList.remove('tight'); phase = 'load'; begin(); } catch (e) { if (live) oops('הקטע לא נטען. כדאי לבדוק את החיבור ולרענן.'); } };
@@ -286,7 +296,7 @@
     if (bg) play(bg, null, t0 - S.head); mic.start?.(t0 - .6 - (demo ? 0 : 0)); const cm = $('#mouth'), cl = $('#line'), trail = [], lead = line.filter(n => !n.tie).map(n => n.t), stop = S.len - S.head - .1; let adj = 0; let word = '', since = 0, show = null;
     const put = (t, cls = '') => { if (t === word) return; word = t; say.textContent = t; say.className = 'say ' + cls; };
     draw = () => {
-      const t = c.currentTime - t0, n = mic.now(role === 'free' ? 'la' : tuned || role === 'spice' ? kind : 'ta'); /* הפה מוביל: נפתח בדיוק בכל הברה. הקול של הלקוח מופיע בנקודה על הקו */ if (!count(cm, t, 0)) mouths(cm, [role !== 'free' ? { ...shape(kind, lead, t - mySync, role), lift: lift(line, t) } : n.lips]); let st = null; const o = E.noteAt(line, t);
+      const t = c.currentTime - t0, n = mic.now(role === 'free' ? 'la' : tuned || role === 'spice' ? kind : 'ta'); /* הפה מוביל: נפתח בדיוק בכל הברה. הקול של הלקוח מופיע בנקודה על הקו */ if (!count(cm, t, 0)) mouths(cm, [WORDY[role] ? paul(t - mySync) : { ...shape(kind, lead, t - mySync, role), lift: lift(line, t) }]); let st = null; const o = E.noteAt(line, t);
       if (tuned && n.m != null && t > -.3) { const aim = o || line.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), raw = E.fold(n.m - aim.m - K.all), d = E.fold(raw - adj); st = Math.abs(d) < .8 ? 'on' : d < 0 ? 'low' : 'high'; trail.push([t, aim.m + d, st, raw]);
         /* מי שבחר סולם אחר והחזיק בו: הקו עובר אליו, ולא להפך. בשרשרת הסולם כבר קבוע */
         const w = trail.slice(-90).map(q => q[3]); if (chainKey == null && w.length === 90) { const m = E.med(w), off = w.filter(v => Math.abs(v - m) < .9).length; if (off > 60 && Math.abs(m - adj) > .8) adj += (m - adj) * .08; } }
@@ -390,5 +400,5 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
   use(BASE); purse(); Mix.load(); open().then(x => { if (!x) home(); });
-  window.__zz = { use, pick, paul, diva, noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
+  window.__zz = { use, pick, paul, sungBy, diva, noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
 })();
