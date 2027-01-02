@@ -2,6 +2,8 @@
 (function (root) {
   /* כתיבים נוספים לכל שיר, לפי מספר השיר */
   const ALT = {
+    103: ['ארץ נהדרת', 'shalom lach eretz nehederet', 'eretz nehederet', 'יהורם גאון', 'גאון', 'yehoram gaon'],
+    102: ['ירושלים', 'yerushalayim shel zahav', 'jerusalem of gold', 'שולי נתן', 'נעמי שמר', 'shuli natan', 'naomi shemer'],
     101: ['lu yehi', 'לו יהיה', 'כל שנבקש לו יהי', 'חוה אלברשטיין', 'נעמי שמר', 'chava alberstein', 'naomi shemer'],
     1: ['toy', 'netta', 'נטע'], 2: ['hallelujah', 'חלב ודבש', 'גלי עטרי', 'milk and honey'], 3: ['tel aviv', 'עומר אדם', 'אריסה', 'omer adam'], 4: ['todo bom', 'סטטיק', 'בן אל', 'סטטיק ובן אל', 'static and ben el'],
     5: ['golden boy', 'נדב גדג', 'nadav guedj'], 6: ['chai', 'ofra haza'], 8: ['הפרחה', 'ofra haza'], 9: ['yo ya', 'יויה', 'kaveret', 'poogy'], 10: ['ani veata', 'אני ואתה נשנה את העולם', 'איינשטיין', 'arik einstein'],
@@ -22,7 +24,7 @@
     return false;
   }
   /* מי מהכתיבים למעלה הוא זמר או להקה, ולא שם של שיר */
-  const WHO = new Set(['netta', 'נטע', 'חלב ודבש', 'גלי עטרי', 'gali atari', 'milk and honey', 'עומר אדם', 'אריסה', 'omer adam', 'סטטיק', 'בן אל', 'סטטיק ובן אל', 'static and ben el', 'נדב גדג', 'nadav guedj', 'ofra haza', 'kaveret', 'poogy', 'איינשטיין', 'arik einstein', 'יזהר כהן', 'izhar cohen', 'דנה', 'dana international', 'mashina', 'noa kirel', 'נועה קירל', 'מייקל גקסון', 'אבבא', 'אבא', 'אהא', 'אה הא', 'ביטלס', 'הביטלס', 'beatles', 'מדונה', 'בון גובי', 'סורבייבר', 'סרבייבר', 'לוס דל ריו', 'אדל', 'ווייט סטרייפס', 'white stripes', 'אילן ואילנית', 'haim moshe', 'חיטמן', 'uzi hitman', 'שרעבי', 'boaz sharabi', 'אלביס', 'אלביס פרסלי'].map(norm));
+  const WHO = new Set(['יהורם גאון', 'גאון', 'yehoram gaon', 'שולי נתן', 'shuli natan', 'נעמי שמר', 'naomi shemer', 'חוה אלברשטיין', 'chava alberstein', 'netta', 'נטע', 'חלב ודבש', 'גלי עטרי', 'gali atari', 'milk and honey', 'עומר אדם', 'אריסה', 'omer adam', 'סטטיק', 'בן אל', 'סטטיק ובן אל', 'static and ben el', 'נדב גדג', 'nadav guedj', 'ofra haza', 'kaveret', 'poogy', 'איינשטיין', 'arik einstein', 'יזהר כהן', 'izhar cohen', 'דנה', 'dana international', 'mashina', 'noa kirel', 'נועה קירל', 'מייקל גקסון', 'אבבא', 'אבא', 'אהא', 'אה הא', 'ביטלס', 'הביטלס', 'beatles', 'מדונה', 'בון גובי', 'סורבייבר', 'סרבייבר', 'לוס דל ריו', 'אדל', 'ווייט סטרייפס', 'white stripes', 'אילן ואילנית', 'haim moshe', 'חיטמן', 'uzi hitman', 'שרעבי', 'boaz sharabi', 'אלביס', 'אלביס פרסלי'].map(norm));
   /* מחזיר 'song', 'artist' או null */
   function check(ans, s) {
     if (hit(ans, s.title)) return 'song'; if (hit(ans, s.artist)) return 'artist';

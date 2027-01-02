@@ -342,8 +342,8 @@
   function join(a, b) {
     const gap = t => t.snd.notes.reduce((s, n) => s + (n[3] ? Math.min(2, Math.abs(n[2] - n[4])) : 1.5) * n[1], 0) / t.snd.notes.reduce((s, n) => s + n[1], 1e-6) + (t.snd.known ? 0 : 1);
     if (!a.snd.known || !b.snd.known || a.snd.key !== b.snd.key || Math.abs(a.snd.th - b.snd.th) > .01 || Math.abs(a.snd.off - b.snd.off) > 1) return gap(a) <= gap(b) ? a : b;
-    const cut = S.head + S.parts[0][1], q = Sahaf.best({ ...a.snd, d: a.d }, { ...b.snd, d: b.d }, cut), [p, z] = q.from.map(i => i === 1 ? a : b), before = p.before.map((v, i) => i < cut * SR ? v : z.before[i]);
-    return { ...b, d: q.d, before, syl: [...p.syl.filter(t => t + S.head < cut), ...z.syl.filter(t => t + S.head >= cut)], snd: { ...p.snd, d: null, notes: q.notes, chords: [...p.snd.chords.slice(0, 2), ...z.snd.chords.slice(2)].map((c, i, A) => ({ ...c, b: A[i + 1]?.a ?? c.b })) } };
+    const cut = S.head + S.parts[0][1], half = S.chords.filter(c => c.t < S.parts[0][1]).length, q = Sahaf.best({ ...a.snd, d: a.d }, { ...b.snd, d: b.d }, cut), [p, z] = q.from.map(i => i === 1 ? a : b), before = p.before.map((v, i) => i < cut * SR ? v : z.before[i]);
+    return { ...b, d: q.d, before, syl: [...p.syl.filter(t => t + S.head < cut), ...z.syl.filter(t => t + S.head >= cut)], snd: { ...p.snd, d: null, notes: q.notes, chords: [...p.snd.chords.slice(0, half), ...z.snd.chords.slice(half)].map((c, i, A) => ({ ...c, b: A[i + 1]?.a ?? c.b })) } };
   }
   async function finish(raw, zero) {
     const clean = Voice.clean(raw); const bad = E.trouble(raw, role); if (bad) { role === 'melody' ? song(false) : prep(); return oops({ quiet: 'כמעט לא שמענו. עוד פעם, קצת יותר קרוב לטלפון?', loud: 'היה חזק מדי לטלפון. עוד פעם, קצת יותר רחוק?', noisy: 'יש רעש מסביב. עוד פעם, במקום שקט יותר?' }[bad]); }
