@@ -18,13 +18,26 @@
     for (let key = 0; key < 12; key++) for (let th = 0; th < 1; th += .0625) { const st = []; for (let k = lo; k < hi; k++) if (MAJ.includes(mod(k - key, 12))) st.push(k + th); const c = path(ms, ws, st, 3.5 / d).cost; if (!best || c < best.c) best = { c, key, th, st }; }
     return { key: best.key, th: best.th, T: path(m, w, best.st, 3.5).P };
   }
+  /* השיר ידוע, כי בחרו אותו. מוצאים איפה כל צליל שלו בתוך הזמזום, גם אם זמזמו לאט, מהר או בכיוון אחר */
+  function follow(x, head, line) {
+    const tr = E.track(x), F = 4, I = []; for (let i = 0; i < tr.p.length; i += F) I.push(i); const on = tr.p.findIndex((v, i) => v != null && tr.p[i + 4] != null), last = tr.p.findLastIndex((v, i) => v != null && tr.p[i - 4] != null); if (on < 0 || last - on < 150) return null;
+    const N = line.length, V = tr.p.filter(v => v != null), t0 = on / FPS, span = (last - on) / FPS, l0 = line[0].t, full = line[N - 1].t + line[N - 1].d - l0, top = tr.top || Math.max(...tr.e), nov = i => { const a = tr.p[i - 4], b = tr.p[i + 4]; return clamp(((tr.e[i + 4] || 0) - (tr.e[i - 3] || 0)) / top * 3, 0, 1) + (a != null && b != null ? clamp(Math.abs(b - a) / 2, 0, 1) : a == null && b != null ? .8 : 0); }, W = I.map(nov);
+    const wm = med(line.flatMap(o => Array(Math.ceil(o.d * 10)).fill(o.m))), mid = med(V), run = (off, sc) => {
+      const B = [], X = line.map(o => t0 + (o.t - l0) * sc); let D = new Float64Array(N).fill(1e9); D[0] = 0;
+      I.forEach((i, f) => { const t = i / FPS, p = tr.p[i], C = new Float64Array(N), b = new Uint8Array(N); for (let k = 0; k < N; k++) { const step = k ? D[k - 1] + .5 - 1.1 * W[f] + .9 * Math.abs(t - X[k]) : 1e9, skip = k > 1 ? D[k - 2] + 2.2 + .9 * Math.abs(t - X[k]) : 1e9, m = Math.min(D[k], step, skip); b[k] = m === D[k] ? 0 : m === step ? 1 : 2; C[k] = m + (p == null ? .05 : .16 * Math.min(3, Math.abs(p - off - line[k].m))); } D = C; B.push(b); });
+      return { c: D[N - 1], B, off, sc }; };
+    let best = null; const full1 = clamp(span / full, .7, 1.45); for (const sc of [...new Set([full1, 1])]) for (let off = mid - wm - 4; off <= mid - wm + 4; off += .5) { const q = run(off, sc); if (!best || q.c < best.c) best = q; } for (const d of [-.25, .25]) { const q = run(best.off + d, best.sc); if (q.c < best.c) best = q; }
+    const at = new Array(N).fill(null), G = line.map(() => []); let k = N - 1; for (let f = I.length - 1; f >= 0; f--) { const p = tr.p[I[f]]; if (p != null) G[k].push(p); const b = best.B[f][k]; if (b) { at[k] = I[f] / FPS; if (b === 2) at[k - 1] = I[f] / FPS - .06; k -= b; } } at[0] = t0;
+    const res = line.map((o, i) => G[i].length > 1 ? med(G[i]) - o.m - best.off : null), R0 = res.filter(v => v != null && Math.abs(v) < 1), off = best.off + (R0.length ? med(R0) : 0), good = res.filter(v => v != null && Math.abs(v) < .9).length / N, U = at.map((v, i) => (v ?? t0 + (line[i].t - l0) * best.sc) - head); for (let i = 1; i < N; i++) U[i] = Math.max(U[i], U[i - 1] + .05);
+    return { U, off, good, line, sc: best.sc, part: span / full };
+  }
   /* A = היישור לשיר אם הוא ידוע: {line, U, off, home}. tune = כיוון שכבר נקבע בטייק קודם */
   function tidy(x, head, A, tune) {
-    const tr = E.track(x), h = hear(tr), n = tr.p.length, m = tr.p; if (!h) return null; let { key, th, T } = h; const sure = new Array(n).fill(false), B = new Float32Array(n), notes = [];
+    const tr = E.track(x), h = hear(tr), n = tr.p.length, m = tr.p; if (!h) return null; let { key, th, T } = h; const on = m.findIndex(v => v != null), last = m.findLastIndex(v => v != null), sure = new Array(n).fill(false), B = new Float32Array(n), notes = [];
     if (A) { th = tune ?? mod(A.off, 1); const up = Math.round(A.off - th); key = mod(A.home + up, 12); A.line.forEach((o, i) => { const a = head + A.U[i], z = Math.min(i + 1 < A.line.length ? head + A.U[i + 1] : 1e9, a + o.d + .3); for (let k = Math.max(0, Math.round(a * FPS)); k < Math.min(n, Math.round(z * FPS)); k++) { T[k] = o.m + up + th; sure[k] = i + 1; } }); }
     for (let i = 0; i < n;) { let j = i; while (j < n && T[j] === T[i] && sure[j] === sure[i]) j++; const v = []; for (let k = i; k < j; k++) if (m[k] != null) v.push(k);
-      if (v.length > 5) { const c = med(v.map(k => m[k])), gap = T[i] - c, ok = sure[i] ? Math.abs(gap) < 2.2 : Math.abs(gap) < .58, a = ok ? clamp(.9 * gap, -1.9, 1.9) : 0; for (let k = i; k < j; k++) B[k] = a;
-        v.forEach((k, q) => { const s = med(v.slice(Math.max(0, q - 7), q + 8).map(u => m[u])) - c; B[k] = a - .35 * clamp(s, -.8, .8); }); notes.push([v[0] / FPS, v.length / FPS, T[i], ok, c]); }
+      /* הפסנתר מנגן את הצליל הנכון של השיר גם כשהקול החמיץ אותו */ if (sure[i] && v.length <= 5) { if (i > on && i < last) notes.push([i / FPS, (j - i) / FPS, T[i], true, T[i]]); } else if (v.length > 5) { const c = med(v.map(k => m[k])), gap = T[i] - c, ok = sure[i] ? Math.abs(gap) < 2.2 : Math.abs(gap) < .58, a = ok ? clamp(.9 * gap, -1.9, 1.9) : 0; for (let k = i; k < j; k++) B[k] = a;
+        v.forEach((k, q) => { const s = med(v.slice(Math.max(0, q - 7), q + 8).map(u => m[u])) - c; B[k] = a - .35 * clamp(s, -.8, .8); }); notes.push([v[0] / FPS, v.length / FPS, T[i], ok || !!sure[i], c]); }
       i = j; }
     const sh = gauss(Array.from(B), 3.5), d = new Float32Array(x.length), map = new Float32Array(n + 1); let p = 0; const at = s => x[s] || 0;
     for (let i = 0; i < x.length; i++) { const f = i / SR * FPS, k = Math.min(n - 1, Math.floor(f)), g = f - k, s = sh[k] + ((sh[k + 1] ?? sh[k]) - sh[k]) * g, j = Math.floor(p), u = p - j; if (j < x.length - 2) { const a = at(j - 1), b = at(j), c = at(j + 1), e = at(j + 2); d[i] = b + .5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - e + u * (3 * (b - c) + e - a))); } p += 2 ** (s / 12); while (map.q === undefined || map.q * SR / FPS < p && map.q <= n) { map.q ??= 0; map[map.q] = i / SR; map.q++; } }
@@ -52,5 +65,5 @@
   }
   /* שני טייקים: מכל אחד השורה הטובה יותר, עם מעבר קצר בנשימה */
   function best(a, b, cut) { const score = (t, lo, hi) => { let s = 0, c = 0; for (const n of t.notes) if (n[0] >= lo && n[0] < hi) { s += (n[3] ? Math.min(2, Math.abs(n[2] - n[4])) : 1.5) * n[1]; c += n[1]; } return c < .8 ? 9 : s / c + .15 / c; }, pick = [score(a, 0, cut) <= score(b, 0, cut) ? a : b, score(a, cut, 99) <= score(b, cut, 99) ? a : b], [p, q] = pick, d = new Float32Array(p.d.length), C = cut * SR, F = .04 * SR; for (let i = 0; i < d.length; i++) { const f = clamp((i - C) / F + .5, 0, 1); d[i] = p.d[i] * (1 - f) + (q.d[i] || 0) * f; } return { ...p, d, notes: [...p.notes.filter(n => n[0] < cut), ...q.notes.filter(n => n[0] >= cut)], from: pick.map(t => t === a ? 1 : 2) }; }
-  root.Sahaf = { tidy, backing, chords, best, hear };
+  root.Sahaf = { follow, tidy, backing, chords, best, hear };
 })(typeof window === 'undefined' ? globalThis : window);

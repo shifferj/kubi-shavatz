@@ -327,6 +327,8 @@
   /* הצליל עם הסחף. x כבר מיושר לשיר. tune = הכיוון של הטייק הקודם */
   function swell(x, r, tune, S = SONG) {
     const HOME = S.chords[S.chords.length - 1].root % 12;
+    /* לא זיהינו לפי הקצב: מחפשים את השיר שנבחר לפי המנגינה, כולו או רק השורה הראשונה */
+    if (!r.known) { const all = Sahaf.follow(x, S.head, r.line), half = all && Sahaf.follow(x, S.head, r.line.filter(o => o.t < S.parts[0][1])), hits = w => w.good * w.line.length, ok = !all ? null : all.good >= .45 && hits(all) > 1.15 * hits(half) ? all : half.good >= .6 ? half : null; if (ok) r = { ...ok, known: true }; }
     const s = Sahaf.tidy(x, S.head, r.known ? { line: r.line, U: r.U, off: r.off, home: HOME } : null, tune); if (!s || s.notes.length < 3) return null;
     /* שיר ידוע: האקורדים שלו, בקצב שבו שרו אותו באמת */
     const sungAt = t => { const L = r.line, U = r.U; let i = L.findLastIndex(o => o.t <= t + .01); if (i < 0) return U[0] + t - L[0].t; const j = Math.min(i + 1, L.length - 1); return U[i] + (j > i ? (U[j] - U[i]) * (t - L[i].t) / (L[j].t - L[i].t) : t - L[i].t); }, end = s.notes[s.notes.length - 1][0] + s.notes[s.notes.length - 1][1];
@@ -338,8 +340,8 @@
   /* שני טייקים: מכל אחד השורה היפה. אם הם בגבהים שונים, הטוב מביניהם */
   let first = null;
   function join(a, b) {
-    const gap = t => t.snd.notes.reduce((s, n) => s + (n[3] ? Math.min(2, Math.abs(n[2] - n[4])) : 1.5) * n[1], 0) / t.snd.notes.reduce((s, n) => s + n[1], 1e-6) + (t.known ? 0 : 1);
-    if (!a.known || !b.known || a.snd.key !== b.snd.key || Math.abs(a.snd.th - b.snd.th) > .01 || Math.abs(a.snd.off - b.snd.off) > 1) return gap(a) <= gap(b) ? a : b;
+    const gap = t => t.snd.notes.reduce((s, n) => s + (n[3] ? Math.min(2, Math.abs(n[2] - n[4])) : 1.5) * n[1], 0) / t.snd.notes.reduce((s, n) => s + n[1], 1e-6) + (t.snd.known ? 0 : 1);
+    if (!a.snd.known || !b.snd.known || a.snd.key !== b.snd.key || Math.abs(a.snd.th - b.snd.th) > .01 || Math.abs(a.snd.off - b.snd.off) > 1) return gap(a) <= gap(b) ? a : b;
     const cut = S.head + S.parts[0][1], q = Sahaf.best({ ...a.snd, d: a.d }, { ...b.snd, d: b.d }, cut), [p, z] = q.from.map(i => i === 1 ? a : b), before = p.before.map((v, i) => i < cut * SR ? v : z.before[i]);
     return { ...b, d: q.d, before, syl: [...p.syl.filter(t => t + S.head < cut), ...z.syl.filter(t => t + S.head >= cut)], snd: { ...p.snd, d: null, notes: q.notes, chords: [...p.snd.chords.slice(0, 2), ...z.snd.chords.slice(2)].map((c, i, A) => ({ ...c, b: A[i + 1]?.a ?? c.b })) } };
   }
@@ -400,5 +402,5 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
   use(BASE); purse(); Mix.load(); open().then(x => { if (!x) home(); });
-  window.__zz = { use, pick, paul, sungBy, diva, noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
+  window.__zz = { swell, use, pick, paul, sungBy, diva, noMic, film, piece, example, paint, speech, word, shape, open, mouths, get state() { return { card, chain, chainKey, role, kind, take, coins, heard }; } };
 })();
