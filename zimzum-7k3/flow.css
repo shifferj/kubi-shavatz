@@ -1,0 +1,3 @@
+#rec{background:#1c1c1e;color:#fff;box-shadow:0 0 0 4px #1c1c1e,0 0 0 calc(4px + var(--lv,0)*34px) #1c1c1e26}#rec.on{background:#fff;color:#1c1c1e}
+#guess:not(.won) #back{display:none}#guess #back{margin:10px 0 12px}
+#send #share{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3}#od{margin:12px 0}#od summary{min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;text-decoration:underline;text-underline-offset:4px;list-style:none}#od summary::-webkit-details-marker{display:none}#od summary:focus-visible{outline:3px solid #1c1c1e;outline-offset:2px;border-radius:10px}

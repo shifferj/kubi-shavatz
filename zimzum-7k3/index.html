@@ -89,6 +89,7 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 .center{display:flex;flex-wrap:wrap;justify-content:center}#pick h1{text-align:center}#pickSub{text-align:center}#pick .songs .song{min-height:58px}
 #coach svg{display:none}#coach p{background:var(--soft);color:var(--ink)}
 </style>
+<link rel="stylesheet" href="flow.css?1">
 </head>
 <body data-c="0">
 <main>
@@ -202,7 +203,8 @@ input[type=text]{flex:1;min-width:0;font:400 18px Heebo,Arial,sans-serif;min-hei
 <script src="songs.js?7"></script>
 <script src="stories.js?1"></script>
 <script src="guide.js?8"></script>
-<script src="mouth.js?15"></script>
+<script src="mouth.js?17"></script>
+<script src="lips.js?1"></script>
 <script src="tunes.js?1"></script>
 <script src="tune.js?3"></script>
 <script src="hum.js?11"></script>
@@ -500,7 +502,7 @@ function show1(o, c = $('lane'), extra) {
 function calm(lv, u) { show1(face({ open: lv, smile: .9 - .5 * lv, round: .5 * lv, turn: reduce ? 0 : Math.sin(Math.PI * u) * .05 })); }
 /* בזמן הזמזום השפתיים הן בובה על הקול: צליל גבוה מקפיץ ומעגל אותן, נמוך מוריד ומרחיב, צליל ארוך מנפח, וכל צליל חדש מעיף תו */
 function puppet() {
-  const low = new Float32Array(512), H = []; let n = 0, rel = 0, y = 0, rd = .2, lv = 0, hold = 0, note = null, cand = null, same = 0, then = performance.now() / 1000, gone = 1; const fx = [];
+  const low = new Float32Array(512), H = []; let n = 0, rel = 0, y = 0, rd = .2, lv = 0, hold = 0, note = null, cand = null, same = 0, then = performance.now() / 1000, gone = 1; const fx = [], lips = Lips.live();
   return (buf, sr, vol) => {
     const now = performance.now() / 1000, dt = Math.min(.1, now - then); then = now;
     if (++n % 2) { let m = null; if (vol > .008) { for (let i = 0; i < 512; i++) { const k = i * 4; low[i] = (buf[k] + buf[k + 1] + buf[k + 2] + buf[k + 3]) / 4; } const f = Hum.pitch(low, sr / 4); if (f) m = 69 + 12 * Math.log2(f / 440); }
@@ -509,7 +511,7 @@ function puppet() {
         if (same === 2 && (note == null || Math.abs(m - note) > .8)) { note = m; hold = 0; fx.push({ t: now, d: fx.length % 2 ? 1 : -1, y: y, c: ['#d92b3a', '#1d1d1f', '#ffffff'][Math.round(Math.abs(m)) % 3] }); if (fx.length > 14) fx.shift(); } } else gone += dt; }
     if (gone > .25) { note = null; hold = 0; rel *= .9; } else hold += dt;
     const e = 1 - Math.exp(-dt * 13); lv += (Math.min(1, vol * 9) - lv) * e; y += (-rel * 2.7 - y) * e; rd += ((gone > .25 ? .1 : Math.max(0, Math.min(.95, .35 + rel * .11))) - rd) * e;
-    const big = Math.min(.2, Math.max(0, hold - .5) * .14), q = gone > .25, b = breath(now), o = q ? { ...b, size: .84, open: Math.max(lv * .5, b.open) } : { open: Math.max(.16, lv), round: rd, smile: .9 - rd, size: .8 + big, y, turn: reduce ? 0 : .035 * rel * Math.sin(now * 5), x: big ? 1.2 * Math.sin(now * 42) * big * 5 : 0 };
+    const big = Math.min(.2, Math.max(0, hold - .5) * .14), q = gone > .25, o = { ...lips(buf, sr, dt, rel), size: .86 + big, y: y * .6, turn: reduce ? 0 : .02 * rel * Math.sin(now * 2.2) };
     show1(face(o), $('lane'), reduce ? null : g => { for (const f of fx) { const a = (now - f.t) / 1.5; if (a < 1) quaver(g, f.d * (40 + 20 * a), f.y - 8 - 34 * a + 4 * Math.sin(a * 8), .22 * Math.sin(a * 9), 1.5, Math.min(1, (1 - a) * 3), f.c); } });
   };
 }
@@ -528,20 +530,18 @@ function hearts(g, t) { for (const s of [.7, 1.75]) { const a = (t - s) / 1.25; 
 function notes(g, t) { for (let i = 0; i < 4; i++) { const a = (t - .3 - i * .5) / 1.3; if (a < 0 || a > 1) continue; g.save(); g.globalAlpha = Math.min(1, (1 - a) * 3, a * 6); g.translate(10 + 32 * a, -6 - 30 * a + 5 * Math.sin(a * 9 + i)); g.rotate(.2 * Math.sin(a * 8)); g.scale(1.1, 1.1); g.strokeStyle = '#1d1d1f'; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(3, 4); g.lineTo(3, -8); g.quadraticCurveTo(8, -6, 7, -1); g.stroke(); g.rotate(-.35); g.fillStyle = '#1d1d1f'; g.beginPath(); g.ellipse(-1, 4, 4, 3, 0, 0, 7); g.fill(); g.restore(); } }
 const flyAt = t => t < 2 ? [34 * Math.sin(t * 3.1 + 1), -30 + 9 * Math.sin(t * 7)] : [34 * Math.sin(7.2) * (1 - ease((t - 2) / .3)), -30 + 9 * Math.sin(14) + (34 - 9 * Math.sin(14)) * ease((t - 2) / .3)];
 function fly(g, t) { if (t > 2.28) return; const [x, y] = flyAt(t), z = t > 2 ? 1 - .5 * ease((t - 2) / .3) : 1; g.save(); g.translate(x, y); g.scale(1.5 * z, 1.5 * z); const f = .5 + .5 * Math.abs(Math.sin(t * 60)); g.fillStyle = '#ffffffb8'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * 4, -3, 4.6, 2.6 * f + .6, d * -.5, 0, 7); g.fill(); } ball(g, 0, 0, 3.8, '#8b8f98', '#33363d', '#111318'); ball(g, 0, 3.6, 2.5, '#8b8f98', '#33363d', '#111318'); g.fillStyle = '#fff'; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * 1.3, 4.2, 1, 0, 7); g.fill(); } g.restore(); }
-function spit(g, t) { for (let i = 0; i < 9; i++) { const a = (t * 1.9 + i * .37) % 1, d = (i % 5 - 2) * .33; if (t < .4 || t > 2.1) continue; ball(g, d * 62 * a, 17 + 30 * a + 12 * a * a, 1.7 * (1 - a * .5), '#ffffffe0', '#d9f2ffc0', '#8fc7e6a0'); } }
 const FACES = [
   [2.2, t => ({ open: .72, smile: 1, turn: .05 * Math.sin(t * 3) })],                                                            // חיוך ענק
   [3, t => ({ kiss: 1, size: 1.4 + .25 * Math.max(0, Math.sin(t * 5.2)), y: -2 }), hearts],                                        // נשיקות באוויר
   [3.2, t => ({ open: Math.min(1, t / 1.3), round: .75, smile: -.2, size: 1.28, turn: -.07 * Math.min(1, t / 1.3), y: -2 })],      // פיהוק
-  [2.6, t => ({ open: .16, round: 1, size: 1.35 + .03 * Math.sin(t * 30), turn: .16 * Math.sin(t * 2.4), x: 5 * Math.sin(t * 2.4) }), notes], // שריקה
-  [2.2, t => ({ grit: 1, smile: .5, x: 1.3 * Math.sin(t * 34) })],                                                               // שיניים קפוצות
+  [2.6, t => ({ open: .16, round: 1, size: 1.25, turn: .16 * Math.sin(t * 2.4), x: 5 * Math.sin(t * 2.4) }), notes], // שריקה
+  [2.2, t => ({ grit: 1, smile: .8, turn: .05 * Math.sin(t * 3) })],                                                               // שיניים קפוצות
   [2.4, t => ({ open: .3 + .4 * Math.abs(Math.sin(t * 9)), smile: 1, y: 2.5 * Math.sin(t * 18) })],                               // צחוק
   [2.4, t => ({ smile: .5, tilt: 1.3 * Math.sin(Math.min(1, t) * 1.57), turn: .1, x: 3 })],                                       // חיוך עקום
   [2.6, t => ({ open: .1 + .12 * Math.abs(Math.sin(t * 5)), x: 7 * Math.sin(t * 5), tilt: .8 * Math.sin(t * 5), smile: .2 })],     // לעיסה
   [2, t => ({ open: .8, round: 1, size: 1.3 + .05 * Math.sin(t * 12) })],                                                          // הפתעה
   [5, t => t < 1.3 ? { open: .1 + .12 * Math.abs(Math.sin(t * 7)), x: 5 * Math.sin(t * 7), tilt: .6 * Math.sin(t * 7), smile: .2 } : t < 3.5 ? { open: .1, round: 1, size: 1.02 } : t < 4.4 ? { open: .6, round: .9, size: 1.1 } : { open: .1, smile: -.4 }, gum], // בלון מסטיק
-  [3.4, t => ({ open: .32, smile: .6, tongue: t < 1.5 ? .8 * bump(t, 0, 1.25, .25) : .5 * bump(t, 1.6, 3, .25), lift: t < 1.5 ? 1 : 0, lx: t < 1.5 ? .6 * Math.cos(t * 2.4) : -.55 * Math.cos((t - 1.6) * 2.2) })],         // ליקוק שפתיים
-  [2.4, t => ({ open: .1, tongue: .85 + .15 * Math.sin(t * 40), sway: Math.sin(t * 46) * .5, smile: .2, x: Math.sin(t * 52) * .9 }), spit], // תרועה
+  [2.8, t => ({ smile: -.5, tilt: .9 * Math.sin(t * 2.2), x: 4 * Math.sin(t * 2.2), round: .35 })],                                  // מתלבט
   [4.2, t => t < 1.9 ? { open: .1, smile: .3, x: flyAt(t)[0] * .1, turn: flyAt(t)[0] * .004 } : t < 2.3 ? { open: 1, round: .5 } : t < 3.3 ? { open: .08 + .1 * Math.abs(Math.sin(t * 9)), x: 3 * Math.sin(t * 9), smile: .3 } : { open: .6, smile: 1 }, fly], // זבוב
   [2.2, () => ({ smile: -1, size: .95, y: 3 })]                                                                                 // פרצוף עצוב
 ];
@@ -725,7 +725,7 @@ function mouth(g, at, w, h, L, two, lo, hi) {
   if (!playing) { open = .75; life = 0; }   // במנוחה: חיוך פתוח
   const slip = two && on && Math.abs(cur.dev) > .25, big = Math.min(h / 88, w / 98);   // השפתיים הן הכוכב: כמעט כל הרוחב
   g.save(); g.translate(w / 2, h / 2 - (live && !reduce ? y * 5 + up * .6 : 0) * big); if (slip) { g.rotate(cur.dev > 0 ? -.2 : .2); g.transform(1, 0, .18, 1, 0, 0); }
-  g.scale(big, big); Mouth.draw(g, 92, { open, round: .85 * life * Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), smile: 1 - .8 * life }); g.restore();
+  g.scale(big, big); const tape = playing && (playing.src || rec); Mouth.draw(g, 92, tape && tape.d ? Lips.track(tape.d, Voice.SR).at(at / Hum.RATE + (tape.lead || 0)) : { open, round: .85 * life * Math.max(0, Math.min(1, (from.m - lo) / (hi - lo))), smile: 1 - .8 * life }); g.restore();
 }
 /* ---------- הניחוש נפתח חלק אחרי חלק ---------- */
 /* החיתוך נעשה בין צלילים, הכי קרוב לאמצע. מחזיר איפה נגמר כל חלק */
@@ -795,7 +795,7 @@ function waiting() { cancelAnimationFrame(waitRaf); const d = link; if (!d || d.
 function play(which, whole) {
   const src = which || rec;
   halt(); pauseVideo(); const ac = audio(), out = ac.createDynamicsCompressor(), vol = ac.createGain(); vol.gain.value = 1.5; vol.connect(out); out.connect(ac.destination);
-  const me = { raf: 0, voice: null, timer: 0 }; playing = me;
+  const me = { raf: 0, voice: null, timer: 0, src }; playing = me;
   const go = () => {
     if (playing !== me) return;
     me.voice = src ? Voice.play(ac, vol, src.d, src.lead) : Hum.perform(ac, vol, hum, char);
@@ -1017,5 +1017,6 @@ function route() {
 if (Coins.refill()) gain(`נגמרו המטבעות, אז קיבלת עוד היום ${COIN.refill}.`);
 addEventListener('hashchange', route); route(); collect();
 </script>
+<script src="flow.js?1"></script>
 </body>
 </html>

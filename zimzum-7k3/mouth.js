@@ -1,11 +1,14 @@
-/* הפה של הזמזמן: שפתיים עבות ועגולות בצבע אלמוג, עם שיניים ולשון. ציור מקורי בקוד, בסגנון מצויר.
+/* הפה של הזמזמן: פה שעובד כמו פה אנושי. שרירים: jaw לסת, part שפתיים מתרחקות, press שפתיים לחוצות, round כיווץ קדימה,
+   spread פינות לצדדים ולמעלה, tip קצה הלשון למעלה, tuck שפה תחתונה מתחת לשיניים, vib רטט.
+   השיניים העליונות לא זזות לעולם. התחתונות והלשון זזות רק עם הלסת.
    Mouth.draw(g, W, {open, round, smile, kiss, tongue, sway, tilt, grit}) מצייר במרכז הצירים, W = רוחב הפה.
    open 0..1 כמה פתוח, round 0..1 כמה עגול וצר, smile 1- עד 1, grit = שיניים סגורות */
+/* עותק מקומי של המבחן. נוסף: שפתיים סגורות מצטמצמות לפינות כמו פה אמיתי ולא כמו צינור, hum = פה קטן של זמזום, buzz = נשימה קטנה ואיטית בשפתיים. רטט מהיר נפסל */
 (root => {
   const N = 56, lerp = (a, b, t) => a + (b - a) * t, clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   /* תלת־ממד אמיתי: שפתיים כמו צינור גומי, שיניים ולשון הם גופים עם נפח, והמצלמה יכולה לזוז סביבם.
      אם הטלפון לא תומך, מצויר הפה השטוח שלמטה */
-  const BOX = [-72, -62, 144, 144], CAM = 260, NL = 168, KL = 24, TH = 12, TU = 12, TV = 9, GU = 30, GV = 24, BR = 6, VN = NL * KL + TH * TU * TV + GU * GV + NL * BR, ST = 8;
+  const BOX = [-72, -62, 144, 144], CAM = 260, NL = 168, KL = 24, TH = 16, TU = 12, TV = 9, GU = 30, GV = 24, BR = 6, VN = NL * KL + TH * TU * TV + GU * GV + NL * BR, ST = 8;
   const VS = `attribute vec3 v, n; attribute vec2 a; uniform vec2 rot; uniform vec4 X; varying vec3 N, W; varying vec2 T;
 vec3 spin(vec3 q){ float c = cos(rot.x), s = sin(rot.x), d = cos(rot.y), e = sin(rot.y); q = vec3(c * q.x + s * q.z, q.y, c * q.z - s * q.x); return vec3(q.x, d * q.y - e * q.z, d * q.z + e * q.y); }
 void main(){ vec3 q = spin(v); N = spin(n); W = q; T = a; float w = (${CAM}. - q.z) / ${CAM}.; gl_Position = vec4((q.xy / w - X.xy) / X.zw * vec2(2., -2.) + vec2(-1., 1.), -q.z / 200., 1.); gl_Position *= w; }`;
@@ -14,16 +17,17 @@ float pane(vec3 r, vec3 c, vec2 half_, float soft){ vec3 u = normalize(cross(vec
 void main(){
   vec3 n = normalize(N), v = normalize(vec3(0., 0., ${CAM}.) - W), r = reflect(-v, n); if (dot(n, v) < 0.) n = -n;
   float up = -n.y, f = pow(1. - clamp(dot(n, v), 0., 1.), 3.), ao = T.y, key = clamp(dot(n, normalize(vec3(-.25, -.72, .64))), 0., 1.), fill = .5 + .5 * dot(n, normalize(vec3(.5, .35, .7)));
-  vec3 c; float m = T.x;
+  float m = T.x; if (m < .5) { float g = W.x * 1.15 + 1.4 * sin(W.y * .21 + W.x * .13); n = normalize(n + vec3((sin(g) * .6 + sin(g * 2.3 + 1.7) * .4) * .15, 0., 0.)); r = reflect(-v, n); key = clamp(dot(n, normalize(vec3(-.25, -.72, .64))), 0., 1.); }   // קמטוטים עדינים לאורך השפה, כמו עור
+  vec3 c;
   if (m < .5) {                                                        // שפתיים
-    c = mix(vec3(.47, .015, .13), vec3(.93, .075, .135), smoothstep(-.1, .62, key * .8 + fill * .28)); c = mix(c, vec3(.60, .03, .24), smoothstep(.25, 1., -up) * .55);
-    float a = pane(r, normalize(vec3(-.12, -.83, .54)), vec2(2.8, .56), .15), b = pane(r, normalize(vec3(.1, .80, .60)), vec2(1.5, .07), .09), d = pane(r, normalize(vec3(-.93, -.12, .36)), vec2(.10, .9), .10) + pane(r, normalize(vec3(.93, -.12, .36)), vec2(.10, .9), .10), s = pane(r, normalize(vec3(-.42, -.70, .58)), vec2(.20, .13), .05);
-    c = mix(c, vec3(.965, .56, .55), a * .74); c = mix(c, vec3(.97, .42, .44), b * .5 + d * .55); c = mix(c, vec3(1., .93, .91), s * .62); c = mix(c, vec3(.52, .02, .2), f * .45); c *= mix(.34, 1., ao);
+    c = mix(vec3(.47, .10, .13), vec3(.83, .235, .24), smoothstep(-.3, 1., key * .75 + fill * .3)); c = mix(c, vec3(.56, .09, .17), smoothstep(.25, 1., -up) * .5);
+    float a = pane(r, normalize(vec3(-.12, -.83, .54)), vec2(2.2, .40), .42), b = pane(r, normalize(vec3(.1, .80, .60)), vec2(1.1, .07), .24), d = pane(r, normalize(vec3(-.93, -.12, .36)), vec2(.10, .9), .10) + pane(r, normalize(vec3(.93, -.12, .36)), vec2(.10, .9), .10), s = pane(r, normalize(vec3(-.42, -.70, .58)), vec2(.20, .13), .05);
+    c = mix(c, vec3(.93, .47, .45), a * .26); c = mix(c, vec3(.88, .42, .41), b * .2 + d * .07); c = mix(c, vec3(.96, .74, .70), s * .07); c = mix(c, vec3(.52, .09, .15), f * .4); c *= mix(.34, 1., ao);
   } else if (m < 1.5) {                                                // שיניים
-    c = mix(vec3(.66, .58, .60), vec3(.985, .965, .945), smoothstep(.05, .85, key * .6 + fill * .5)); float a = pane(r, normalize(vec3(.28, -.42, .86)), vec2(.13, .24), .05), b = pane(r, normalize(vec3(-.5, .42, .75)), vec2(.07, .2), .05); c = mix(c, vec3(1.), a * .8 + b * .45); c = mix(c, vec3(.78, .66, .69), f * .5); c *= mix(vec3(.30, .14, .18), vec3(1.), ao);
+    c = mix(vec3(.46, .37, .33), vec3(.86, .80, .72), smoothstep(.05, .85, key * .6 + fill * .5)); float a = pane(r, normalize(vec3(.28, -.42, .86)), vec2(.13, .24), .05), b = pane(r, normalize(vec3(-.5, .42, .75)), vec2(.07, .2), .05); c = mix(c, vec3(.88, .84, .78), a * .22 + b * .1); c = mix(c, vec3(.68, .55, .54), f * .5); c *= mix(vec3(.30, .14, .18), vec3(1.), ao);
   } else if (m < 2.5) {                                                // לשון
-    c = mix(vec3(.60, .22, .42), vec3(.955, .62, .76), smoothstep(.0, .8, key * .72 + fill * .36)); float a = pane(r, normalize(vec3(-.3, -.62, .72)), vec2(.7, .3), .3), b = pane(r, normalize(vec3(.55, -.1, .8)), vec2(.05, .8), .07); c = mix(c, vec3(1., .84, .90), a * .46 + b * .30); c = mix(c, vec3(.93, .50, .68), f * .4); c *= mix(vec3(.36, .12, .20), vec3(1.), ao);
-  } else c = mix(vec3(.045, .0, .015), vec3(.33, .02, .12), ao);       // חלל הפה
+    c = mix(vec3(.38, .12, .15), vec3(.80, .41, .42), smoothstep(.0, .8, key * .72 + fill * .36)); float a = pane(r, normalize(vec3(-.3, -.62, .72)), vec2(.7, .3), .3), b = pane(r, normalize(vec3(.55, -.1, .8)), vec2(.05, .8), .07); c = mix(c, vec3(.82, .50, .50), a * .16 + b * .04); c = mix(c, vec3(.70, .30, .34), f * .4); c *= mix(vec3(.36, .12, .20), vec3(1.), ao);
+  } else c = mix(vec3(.10, .018, .03), vec3(.34, .05, .11), ao);       // חלל הפה
   gl_FragColor = vec4(c, 1.);
 }`;
   let gl = null, cv, loc, dead = false, fine = 1, seen = 0, lag = 0, last = 0, IX; const buf = new Float32Array(VN * ST);
@@ -55,12 +59,15 @@ void main(){
   /* צורת שן אחת, מחושבת פעם אחת */
   const PAD = new Float32Array(TU * TV * 3); for (let a = 0; a < TU; a++) for (let b = 0; b < TV; b++) { const A = 2 * Math.PI * a / TU, F = Math.PI * (b / (TV - 1) - .5), c = pw(Math.cos(F), .42); PAD.set([c * pw(Math.cos(A), .42), pw(Math.sin(F), .42), c * pw(Math.sin(A), .62)], (a * TV + b) * 3); }
   function build(o) {
-    const kiss = clip(o.kiss || 0), open = clip(o.open || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, ton = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0), lift = clip(o.lift || 0), lx = o.lx || 0, now = performance.now() / 1000;
-    const T = lerp(17, 17.5, round) + 3 * kiss, hw = lerp(52, 31, round) - 2 * kiss - T / 2, gap = Math.max(.6, open * lerp(35, 42, round), grit * 21, ton * 17, kiss * 6), ex = lerp(2.6, 2.05, round), bend = smile * lerp(14, 3, round), near = T * lerp(.44, .56, kiss);
-    /* קו האמצע של השפה. d = -1 עליונה, 1 תחתונה */
-    const line = (v, d) => { const w = Math.abs(v), s = Math.pow(Math.max(0, 1 - w ** ex), 1 / ex), lobe = bend * (.80 - 2.35 * v * v + 1.25 * v ** 4) , low = bend * (.42 - 1.05 * v * v), c = lerp(low, lobe, d < 0 ? s : 0); return [v * hw, c + tilt * v * 9 + d * (near + gap * (.5 - .06 * d)) * s, -lerp(13, 5, round) * v * v + (d > 0 ? 1.5 * s : 0) + kiss * 7]; };
+    const P = k => clip(o[k] || 0), jaw = P('jaw'), part = P('part'), press = P('press'), round = P('round'), spread = clip(o.spread || 0, -1, 1), tipUp = P('tip'), tuck = P('tuck'), vib = P('vib'), tilt = o.tilt || 0, tt = o.time ?? performance.now() / 1000;
+    const wide = Math.max(0, spread), T = lerp(17, 15.5, round) - 2.6 * press - 1.6 * wide, hw = 51 - T / 2 + 5 * spread - 5 * jaw - 23 * round, bend = (2 + 10 * spread) * (1 - .8 * round), near = T * lerp(.445, .37, press);
+    const up = part * (6 + 4 * wide) + jaw * 4, dn = jaw * 33 + part * 4, gap = Math.max(.6, up + dn), ex = lerp(2.5, 2.05, round), drop = 9 * jaw * (1 - .4 * round), buzz2 = P('buzz');
+    const shut = (.62 + .38 * (1 - step(3, 17, gap))) * (1 - .8 * round), slim = (v, d) => { const m = Math.max(0, 1 - v * v); return lerp(1, d < 0 ? .24 + .64 * m ** .75 - .17 * Math.exp(-v * v * 60) + .05 * Math.exp(-((Math.abs(v) - .24) ** 2) * 60) : .24 + .86 * m ** .8, shut); };
+    const line = (v, d) => { const w = Math.abs(v), s = Math.pow(Math.max(0, 1 - w ** ex), 1 / ex), lobe = bend * (.10 - 1.25 * v * v + .5 * v ** 4), low = bend * (.16 - 1.05 * v * v), c = lerp(low, lobe, d < 0 ? s : 0) + drop * (1 - s), bow = d < 0 ? (1.5 * Math.exp(-v * v * 45) - 1.1 * Math.exp(-((w - .27) ** 2) * 40)) * (1 - round) * s : 0;
+      const buzz = vib * s * .22 * Math.sin(tt * 5.2 + v * 2) * d;
+      return [v * hw, c + bow + buzz + tilt * v * 9 + (d < 0 ? -(near * slim(v, d) + up) : near * slim(v, d) + dn - tuck * 7) * s + buzz2 * s * d * (.1 * Math.sin(tt * 8 + v * 1.5)), -lerp(13, 6, round) * v * v + 9 * round * round + (d > 0 ? (1.5 - 4 * jaw - 7 * tuck) * s : 0) + vib * s * .5 * Math.sin(tt * 3.1) + buzz2 * s * .9 * Math.sin(tt * 8 + 1)]; };
     const C = []; for (let i = 0; i < NL; i++) { const th = 2 * Math.PI * i / NL, v = -Math.cos(th); C.push(line(v, Math.sin(th) >= 0 ? -1 : 1)); }
-    for (let i = 0; i < NL; i++) { const th = 2 * Math.PI * i / NL, v = Math.abs(Math.cos(th)), m = 1 - v * v; C[i].push(T * .5 * lerp(Math.sin(th) >= 0 ? .93 + .07 * v - .05 * Math.exp(-v * v * 30) : .95 + .13 * m, 1, round)); }
+    for (let i = 0; i < NL; i++) { const th = 2 * Math.PI * i / NL, v = Math.abs(Math.cos(th)), m = 1 - v * v; C[i].push(T * .5 * lerp(Math.sin(th) >= 0 ? .88 + .06 * m - .05 * Math.exp(-v * v * 30) : .93 + .17 * m, 1, round) * slim(Math.cos(th), Math.sin(th) >= 0 ? -1 : 1)); }
     /* נקודות במרחקים שווים לאורך השפה, והחלקה קלה, כדי שלא יהיו קפלים בפינות */
     for (let pass = 0; pass < 2; pass++) {
       const len = [0]; for (let i = 0; i < NL; i++) { const a = C[i], b = C[(i + 1) % NL], x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2]; len.push(len[i] + Math.sqrt(x * x + y * y + z * z)); }
@@ -70,9 +77,10 @@ void main(){
     const R = C.map(c => c[3]);
     const mid = line(0, 1)[1], top = line(0, -1)[1], cy = (mid + top) / 2, room = mid - top - T; vi = 0;
     /* הלשון: קודם המסלול שלה, כי היא מטילה צל על השפה ועל השיניים */
-    const sway = o.sway || 0, out = step(.04, .5, ton), rest = clip(room / 24), wv = ton > .05 ? 0 : 1.3 * Math.sin(now * 1.9), bx = lx * hw * .78, lipY = mid - T * .42;
-    const P0 = [bx * .15, cy + 7, -34], P1 = [bx * .45 + wv * .4, lerp(mid - T * .5 - 6.5 * rest, lerp(lipY - 8, cy, lift), out), lerp(-17, 2, out)], P2 = [bx * .85 + sway * 4 + wv, lerp(mid - T * .5 - 2.5 * rest, lerp(lipY - 3, top + 4, lift), out), lerp(-11, 15, out)], P3 = [bx + sway * 11 + wv, lerp(mid - T * .2, lerp(mid + 4 + 21 * ton, top - 5, lift), out), lerp(-9, 13 - 4 * (1 - lift), out)];
-    const tw = Math.min(hw * .66, lerp(hw * .6, 25, out)) * lerp(1, .66, Math.max(lift, Math.min(1, Math.abs(lx)) * .8)), hide = grit > .4 || room < 3.5 ? 1 : 0, bz = (k, t) => { const u = 1 - t; return u * u * u * P0[k] + 3 * u * u * t * P1[k] + 3 * u * t * t * P2[k] + t * t * t * P3[k]; };
+    const out = 0, fl = 30 * jaw, rest = 1, skull = 37, dim = 1 - .55 * step(.5, .9, round)   /* השיניים בגודל קבוע. שפתיים עגולות רק מסתירות אותן */, idleT = .5 * Math.sin(tt * 1.7);
+    /* כשקצה הלשון עולה ל"ל", היא נשארת מחוברת לרצפת הפה ורואים אותה עומדת, ולא כדור שמרחף */
+    const P0 = [0, lerp(fl * .45 + 6, fl + 9, tipUp), lerp(-36, -24, tipUp)], P1 = [0, lerp(fl * .68 + 3, fl * .8 + 6, tipUp), lerp(-27, -23, tipUp)], P2 = [0, lerp(fl * .82 + 4 + idleT, fl * .45 + 3, tipUp), lerp(-21, -20, tipUp)], P3 = [0, lerp(fl + 6, -1, tipUp), lerp(-16.5, -15, tipUp)];
+    const tw = Math.min(hw * .66 - 3 * round, lerp(22, 17, tipUp)), hide = room < 1.5 ? 1 : 0, bz = (k, t) => { const u = 1 - t; return u * u * u * P0[k] + 3 * u * u * t * P1[k] + 3 * u * t * t * P2[k] + t * t * t * P3[k]; };
     const path = []; for (let i = 0; i < GU; i++) { const t = 1 - (1 - i / (GU - 1)) ** 1.25; path.push([bz(0, t), bz(1, t), bz(2, t), t]); }
     /* שפתיים */
     for (let i = 0; i < NL; i++) {
@@ -81,31 +89,40 @@ void main(){
     }
     normals(0, NL, KL, 1, 1, 1); let at = NL * KL;
     /* שיניים: כריות תפוחות על קשת */
-    const teeth = (d, n, len, span, back) => { for (let i = 0; i < 6; i++) {
-      const on = i < n && len > 1.2, W = [1, 1.12, .96, .9], wd = [...Array(n)].map((_, q) => W[Math.floor(Math.abs(q - (n - 1) / 2))]), all = wd.reduce((a, b) => a + b, 0); let x0 = -1; for (let q = 0; q < i && q < n; q++) x0 += 2 * wd[q] / all; const w = on ? 2 * wd[i] / all : 0, vm = (x0 + w / 2) * span, hx = w * span * hw / 2 * 1.03, q = line(vm, d), e = line(clip(vm + .05, -1, 1), d), g = line(clip(vm - .05, -1, 1), d), an = on ? clip(Math.atan2(e[1] - g[1], e[0] - g[0]) * .8, -.5, .5) : 0, L = on ? len * (1 - .24 * vm * vm) + T * .5 : 0, hy = L / 2, yc = q[1] - d * (L / 2), zc = back - 15 * vm * vm, ca = Math.cos(an), sa = Math.sin(an), ry = -vm * .55, cr = Math.cos(ry), sr = Math.sin(ry);
-      for (let a = 0; a < TU; a++) for (let b = 0; b < TV; b++) { const k = (a * TV + b) * 3, X = hx * PAD[k], Z = 5.2 * PAD[k + 2], Y = hy * PAD[k + 1], xx = X * cr + Z * sr, zz = Z * cr - X * sr, x = vm * hw + xx * ca - Y * sa, y = yc + Y * ca + xx * sa, rim = d < 0 ? y - (q[1] + T * .5) : (q[1] - T * .5) - y; put(x, y, zc + zz, 1, lerp(.25, 1, step(-4, 6, rim)) * (1 - .35 * step(.55, 1, Math.abs(vm)))); }
+    const teeth = (d, n, len, edge, back, span) => { for (let i = 0; i < 8; i++) {
+      const W = d < 0 ? [1.18, .94, .98, .85] : [.84, .9, .98, .95], wd = [...Array(n)].map((_, q) => W[Math.floor(Math.abs(q - (n - 1) / 2))]), all = wd.reduce((a, b) => a + b, 0); let x0 = -1; for (let q = 0; q < i; q++) x0 += 2 * wd[q] / all; const w = 2 * wd[i] / all, vm = x0 + w / 2, hx = w * span / 2 * 1.0, L = len * (1 - .16 * vm * vm - (d < 0 && (i === 2 || i === 5) ? .07 : 0)), hy = L / 2, e = edge - (d < 0 ? 2.6 * vm * vm : -1.5 * vm * vm), yc = e + d * hy, zc = back - 17 * vm * vm, ry = -vm * .62, cr = Math.cos(ry), sr = Math.sin(ry), lipE = d < 0 ? line(clip(vm * span / hw, -1, 1), -1)[1] + T * .5 : line(clip(vm * span / hw, -1, 1), 1)[1] - T * .5;
+      for (let a = 0; a < TU; a++) for (let b = 0; b < TV; b++) { const k = (a * TV + b) * 3, X = hx * PAD[k], Z = 4.6 * PAD[k + 2], y0 = yc + hy * PAD[k + 1], x = clip(vm * span + X * cr + Z * sr, 1 - hw, hw - 1), e0 = line(x / hw, -1)[1], e1 = line(x / hw, 1)[1], y = clip(y0, Math.min(e0, e1), Math.max(e0, e1)); put(x, y, zc + Z * cr - X * sr, 1, lerp(.3, 1, step(-3, 6, d < 0 ? y - lipE : lipE - y)) * (1 - .45 * step(.5, 1, Math.abs(vm))) * (d > 0 ? .86 : 1) * dim); }
       normals(at, TU, TV, 1, 0, 1); at += TU * TV; } };
-    const nT = round > .55 ? 4 : 6, up = grit > .4 ? room * .53 : Math.min(13.5, room * .56); teeth(-1, room > 2 && kiss < .5 ? nT : 0, up, .86, -6); teeth(1, grit > .4 ? nT : room > 15 && ton < .05 ? 4 : 0, grit > .4 ? room * .49 : Math.min(6.5, (room - 15) * .45), grit > .4 ? .84 : .62, -7);
+    teeth(-1, 8, 15, .4, -9.5, skull); teeth(1, 8, 12, 2.5 + 32 * jaw, -14 - 2 * jaw, skull * .9);   /* רק קצה השיניים העליונות נראה, והתחתונות כמעט נחבאות מאחורי השפה */
     /* הלשון: רחבה, שטוחה, עם תלם באמצע וקצה עגול */
     for (let i = 0; i < GU; i++) {
       const p = path[i], a = path[Math.max(0, i - 1)], b = path[Math.min(GU - 1, i + 1)], t = p[3]; let ty = b[1] - a[1], tz = b[2] - a[2], tx = b[0] - a[0]; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l; const sl = Math.hypot(ty, tz, tx) || 1;
-      const tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .72) / .28) ** 2.2)), w = tw * lerp(1, .76, step(.25, .95, t) * out) * tip * (1 - hide), h = lerp(7.5, 7, t) * Math.sqrt(tip) * (tip ? 1 : 0) * (1 - hide) * lerp(rest, 1, out);
+      const tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - lerp(.72, .3, tipUp)) / lerp(.28, .7, tipUp)) ** lerp(2.2, 2.5, tipUp))), back = Math.sqrt(1 - (1 - clip(t / .6)) ** 2), w = tw * lerp(lerp(.3, .8, tipUp), 1, back) * tip   /* מאחור היא מתעגלת פנימה ונעלמת בחושך, בלי קו חתוך */ * (1 - hide), h = lerp(6, 5.2, t) * Math.sqrt(tip) * (tip ? 1 : 0) * (1 - hide) * lerp(rest, 1, out);
       let sx = 1, sy = -tx * ty, sz = -tx * tz; const sd = 1 - tx * tx; sx = sd; const s1 = Math.hypot(sx, sy, sz) || 1; sx /= s1; sy /= s1; sz /= s1; let nx = ty * sz - tz * sy, ny = tz * sx - tx * sz, nz = tx * sy - ty * sx; if (nz - ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-      for (let j = 0; j < GV; j++) { const f = 2 * Math.PI * j / GV, c = pw(Math.cos(f), .9), s = Math.sin(f), gr = s > 0 ? 3.2 * Math.exp(-((c * 3.4) ** 2)) * step(0, .25, t) * (1 - step(.82, 1, t)) : 0, e = h * s - gr * (1 - hide), x = p[0] + sx * w * c + nx * e, y = p[1] + sy * w * c + ny * e, z = p[2] + sz * w * c + nz * e, in_ = step(-26, -2, z), un = lerp(.55, 1, step(0, 7, y - (top + T * .5 + up))); put(x, y, z, 2, z > 3 ? 1 : lerp(.25, 1, in_) * lerp(un, 1, step(-4, 4, z)) * lerp(.55, 1, step(0, 6, mid - T * .42 - y + Math.max(0, z + 4) * 2))); }
+      for (let j = 0; j < GV; j++) { const f = 2 * Math.PI * j / GV, c = pw(Math.cos(f), .9), s = Math.sin(f), gr = s > 0 ? 3.2 * (1 - .85 * tipUp) * Math.exp(-((c * 3.4) ** 2)) * step(0, .25, t) * (1 - step(.82, 1, t)) : 0, e = h * s - gr * (1 - hide), x = p[0] + sx * w * c + nx * e, y = p[1] + sy * w * c + ny * e, z = p[2] + sz * w * c + nz * e, in_ = step(-26, -2, z), un = lerp(.45, 1, step(0, 9, y - 2)); put(x, y, z, 2, z > 3 ? 1 : lerp(lerp(-.5, .55, tipUp), 1, step(.05, .6, t)) * lerp(.25, 1, in_) * lerp(un, 1, step(-4, 4, z)) * lerp(.55, 1, step(0, 6, mid - T * .42 - y + Math.max(0, z + 4) * 2))); }
     }
     normals(at, GU, GV, 0, 1, -1); at += GU * GV;
-    for (let i = 0; i < NL; i++) for (let j = 0; j < BR; j++) { const k = j / (BR - 1), c = C[i], s = 1 - k ** 2.2; put(c[0] * s, cy + (c[1] - cy) * s, lerp(c[2] - 2, -46, Math.sqrt(k)), 3, (1 - k) * .5 * clip(.4 + (c[1] - cy) / 30)); }
+    for (let i = 0; i < NL; i++) for (let j = 0; j < BR; j++) { const k = j / (BR - 1), c = C[i], s = 1 - k ** 2.2; put(c[0] * s, cy + (c[1] - cy) * s, lerp(c[2] - 2, lerp(-46, -14, round), Math.sqrt(k)), 3, (1 - k) * .5 * clip(.4 + (c[1] - cy) / 30)); }
     normals(at, NL, BR, 1, 0, 1);
   }
   function solid(g, W, o) {
     if (!dead) pace(); if (dead) return false; if (!gl || gl.isContextLost()) boot(); if (dead || !gl) return false;
     build(o); const t = g.getTransform(), q = Math.hypot(t.a, t.b) * W / 100, w = Math.max(96, Math.ceil(fine * Math.min(900, 1.35 * BOX[2] * q))); if (cv.width !== w) cv.width = cv.height = w;
-    const s = performance.now() / 1000, live = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, yaw = o.yaw ?? live * (.20 * Math.sin(s * .9) + .06 * Math.sin(s * 2.3)) - (o.lx || 0) * .25, pit = o.pitch ?? live * .07 * Math.sin(s * 1.3 + 1);
+    const s = performance.now() / 1000, live = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, yaw = o.yaw ?? live * .12 * Math.sin(s * .9), pit = o.pitch ?? live * .07 * Math.sin(s * 1.3 + 1);
     gl.viewport(0, 0, w, w); gl.uniform4f(loc.X, ...BOX); gl.uniform2f(loc.rot, yaw, pit); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, IX, gl.UNSIGNED_SHORT, 0);
     const u = W / 100; g.imageSmoothingQuality = 'high'; g.drawImage(cv, BOX[0] * u, BOX[1] * u, BOX[2] * u, BOX[3] * u); return true;
   }
+  /* המסכים מבקשים פרצוף במילים פשוטות (open, smile, round, kiss, grit, tongue), וכאן זה הופך לשרירים. tongue = הלשון עולה אל השיניים, היא לא יוצאת החוצה */
+  function human(o) {
+    if (o.jaw != null) return o; const op = clip(o.open || 0), ki = clip(o.kiss || 0), ro = clip(Math.max(o.round || 0, ki)), sm = o.smile || 0, gr = clip(o.grit || 0), to = clip(o.tongue || 0), a = step(.03, .3, op);
+    return { ...o, jaw: Math.max(op * .82, to * .42) * (1 - gr), part: clip(.35 * a + .8 * gr + .12 * ki + .15 * to), press: clip(.12 * (1 - a) + .5 * Math.max(0, -sm) * (1 - a)), round: ro * .88, spread: clip(sm * .62 * (1 - ro * .8) + .25 * gr, -1, 1), tip: to, tilt: (o.tilt || 0) + (o.lx || 0) * .4 };
+  }
+  /* הלסת יורדת רק למטה, אז הפה יושב קצת מעל האמצע */
   function draw(g, W, o) {
-    if (solid(g, W, o)) return true;
+    W *= 1 - .24 * clip(o.hum || 0); const p = human(o); g.save(); g.translate(0, -.075 * W); const ok = solid(g, W, p); g.restore(); if (ok) return true;
+    return flat(g, W, o.jaw == null ? { ...o, tongue: 0 } : { open: clip(o.jaw + .25 * (o.part || 0)), round: o.round, smile: (o.spread || 0) * 1.3, tilt: o.tilt });
+  }
+  function flat(g, W, o) {
     const open = clip(o.open || 0), kiss = clip(o.kiss || 0), round = clip(Math.max(o.round || 0, kiss)), smile = o.smile || 0, tongue = clip(o.tongue || 0), tilt = o.tilt || 0, grit = clip(o.grit || 0);
     const u = W / 100, T = lerp(13, 15, round) * u, hw = lerp(50, 27, round) * u - T / 2, gap = Math.max(1.1, open * lerp(38, 44, round), grit * 19, tongue * 22) * u, p = lerp(2.7, 2, round), bend = smile * lerp(15, 4, round) * u;
     const top = [], bot = [];
