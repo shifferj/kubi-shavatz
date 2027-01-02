@@ -31,6 +31,20 @@
     const res = line.map((o, i) => G[i].length > 1 ? med(G[i]) - o.m - best.off : null), R0 = res.filter(v => v != null && Math.abs(v) < 1), off = best.off + (R0.length ? med(R0) : 0), good = res.filter(v => v != null && Math.abs(v) < .9).length / N, U = at.map((v, i) => (v ?? t0 + (line[i].t - l0) * best.sc) - head); for (let i = 1; i < N; i++) U[i] = Math.max(U[i], U[i - 1] + .05);
     return { U, off, good, line, sc: best.sc, part: span / full };
   }
+  /* ציון לזמזום, לפי אותו ליווי שהליטוש משתמש בו. כל אחד שר בגובה ובמהירות שלו, ולכן הקצב נמדד מול המהירות של הזמזום עצמו ולא מול השעון */
+  function grade(x, head, r) {
+    const tr = E.track(x), L = r.line, U = r.U, N = L.length, avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0, D = [], W = []; let held = 0, want = 0;
+    L.forEach((o, i) => { const a = Math.round((head + U[i] + .05) * FPS), z = Math.round((head + Math.min(U[i] + o.d, U[i + 1] ?? 1e9)) * FPS), v = []; for (let f = Math.max(0, a); f < z; f++) { want++; if (tr.p[f] != null) { held++; v.push(tr.p[f]); } } if (v.length < 3) return; const m = med(v); D.push(clamp(1 - (Math.abs(m - o.m - r.off) - .4) / 1.6, 0, 1)); if (v.length > 5) W.push(avg(v.map(q => Math.min(2, Math.abs(q - m))))); });
+    const mt = avg(L.map(o => o.t)), mu = avg(U), k = L.reduce((s, o, i) => s + (o.t - mt) * (U[i] - mu), 0) / (L.reduce((s, o) => s + (o.t - mt) ** 2, 0) || 1);
+    return { tune: avg(D) * Math.min(1, D.length / N / .6), time: avg(L.map((o, i) => clamp(1 - (Math.abs(U[i] - mu - k * (o.t - mt)) - .08) / .5, 0, 1))), tone: .5 * Math.min(1, (want ? held / want : 0) / .8) + .5 * (W.length ? clamp(1 - (avg(W) - .15) / .7, 0, 1) : 0) };
+  }
+  /* הציון הסופי. מודדים גם לפי הליווי החופשי וגם לפי היישור הקיים, ולוקחים את הטוב. מתחת לסף: לא זוהה, אין ציון.
+     הסף נקבע בניסוי (test/protocol.js) ונבדק על זמזומים חדשים. אם משנים משהו כאן, מריצים את הניסוי שוב */
+  const PASS = 1.3;
+  function mark(x, head, line, fit) {
+    const free = follow(x, head, line), all = [free, fit].filter(Boolean).map(r => grade(x, head, r)).sort((a, b) => b.tune + b.time - a.tune - a.time), g = all[0]; if (!g || g.tune + g.time < PASS) return null;
+    return { ...g, all: Math.round(100 * (.45 * g.tune + .3 * g.time + .25 * g.tone)) };
+  }
   /* A = היישור לשיר אם הוא ידוע: {line, U, off, home}. tune = כיוון שכבר נקבע בטייק קודם */
   function tidy(x, head, A, tune) {
     const tr = E.track(x), h = hear(tr), n = tr.p.length, m = tr.p; if (!h) return null; let { key, th, T } = h; const on = m.findIndex(v => v != null), last = m.findLastIndex(v => v != null), sure = new Array(n).fill(false), B = new Float32Array(n), notes = [];
@@ -65,5 +79,5 @@
   }
   /* שני טייקים: מכל אחד השורה הטובה יותר, עם מעבר קצר בנשימה */
   function best(a, b, cut) { const score = (t, lo, hi) => { let s = 0, c = 0; for (const n of t.notes) if (n[0] >= lo && n[0] < hi) { s += (n[3] ? Math.min(2, Math.abs(n[2] - n[4])) : 1.5) * n[1]; c += n[1]; } return c < .8 ? 9 : s / c + .15 / c; }, pick = [score(a, 0, cut) <= score(b, 0, cut) ? a : b, score(a, cut, 99) <= score(b, cut, 99) ? a : b], [p, q] = pick, d = new Float32Array(p.d.length), C = cut * SR, F = .04 * SR; for (let i = 0; i < d.length; i++) { const f = clamp((i - C) / F + .5, 0, 1); d[i] = p.d[i] * (1 - f) + (q.d[i] || 0) * f; } return { ...p, d, notes: [...p.notes.filter(n => n[0] < cut), ...q.notes.filter(n => n[0] >= cut)], from: pick.map(t => t === a ? 1 : 2) }; }
-  root.Sahaf = { follow, tidy, backing, chords, best, hear };
+  root.Sahaf = { follow, grade, mark, tidy, backing, chords, best, hear };
 })(typeof window === 'undefined' ? globalThis : window);
